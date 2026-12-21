@@ -171,6 +171,11 @@ export default {
         text === "🚗 Мой автомобиль" ||
         text === "✏️ Изменить автомобиль"
       ) {
+        // Выход из незавершённой анкеты при открытии или изменении автомобиля.
+        await env.DB.prepare(
+          "DELETE FROM user_states WHERE telegram_id = ?"
+        ).bind(userId).run();
+
         const car = await env.DB.prepare(
           "SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ?"
         ).bind(userId).first();
