@@ -1,0 +1,8 @@
+name = "throbbing-math-2bc5"
+main = "worker.js"
+compatibility_date = "2026-12-21"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "Auto Helper DB"
+database_id = "9a86e4b7-4034-43e0-9583-f46c2fed8cf0"
