@@ -324,7 +324,7 @@ export default {
             }
 
           } else if (state.step === "expense_amount") {
-            const amount = Number(text.replace(/\\s/g, "").replace(",", "."));
+            const amount = Number(text.replace(/\s/g, "").replace(",", "."));
             if (!Number.isFinite(amount) || amount <= 0) {
               reply = "Сумма должна быть больше нуля. Напиши её цифрами, например 15000.";
             } else {
