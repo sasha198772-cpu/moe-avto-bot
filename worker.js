@@ -68,6 +68,24 @@ export default {
         resize_keyboard: true
       };
 
+      const expensesKeyboard = {
+        keyboard: [
+          [{ text: "➕ Добавить расход" }],
+          [{ text: "📖 История расходов" }, { text: "📊 Итоги расходов" }],
+          [{ text: "⬅️ Главное меню" }]
+        ],
+        resize_keyboard: true
+      };
+
+      const expenseCategoryKeyboard = {
+        keyboard: [
+          [{ text: "⛽ Топливо" }, { text: "🔧 Ремонт" }],
+          [{ text: "🔩 Запчасти" }, { text: "📦 Другое" }],
+          [{ text: "/cancel" }]
+        ],
+        resize_keyboard: true
+      };
+
       const sendReply = async (reply, keyboard = mainKeyboard) => {
         const response = await fetch(
           "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
@@ -197,7 +215,59 @@ export default {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "Здесь будем учитывать расходы на топливо, ремонт и запчасти.";
+        reply = "💰 Учёт расходов на автомобиль.\n\nЗдесь можно добавлять расходы, смотреть историю и общую сумму.";
+        keyboard = expensesKeyboard;
+
+      } else if (text === "➕ Добавить расход") {
+        await saveState("expense_category", {});
+        reply = "➕ Новая запись о расходе.\n\nВыбери категорию расхода.";
+        keyboard = expenseCategoryKeyboard;
+
+      } else if (text === "📖 История расходов") {
+        await env.DB.prepare(
+          "DELETE FROM user_states WHERE telegram_id = ?"
+        ).bind(userId).run();
+
+        const result = await env.DB.prepare(
+          "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? ORDER BY id DESC LIMIT 20"
+        ).bind(userId).all();
+        const records = result.results || [];
+
+        if (records.length === 0) {
+          reply = "📖 История расходов пока пуста.\n\nНажми «➕ Добавить расход», чтобы записать первую трату.";
+        } else {
+          reply = "📖 Последние расходы:\n\n";
+          records.forEach((item, index) => {
+            reply += (index + 1) + ". " + item.category +
+              "\nДата: " + item.expense_date +
+              "\nСумма: " + Number(item.amount).toLocaleString("ru-RU") + " тг";
+            if (item.notes) reply += "\nКомментарий: " + item.notes;
+            reply += "\n\n";
+          });
+        }
+        keyboard = expensesKeyboard;
+
+      } else if (text === "📊 Итоги расходов") {
+        await env.DB.prepare(
+          "DELETE FROM user_states WHERE telegram_id = ?"
+        ).bind(userId).run();
+
+        const result = await env.DB.prepare(
+          "SELECT category, SUM(amount) AS total FROM expenses WHERE telegram_id = ? GROUP BY category ORDER BY total DESC"
+        ).bind(userId).all();
+        const totals = result.results || [];
+        const overall = totals.reduce((sum, item) => sum + Number(item.total || 0), 0);
+
+        if (totals.length === 0) {
+          reply = "📊 Пока нет записанных расходов.";
+        } else {
+          reply = "📊 Итоги расходов за всё время:\n\n";
+          totals.forEach(item => {
+            reply += item.category + ": " + Number(item.total).toLocaleString("ru-RU") + " тг\n";
+          });
+          reply += "\nВсего: " + overall.toLocaleString("ru-RU") + " тг";
+        }
+        keyboard = expensesKeyboard;
 
       } else if (text === "⏰ Напоминания") {
         await env.DB.prepare(
@@ -219,7 +289,67 @@ export default {
         if (state) {
           const data = JSON.parse(state.data || "{}");
 
-          if (state.step === "brand") {
+          if (state.step === "expense_category") {
+            const categories = ["⛽ Топливо", "🔧 Ремонт", "🔩 Запчасти", "📦 Другое"];
+            if (!categories.includes(text)) {
+              reply = "Выбери категорию кнопкой: топливо, ремонт, запчасти или другое.";
+              keyboard = expenseCategoryKeyboard;
+            } else {
+              data.category = text;
+              await saveState("expense_date", data);
+              reply = "Укажи дату расхода в формате ДД.ММ.ГГГГ.\n\nНапример: 22.12.2026.";
+              keyboard = expensesKeyboard;
+            }
+
+          } else if (state.step === "expense_date") {
+            const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(text);
+            if (!match) {
+              reply = "Укажи дату в формате ДД.ММ.ГГГГ, например 22.12.2026.";
+            } else {
+              const day = Number(match[1]);
+              const month = Number(match[2]);
+              const year = Number(match[3]);
+              const date = new Date(Date.UTC(year, month - 1, day));
+              if (
+                date.getUTCFullYear() !== year ||
+                date.getUTCMonth() !== month - 1 ||
+                date.getUTCDate() !== day
+              ) {
+                reply = "Такой даты не существует. Проверь её и напиши снова.";
+              } else {
+                data.expense_date = text;
+                await saveState("expense_amount", data);
+                reply = "Укажи сумму расхода в тенге цифрами.\n\nНапример: 15000.";
+              }
+            }
+
+          } else if (state.step === "expense_amount") {
+            const amount = Number(text.replace(/\\s/g, "").replace(",", "."));
+            if (!Number.isFinite(amount) || amount <= 0) {
+              reply = "Сумма должна быть больше нуля. Напиши её цифрами, например 15000.";
+            } else {
+              data.amount = amount;
+              await saveState("expense_notes", data);
+              reply = "Добавить комментарий? Например: 40 литров, АИ-92.\n\nЕсли комментария нет, напиши «нет».";
+            }
+
+          } else if (state.step === "expense_notes") {
+            data.notes = text.toLowerCase() === "нет" ? "" : text;
+            await env.DB.prepare(
+              "INSERT INTO expenses (telegram_id, category, expense_date, amount, notes) VALUES (?, ?, ?, ?, ?)"
+            ).bind(userId, data.category, data.expense_date, data.amount, data.notes).run();
+
+            await env.DB.prepare(
+              "DELETE FROM user_states WHERE telegram_id = ?"
+            ).bind(userId).run();
+
+            reply = "✅ Расход сохранён!\n\nКатегория: " + data.category +
+              "\nДата: " + data.expense_date +
+              "\nСумма: " + Number(data.amount).toLocaleString("ru-RU") + " тг" +
+              (data.notes ? "\nКомментарий: " + data.notes : "");
+            keyboard = expensesKeyboard;
+
+          } else if (state.step === "brand") {
             data.brand = text;
             await saveState("model", data);
             reply = "Записал марку: " + text + ".\nТеперь напиши модель автомобиля.";
