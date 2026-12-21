@@ -343,14 +343,15 @@ export default {
             data.notes = text.toLowerCase() === "нет" ? "" : text;
 
             await env.DB.prepare(
-              "INSERT INTO maintenance (telegram_id, service_name, service_date, mileage, cost, notes) VALUES (?, ?, ?, ?, ?, ?)"
+              "INSERT OR IGNORE INTO maintenance (telegram_id, service_name, service_date, mileage, cost, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
             ).bind(
               userId,
               data.service_name,
               data.service_date,
               data.mileage,
               data.cost,
-              data.notes
+              data.notes,
+              updateId
             ).run();
 
             await env.DB.prepare(
