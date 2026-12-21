@@ -23,10 +23,6 @@ export default {
 
       // Защита от повторной обработки одного и того же обновления Telegram.
       if (Number.isInteger(update.update_id)) {
-        await env.DB.prepare(
-          "CREATE TABLE IF NOT EXISTS processed_updates (update_id INTEGER PRIMARY KEY, processed_at TEXT DEFAULT CURRENT_TIMESTAMP)"
-        ).run();
-
         const dedupeResult = await env.DB.prepare(
           "INSERT OR IGNORE INTO processed_updates (update_id) VALUES (?)"
         ).bind(update.update_id).run();
@@ -283,7 +279,7 @@ export default {
             reply = "Напиши дату выполнения работы.\n\nНапример: 21.12.2026.";
 
           } else if (state.step === "service_date") {
-            const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(text);
+            const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
 
             if (!match) {
               reply = "Укажи дату в формате ДД.ММ.ГГГГ, например 21.12.2026.";
