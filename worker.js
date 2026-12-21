@@ -86,6 +86,15 @@ export default {
         resize_keyboard: true
       };
 
+      const remindersKeyboard = {
+        keyboard: [
+          [{ text: "➕ Добавить напоминание" }],
+          [{ text: "📖 Список напоминаний" }],
+          [{ text: "⬅️ Главное меню" }]
+        ],
+        resize_keyboard: true
+      };
+
       const sendReply = async (reply, keyboard = mainKeyboard) => {
         const response = await fetch(
           "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
@@ -273,7 +282,35 @@ export default {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "Здесь будут напоминания о ТО, страховке и других важных датах.";
+        reply = "⏰ Напоминания по автомобилю.\n\nЯ предупрежу тебя за 3 дня до события и повторю напоминание в сам день.";
+        keyboard = remindersKeyboard;
+
+      } else if (text === "➕ Добавить напоминание") {
+        await saveState("reminder_title", {});
+        reply = "Напиши, о чём напомнить.\n\nНапример: замена масла, техосмотр или окончание страховки.\n\nДля отмены отправь /cancel.";
+        keyboard = remindersKeyboard;
+
+      } else if (text === "📖 Список напоминаний") {
+        await env.DB.prepare(
+          "DELETE FROM user_states WHERE telegram_id = ?"
+        ).bind(userId).run();
+
+        const result = await env.DB.prepare(
+          "SELECT title, reminder_date FROM reminders WHERE telegram_id = ? AND reminder_date >= date('now', '+5 hours') ORDER BY reminder_date ASC LIMIT 30"
+        ).bind(userId).all();
+        const records = result.results || [];
+
+        if (records.length === 0) {
+          reply = "📖 Активных напоминаний пока нет.\n\nНажми «➕ Добавить напоминание», чтобы создать первое.";
+        } else {
+          reply = "📖 Твои напоминания:\n\n";
+          records.forEach((item, index) => {
+            const parts = item.reminder_date.split("-");
+            const displayDate = parts[2] + "." + parts[1] + "." + parts[0];
+            reply += (index + 1) + ". " + item.title + "\nДата: " + displayDate + "\n\n";
+          });
+        }
+        keyboard = remindersKeyboard;
 
       } else if (text === "📋 Документы") {
         await env.DB.prepare(
@@ -348,6 +385,55 @@ export default {
               "\nСумма: " + Number(data.amount).toLocaleString("ru-RU") + " тг" +
               (data.notes ? "\nКомментарий: " + data.notes : "");
             keyboard = expensesKeyboard;
+
+          } else if (state.step === "reminder_title") {
+            if (!text || text.length > 120) {
+              reply = "Напиши название напоминания (не более 120 символов).";
+            } else {
+              data.title = text;
+              await saveState("reminder_date", data);
+              reply = "На какую дату поставить напоминание?\n\nУкажи дату в формате ДД.ММ.ГГГГ. Например: 25.12.2026.";
+              keyboard = remindersKeyboard;
+            }
+
+          } else if (state.step === "reminder_date") {
+            const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(text);
+            if (!match) {
+              reply = "Укажи дату в формате ДД.ММ.ГГГГ, например 25.12.2026.";
+              keyboard = remindersKeyboard;
+            } else {
+              const day = Number(match[1]);
+              const month = Number(match[2]);
+              const year = Number(match[3]);
+              const date = new Date(Date.UTC(year, month - 1, day));
+              const isoDate = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+              const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+              if (
+                date.getUTCFullYear() !== year ||
+                date.getUTCMonth() !== month - 1 ||
+                date.getUTCDate() !== day
+              ) {
+                reply = "Такой даты не существует. Проверь её и напиши снова.";
+                keyboard = remindersKeyboard;
+              } else if (isoDate < today) {
+                reply = "Дата уже прошла. Укажи сегодняшнюю или будущую дату.";
+                keyboard = remindersKeyboard;
+              } else {
+                await env.DB.prepare(
+                  "INSERT INTO reminders (telegram_id, title, reminder_date) VALUES (?, ?, ?)"
+                ).bind(userId, data.title, isoDate).run();
+
+                await env.DB.prepare(
+                  "DELETE FROM user_states WHERE telegram_id = ?"
+                ).bind(userId).run();
+
+                reply = "✅ Напоминание сохранено!\n\nСобытие: " + data.title +
+                  "\nДата: " + text +
+                  "\n\nЯ напомню за 3 дня и повторю в сам день.";
+                keyboard = remindersKeyboard;
+              }
+            }
 
           } else if (state.step === "brand") {
             data.brand = text;
@@ -537,6 +623,71 @@ export default {
       }
 
       return new Response("Error", { status: 500 });
+    }
+  },
+
+  async scheduled(controller, env) {
+    if (!env.BOT_TOKEN || !env.DB) {
+      console.error("BOT_TOKEN или DB не настроены для отправки напоминаний.");
+      return;
+    }
+
+    const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const plusThree = new Date(Date.parse(today + "T00:00:00Z") + 3 * 86400000)
+      .toISOString().slice(0, 10);
+
+    const sendReminder = async (item, message, flagColumn) => {
+      const response = await fetch(
+        "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: item.telegram_id, text: message })
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        throw new Error("Не удалось отправить напоминание: " + (result.description || response.status));
+      }
+      await env.DB.prepare(
+        "UPDATE reminders SET " + flagColumn + " = 1 WHERE id = ?"
+      ).bind(item.id).run();
+    };
+
+    const upcoming = await env.DB.prepare(
+      "SELECT id, telegram_id, title, reminder_date FROM reminders WHERE reminder_date = ? AND notified_before = 0"
+    ).bind(plusThree).all();
+
+    for (const item of (upcoming.results || [])) {
+      try {
+        const [year, month, day] = item.reminder_date.split("-");
+        await sendReminder(
+          item,
+          "⏰ Напоминание через 3 дня!\n\n" + item.title +
+            "\nДата: " + day + "." + month + "." + year +
+            "\n\nЕсть время подготовиться.",
+          "notified_before"
+        );
+      } catch (error) {
+        console.error("Ошибка отправки предварительного напоминания:", error);
+      }
+    }
+
+    const due = await env.DB.prepare(
+      "SELECT id, telegram_id, title, reminder_date FROM reminders WHERE reminder_date = ? AND notified_on_day = 0"
+    ).bind(today).all();
+
+    for (const item of (due.results || [])) {
+      try {
+        await sendReminder(
+          item,
+          "🔔 Сегодня запланировано событие!\n\n" + item.title +
+            "\nНе забудь!",
+          "notified_on_day"
+        );
+      } catch (error) {
+        console.error("Ошибка отправки напоминания на день события:", error);
+      }
     }
   }
 };
