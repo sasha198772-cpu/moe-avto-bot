@@ -18,18 +18,24 @@ export default {
       return new Response("BOT_TOKEN или DB не настроены", { status: 500 });
     }
 
+    let updateId = null;
+    let updateClaimed = false;
+
     try {
       const update = await request.json();
 
-      // Защита от повторной обработки одного и того же обновления Telegram.
+      // Регистрируем обновление до обработки, чтобы параллельный повтор не запустил её второй раз.
       if (Number.isInteger(update.update_id)) {
+        updateId = update.update_id;
         const dedupeResult = await env.DB.prepare(
           "INSERT OR IGNORE INTO processed_updates (update_id) VALUES (?)"
-        ).bind(update.update_id).run();
+        ).bind(updateId).run();
 
         if (dedupeResult.meta && dedupeResult.meta.changes === 0) {
           return new Response("OK");
         }
+
+        updateClaimed = true;
       }
 
       const message = update.message;
@@ -62,7 +68,7 @@ export default {
       };
 
       const sendReply = async (reply, keyboard = mainKeyboard) => {
-        await fetch(
+        const response = await fetch(
           "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
           {
             method: "POST",
@@ -74,6 +80,15 @@ export default {
             })
           }
         );
+
+        if (!response.ok) {
+          throw new Error("Telegram sendMessage вернул HTTP " + response.status);
+        }
+
+        const result = await response.json();
+        if (!result.ok) {
+          throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
+        }
       };
 
       const saveState = async (step, data) => {
@@ -369,6 +384,18 @@ export default {
 
     } catch (error) {
       console.error("Ошибка автомобильного помощника:", error);
+
+      // При сбое освобождаем ID: Telegram сможет повторить доставку обновления.
+      if (updateClaimed && updateId !== null) {
+        try {
+          await env.DB.prepare(
+            "DELETE FROM processed_updates WHERE update_id = ?"
+          ).bind(updateId).run();
+        } catch (cleanupError) {
+          console.error("Не удалось освободить update_id:", cleanupError);
+        }
+      }
+
       return new Response("Error", { status: 500 });
     }
   }
