@@ -20,6 +20,7 @@ export default {
 
     let updateId = null;
     let updateClaimed = false;
+    let updateHandled = false;
 
     try {
       const update = await request.json();
@@ -380,6 +381,9 @@ export default {
         }
       }
 
+      // Все изменения в базе для этого обновления завершены.
+      updateHandled = true;
+
       await sendReply(reply, keyboard);
       return new Response("OK");
 
@@ -387,7 +391,7 @@ export default {
       console.error("Ошибка автомобильного помощника:", error);
 
       // При сбое освобождаем ID: Telegram сможет повторить доставку обновления.
-      if (updateClaimed && updateId !== null) {
+      if (updateClaimed && !updateHandled && updateId !== null) {
         try {
           await env.DB.prepare(
             "DELETE FROM processed_updates WHERE update_id = ?"
