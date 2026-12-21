@@ -397,7 +397,7 @@ export default {
             }
 
           } else if (state.step === "reminder_date") {
-            const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(text);
+            const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
             if (!match) {
               reply = "Укажи дату в формате ДД.ММ.ГГГГ, например 25.12.2026.";
               keyboard = remindersKeyboard;
