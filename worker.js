@@ -95,6 +95,25 @@ export default {
         resize_keyboard: true
       };
 
+      const documentsKeyboard = {
+        keyboard: [
+          [{ text: "➕ Добавить документ" }],
+          [{ text: "📖 Список документов" }],
+          [{ text: "⬅️ Главное меню" }]
+        ],
+        resize_keyboard: true
+      };
+
+      const documentTypeKeyboard = {
+        keyboard: [
+          [{ text: "🛡️ Страховка" }, { text: "🔍 Техосмотр" }],
+          [{ text: "📄 Техпаспорт автомобиля" }],
+          [{ text: "🪪 Водительское удостоверение" }],
+          [{ text: "/cancel" }]
+        ],
+        resize_keyboard: true
+      };
+
       const sendReply = async (reply, keyboard = mainKeyboard) => {
         const response = await fetch(
           "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
@@ -316,7 +335,41 @@ export default {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "Здесь будем следить за сроками документов автомобиля.";
+        reply = "📋 Документы автомобиля. Здесь можно хранить сроки страховки, техосмотра, техпаспорта и водительского удостоверения.";
+        keyboard = documentsKeyboard;
+
+      } else if (text === "➕ Добавить документ") {
+        await saveState("document_type", {});
+        reply = "Выбери документ, который хочешь добавить.";
+        keyboard = documentTypeKeyboard;
+
+      } else if (text === "📖 Список документов") {
+        await env.DB.prepare(
+          "DELETE FROM user_states WHERE telegram_id = ?"
+        ).bind(userId).run();
+
+        const result = await env.DB.prepare(
+          "SELECT document_type, expiry_date, notes FROM documents WHERE telegram_id = ? ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id DESC LIMIT 30"
+        ).bind(userId).all();
+        const records = result.results || [];
+
+        if (records.length === 0) {
+          reply = "📖 Список документов пока пуст. Нажми «➕ Добавить документ», чтобы сохранить первый документ.";
+        } else {
+          reply = "📖 Твои документы:\n\n";
+          records.forEach((item, index) => {
+            let displayDate = "Без срока окончания";
+            if (item.expiry_date) {
+              const parts = item.expiry_date.split("-");
+              displayDate = parts[2] + "." + parts[1] + "." + parts[0];
+            }
+            reply += (index + 1) + ". " + item.document_type +
+              "\nСрок действия: " + displayDate;
+            if (item.notes) reply += "\nПримечание: " + item.notes;
+            reply += "\n\n";
+          });
+        }
+        keyboard = documentsKeyboard;
 
       } else {
         const state = await env.DB.prepare(
@@ -434,6 +487,79 @@ export default {
                 keyboard = remindersKeyboard;
               }
             }
+
+          } else if (state.step === "document_type") {
+            const documentTypes = [
+              "🛡️ Страховка",
+              "🔍 Техосмотр",
+              "📄 Техпаспорт автомобиля",
+              "🪪 Водительское удостоверение"
+            ];
+            if (!documentTypes.includes(text)) {
+              reply = "Выбери документ одной из кнопок.";
+              keyboard = documentTypeKeyboard;
+            } else {
+              data.document_type = text;
+              await saveState("document_date", data);
+              reply = "Укажи дату окончания действия документа в формате ДД.ММ.ГГГГ.\n\nЕсли у документа нет срока окончания (например, техпаспорт), напиши «без срока».";
+              keyboard = documentsKeyboard;
+            }
+
+          } else if (state.step === "document_date") {
+            if (text.toLowerCase() === "без срока") {
+              data.expiry_date = null;
+              await saveState("document_notes", data);
+              reply = "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечаний нет, напиши «нет».";
+              keyboard = documentsKeyboard;
+            } else {
+              const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(text);
+              if (!match) {
+                reply = "Укажи дату в формате ДД.ММ.ГГГГ или напиши «без срока».";
+                keyboard = documentsKeyboard;
+              } else {
+                const day = Number(match[1]);
+                const month = Number(match[2]);
+                const year = Number(match[3]);
+                const date = new Date(Date.UTC(year, month - 1, day));
+                const isoDate = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+                const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                if (
+                  date.getUTCFullYear() !== year ||
+                  date.getUTCMonth() !== month - 1 ||
+                  date.getUTCDate() !== day
+                ) {
+                  reply = "Такой даты не существует. Проверь её и напиши снова.";
+                } else if (isoDate < today) {
+                  reply = "Срок уже прошёл. Укажи сегодняшнюю или будущую дату.";
+                } else {
+                  data.expiry_date = isoDate;
+                  await saveState("document_notes", data);
+                  reply = "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечаний нет, напиши «нет».";
+                }
+                keyboard = documentsKeyboard;
+              }
+            }
+
+          } else if (state.step === "document_notes") {
+            data.notes = text.toLowerCase() === "нет" ? "" : text;
+            await env.DB.prepare(
+              "INSERT INTO documents (telegram_id, document_type, expiry_date, notes) VALUES (?, ?, ?, ?)"
+            ).bind(userId, data.document_type, data.expiry_date, data.notes).run();
+
+            await env.DB.prepare(
+              "DELETE FROM user_states WHERE telegram_id = ?"
+            ).bind(userId).run();
+
+            let displayDate = "без срока окончания";
+            if (data.expiry_date) {
+              const parts = data.expiry_date.split("-");
+              displayDate = parts[2] + "." + parts[1] + "." + parts[0];
+            }
+            reply = "✅ Документ сохранён!\n\nДокумент: " + data.document_type +
+              "\nСрок действия: " + displayDate +
+              (data.notes ? "\nПримечание: " + data.notes : "") +
+              (data.expiry_date ? "\n\nЯ напомню за 3 дня до окончания и повторю в день окончания." : "");
+            keyboard = documentsKeyboard;
 
           } else if (state.step === "brand") {
             data.brand = text;
@@ -653,6 +779,62 @@ export default {
         "UPDATE reminders SET " + flagColumn + " = 1 WHERE id = ?"
       ).bind(item.id).run();
     };
+
+    const sendDocumentNotice = async (item, message, flagColumn) => {
+      const response = await fetch(
+        "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: item.telegram_id, text: message })
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        throw new Error("Не удалось отправить уведомление о документе: " + (result.description || response.status));
+      }
+      await env.DB.prepare(
+        "UPDATE documents SET " + flagColumn + " = 1 WHERE id = ?"
+      ).bind(item.id).run();
+    };
+
+    const expiringDocuments = await env.DB.prepare(
+      "SELECT id, telegram_id, document_type, expiry_date FROM documents WHERE expiry_date = ? AND notified_before = 0"
+    ).bind(plusThree).all();
+
+    for (const item of (expiringDocuments.results || [])) {
+      try {
+        const [year, month, day] = item.expiry_date.split("-");
+        await sendDocumentNotice(
+          item,
+          "⏰ Через 3 дня заканчивается срок действия документа!\n\n" + item.document_type +
+            "\nДата окончания: " + day + "." + month + "." + year +
+            "\n\nПроверь, нужно ли его продлить.",
+          "notified_before"
+        );
+      } catch (error) {
+        console.error("Ошибка отправки предварительного уведомления о документе:", error);
+      }
+    }
+
+    const documentsDue = await env.DB.prepare(
+      "SELECT id, telegram_id, document_type, expiry_date FROM documents WHERE expiry_date = ? AND notified_on_day = 0"
+    ).bind(today).all();
+
+    for (const item of (documentsDue.results || [])) {
+      try {
+        const [year, month, day] = item.expiry_date.split("-");
+        await sendDocumentNotice(
+          item,
+          "🔔 Сегодня заканчивается срок действия документа!\n\n" + item.document_type +
+            "\nДата окончания: " + day + "." + month + "." + year +
+            "\n\nНе забудь проверить или продлить документ.",
+          "notified_on_day"
+        );
+      } catch (error) {
+        console.error("Ошибка отправки напоминания в день окончания документа:", error);
+      }
+    }
 
     const upcoming = await env.DB.prepare(
       "SELECT id, telegram_id, title, reminder_date FROM reminders WHERE reminder_date = ? AND notified_before = 0"
