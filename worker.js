@@ -512,7 +512,7 @@ export default {
               reply = "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечаний нет, напиши «нет».";
               keyboard = documentsKeyboard;
             } else {
-              const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(text);
+              const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
               if (!match) {
                 reply = "Укажи дату в формате ДД.ММ.ГГГГ или напиши «без срока».";
                 keyboard = documentsKeyboard;
