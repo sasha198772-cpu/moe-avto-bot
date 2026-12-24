@@ -999,6 +999,23 @@ export default {
  "UPDATE vehicles SET brand = ?, model = ?, year = ?, engine = ?, engine_volume = ?, mileage = ? WHERE id = ? AND telegram_id = ?"
  ).bind(data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, vehicleIdToUpdate, userId).run();
  if (!updated.meta || updated.meta.changes === 0) throw new Error("Не удалось обновить автомобиль владельца.");
+ const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).first();
+ if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km &&
+     data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 &&
+     Number(oil.oil_change_notified) === 0) {
+ const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
+ const notice = "🛢️ Скоро замена масла!\\n\\n" + data.brand + " " + data.model +
+ "\\nТекущий пробег: " + data.mileage.toLocaleString("ru-RU") + " км" +
+ "\\nСледующая замена: " + nextOilMileage.toLocaleString("ru-RU") + " км.\\nПора запланировать замену масла.";
+ const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", {
+ method: "POST", headers: { "Content-Type": "application/json" },
+ body: JSON.stringify({ chat_id: chatId, text: notice })
+ });
+ const sentResult = await sent.json();
+ if (!sent.ok || !sentResult.ok) throw new Error("Не удалось отправить уведомление о замене масла.");
+ await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).run();
+ reply = notice + "\\n\\n" + reply;
+ }
  }
 
  await env.DB.prepare(
