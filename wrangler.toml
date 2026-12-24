@@ -1,15 +1,15 @@
-name = "throbbing-math-2bc5"
+name = "auto-helper-test-2026-12-23"
 main = "worker.js"
 compatibility_date = "2026-12-21"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "Auto Helper DB"
-database_id = "9a86e4b7-4034-43e0-9583-f46c2fed8cf0"
+database_name = "auto_helper_db_test_1"
+database_id = "3e380f99-00cf-48b1-b70e-872ccbb3a976"
 
 [[previews.d1_databases]]
 binding = "DB"
-database_id = "9a86e4b7-4034-43e0-9583-f46c2fed8cf0"
+database_id = "3e380f99-00cf-48b1-b70e-872ccbb3a976"
 
 [triggers]
 crons = ["0 3 * * *"]
