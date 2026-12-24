@@ -1,4 +1,4 @@
-
+// Проверка автоматической сборки GitHub
 export default {
  async fetch(request, env) {
  if (request.method === "GET") {
