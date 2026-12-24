@@ -133,7 +133,7 @@ export default {
  [{ text: "➕ Добавить автомобиль" }, { text: "✏️ Изменить автомобиль" }],
  [{ text: "🔧 Обслуживание" }, { text: "💰 Расходы" }],
  [{ text: "⏰ Напоминания" }, { text: "📋 Документы" }],
- [{ text: "✏️ Изменить автомобиль" }]
+ [{ text: "📏 Пробег" }]
  ],
  resize_keyboard: true
  };
@@ -238,7 +238,7 @@ export default {
 
  if (
  !activeVehicleId &&
- !["/start", "🚗 Мой автомобиль", "🔄 Сменить автомобиль", "➕ Добавить автомобиль", "✏️ Изменить автомобиль"].includes(text)
+ !["/start", "🚗 Мой автомобиль", "🔄 Сменить автомобиль", "➕ Добавить автомобиль", "✏️ Изменить автомобиль", "📏 Пробег"].includes(text)
  ) {
  reply = "Сначала добавь автомобиль. Нажми «➕ Добавить автомобиль».";
  keyboard = vehiclesKeyboard;
@@ -263,6 +263,16 @@ export default {
  ).bind(userId).run();
 
  reply = "Главное меню. Выбери нужный раздел.";
+
+ } else if (text === "📏 Пробег") {
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ const car = await env.DB.prepare("SELECT brand, model, mileage, oil_change_mileage, oil_change_interval_km FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+ if (!car) { reply = "Активный автомобиль не найден."; } else {
+ const next = car.oil_change_mileage !== null && car.oil_change_interval_km ? Number(car.oil_change_mileage) + Number(car.oil_change_interval_km) : null;
+ reply = "📏 Пробег — " + (car.brand || "") + " " + (car.model || "") + "\n\nТекущий пробег: " + (car.mileage === null ? "не указан" : Number(car.mileage).toLocaleString("ru-RU") + " км") + "\nПоследняя замена масла: " + (car.oil_change_mileage === null ? "не указана" : Number(car.oil_change_mileage).toLocaleString("ru-RU") + " км") + "\nИнтервал замены: " + (car.oil_change_interval_km === null ? "не задан" : Number(car.oil_change_interval_km).toLocaleString("ru-RU") + " км") + "\nСледующая замена: " + (next === null ? "не рассчитана" : next.toLocaleString("ru-RU") + " км") + (next === null ? "" : "\nПредупреждение за 500 км: " + (next - 500).toLocaleString("ru-RU") + " км") + "\n\nОтправь цифру действия:\n1 — изменить текущий пробег\n2 — указать пробег последней замены масла\n3 — задать интервал замены масла";
+ await saveState("mileage_menu", {});
+ }
+ keyboard = mainKeyboard;
 
  } else if (text === "🔧 Обслуживание") {
  await env.DB.prepare(
@@ -528,7 +538,46 @@ export default {
  if (state) {
  const data = JSON.parse(state.data || "{}");
 
- if (state.step === "vehicle_switch_select") {
+ if (state.step === "mileage_menu") {
+ if (text === "1") { await saveState("mileage_current", {}); reply = "Напиши текущий пробег целым числом в километрах."; }
+ else if (text === "2") { await saveState("oil_last_change", {}); reply = "На каком пробеге была последняя замена масла? Напиши число в километрах."; }
+ else if (text === "3") { await saveState("oil_interval", {}); reply = "Укажи интервал замены масла в километрах. Например: 8000."; }
+ else { reply = "Отправь 1, 2 или 3."; }
+ } else if (state.step === "mileage_current") {
+ const mileage = Number(text.replace(/\s/g, ""));
+ if (!Number.isInteger(mileage) || mileage < 0) { reply = "Напиши пробег целым числом, например 312600."; } else {
+ await env.DB.prepare("UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ?").bind(mileage, activeVehicleId, userId).run();
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ reply = "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.";
+ const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+ if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
+ const next = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
+ if (mileage >= next - 500 && Number(oil.oil_change_notified) === 0) {
+ const notice = "🛢️ Скоро замена масла!\n\nТекущий пробег: " + mileage.toLocaleString("ru-RU") + " км\nСледующая замена: " + next.toLocaleString("ru-RU") + " км.\nПора запланировать замену масла.";
+ const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: notice }) });
+ const sentResult = await sent.json(); if (!sent.ok || !sentResult.ok) throw new Error("Не удалось отправить уведомление о замене масла.");
+ await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).run();
+ reply += "\n\n" + notice;
+ }
+ }
+ }
+ } else if (state.step === "oil_last_change") {
+ const mileage = Number(text.replace(/\s/g, ""));
+ if (!Number.isInteger(mileage) || mileage < 0 || (activeVehicle && activeVehicle.mileage !== null && mileage > Number(activeVehicle.mileage))) { reply = "Укажи целый пробег замены масла, не превышающий текущий пробег автомобиля."; } else {
+ await env.DB.prepare("UPDATE vehicles SET oil_change_mileage = ?, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?").bind(mileage, activeVehicleId, userId).run();
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ reply = "✅ Пробег последней замены масла сохранён: " + mileage.toLocaleString("ru-RU") + " км.";
+ }
+ } else if (state.step === "oil_interval") {
+ const interval = Number(text.replace(/\s/g, ""));
+ if (!Number.isInteger(interval) || interval < 1000 || interval > 50000) { reply = "Укажи интервал целым числом от 1000 до 50000 км."; } else {
+ await env.DB.prepare("UPDATE vehicles SET oil_change_interval_km = ?, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?").bind(interval, activeVehicleId, userId).run();
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ const oil = await env.DB.prepare("SELECT oil_change_mileage FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+ const next = oil && oil.oil_change_mileage !== null ? Number(oil.oil_change_mileage) + interval : null;
+ reply = "✅ Интервал замены масла сохранён: " + interval.toLocaleString("ru-RU") + " км." + (next === null ? "\nТеперь укажи пробег последней замены масла." : "\nСледующая замена: " + next.toLocaleString("ru-RU") + " км.\nПредупреждение за 500 км: " + (next - 500).toLocaleString("ru-RU") + " км.");
+ }
+ } else if (state.step === "vehicle_switch_select") {
  const choice = Number(text);
  const ids = Array.isArray(data.vehicle_ids) ? data.vehicle_ids : [];
  if (!Number.isInteger(choice) || choice < 1 || choice > ids.length) {
