@@ -110,12 +110,39 @@ export default {
  const userId = String(message.from.id);
  const text = (message.text || "").trim();
 
+ let activeVehicle = await env.DB.prepare(
+ "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
+ ).bind(userId).first();
+
+ if (!activeVehicle) {
+ const firstVehicle = await env.DB.prepare(
+ "SELECT id, brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1"
+ ).bind(userId).first();
+ if (firstVehicle) {
+ await env.DB.prepare(
+ "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
+ ).bind(userId, firstVehicle.id).run();
+ activeVehicle = firstVehicle;
+ }
+ }
+ const activeVehicleId = activeVehicle ? Number(activeVehicle.id) : null;
+
  const mainKeyboard = {
  keyboard: [
- [{ text: "🚗 Мой автомобиль" }],
+ [{ text: "🚗 Мой автомобиль" }, { text: "🔄 Сменить автомобиль" }],
+ [{ text: "➕ Добавить автомобиль" }, { text: "✏️ Изменить автомобиль" }],
  [{ text: "🔧 Обслуживание" }, { text: "💰 Расходы" }],
  [{ text: "⏰ Напоминания" }, { text: "📋 Документы" }],
  [{ text: "✏️ Изменить автомобиль" }]
+ ],
+ resize_keyboard: true
+ };
+
+ const vehiclesKeyboard = {
+ keyboard: [
+ [{ text: "🚗 Мой автомобиль" }, { text: "🔄 Сменить автомобиль" }],
+ [{ text: "➕ Добавить автомобиль" }, { text: "✏️ Изменить автомобиль" }],
+ [{ text: "⬅️ Главное меню" }]
  ],
  resize_keyboard: true
  };
@@ -209,7 +236,14 @@ export default {
  let reply = "Выбери нужный раздел в меню.";
  let keyboard = mainKeyboard;
 
- if (text === "/start") {
+ if (
+ !activeVehicleId &&
+ !["/start", "🚗 Мой автомобиль", "🔄 Сменить автомобиль", "➕ Добавить автомобиль", "✏️ Изменить автомобиль"].includes(text)
+ ) {
+ reply = "Сначала добавь автомобиль. Нажми «➕ Добавить автомобиль».";
+ keyboard = vehiclesKeyboard;
+
+ } else if (text === "/start") {
  await env.DB.prepare(
  "DELETE FROM user_states WHERE telegram_id = ?"
  ).bind(userId).run();
@@ -249,8 +283,8 @@ export default {
  ).bind(userId).run();
 
  const result = await env.DB.prepare(
- "SELECT service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? ORDER BY id DESC LIMIT 20"
- ).bind(userId).all();
+ "SELECT service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
+ ).bind(userId, activeVehicleId).all();
 
  const records = result.results || [];
 
@@ -275,31 +309,53 @@ export default {
 
  keyboard = maintenanceKeyboard;
 
+ } else if (text === "🔄 Сменить автомобиль") {
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ const result = await env.DB.prepare(
+ "SELECT id, brand, model FROM vehicles WHERE telegram_id = ? ORDER BY id"
+ ).bind(userId).all();
+ const cars = result.results || [];
+ if (cars.length < 2) {
+ reply = cars.length === 0
+ ? "У тебя пока нет автомобилей. Нажми «➕ Добавить автомобиль»."
+ : "У тебя пока только один автомобиль — " + (cars[0].brand || "") + " " + (cars[0].model || "") + ".";
+ } else {
+ await saveState("vehicle_switch_select", { vehicle_ids: cars.map(car => car.id) });
+ reply = "🔄 Выбери автомобиль, который сделать активным:\n\n" +
+ cars.map((car, index) => (index + 1) + ". " + (car.brand || "Без марки") + " " + (car.model || "") +
+ (Number(car.id) === activeVehicleId ? " — сейчас выбран" : "")).join("\n") +
+ "\n\nНапиши номер автомобиля.";
+ }
+ keyboard = vehiclesKeyboard;
+
+ } else if (text === "➕ Добавить автомобиль") {
+ await saveState("brand", { mode: "add" });
+ reply = "➕ Добавим ещё один автомобиль.\n\nНапиши марку автомобиля (например, Mitsubishi). Для отмены отправь /cancel.";
+ keyboard = vehiclesKeyboard;
+
  } else if (
  text === "🚗 Мой автомобиль" ||
  text === "✏️ Изменить автомобиль"
  ) {
- // Выход из незавершённой анкеты при открытии или изменении автомобиля.
- await env.DB.prepare(
- "DELETE FROM user_states WHERE telegram_id = ?"
- ).bind(userId).run();
-
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
  const car = await env.DB.prepare(
- "SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ?"
- ).bind(userId).first();
-
+ "SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE id = ? AND telegram_id = ?"
+ ).bind(activeVehicleId, userId).first();
  if (car && text === "🚗 Мой автомобиль") {
- reply = "🚗 Твой автомобиль:\n\nМарка: " + (car.brand || "—") +
+ reply = "🚗 Активный автомобиль:\n\nМарка: " + (car.brand || "—") +
  "\nМодель: " + (car.model || "—") +
  "\nГод: " + (car.year || "—") +
  "\nДвигатель: " + (car.engine || "—") +
  "\nОбъём двигателя: " + (car.engine_volume === null ? "—" : car.engine_volume) +
  "\nПробег: " + (car.mileage === null ? "—" : car.mileage + " км") +
  "\n\nЧтобы изменить данные, нажми «✏️ Изменить автомобиль».";
+ } else if (car) {
+ await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
+ reply = "✏️ Изменяем данные активного автомобиля.\n\nНапиши марку автомобиля.";
  } else {
- await saveState("brand", {});
- reply = "Давай добавим твой автомобиль! 🚗\n\nНапиши марку автомобиля (например, Mitsubishi). Для отмены отправь /cancel.";
+ reply = "Активный автомобиль не найден. Нажми «➕ Добавить автомобиль».";
  }
+ keyboard = vehiclesKeyboard;
 
  } else if (text === "💰 Расходы") {
  await env.DB.prepare(
@@ -319,8 +375,8 @@ export default {
  ).bind(userId).run();
 
  const result = await env.DB.prepare(
- "SELECT id, category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? ORDER BY id DESC LIMIT 10"
- ).bind(userId).all();
+ "SELECT id, category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 10"
+ ).bind(userId, activeVehicleId).all();
  const records = result.results || [];
 
  if (records.length === 0) {
@@ -350,8 +406,8 @@ export default {
  ).bind(userId).run();
 
  const result = await env.DB.prepare(
- "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? ORDER BY id DESC LIMIT 20"
- ).bind(userId).all();
+ "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
+ ).bind(userId, activeVehicleId).all();
  const records = result.results || [];
 
  if (records.length === 0) {
@@ -374,8 +430,8 @@ export default {
  ).bind(userId).run();
 
  const result = await env.DB.prepare(
- "SELECT category, SUM(amount) AS total FROM expenses WHERE telegram_id = ? GROUP BY category ORDER BY total DESC"
- ).bind(userId).all();
+ "SELECT category, SUM(amount) AS total FROM expenses WHERE telegram_id = ? AND vehicle_id = ? GROUP BY category ORDER BY total DESC"
+ ).bind(userId, activeVehicleId).all();
  const totals = result.results || [];
  const overall = totals.reduce((sum, item) => sum + Number(item.total || 0), 0);
 
@@ -408,8 +464,8 @@ export default {
  ).bind(userId).run();
 
  const result = await env.DB.prepare(
- "SELECT title, reminder_date FROM reminders WHERE telegram_id = ? AND reminder_date >= date('now', '+5 hours') ORDER BY reminder_date ASC LIMIT 30"
- ).bind(userId).all();
+ "SELECT title, reminder_date FROM reminders WHERE telegram_id = ? AND vehicle_id = ? AND reminder_date >= date('now', '+5 hours') ORDER BY reminder_date ASC LIMIT 30"
+ ).bind(userId, activeVehicleId).all();
  const records = result.results || [];
 
  if (records.length === 0) {
@@ -442,8 +498,8 @@ export default {
  ).bind(userId).run();
 
  const result = await env.DB.prepare(
- "SELECT document_type, expiry_date, notes FROM documents WHERE telegram_id = ? ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id DESC LIMIT 30"
- ).bind(userId).all();
+ "SELECT document_type, expiry_date, notes FROM documents WHERE telegram_id = ? AND vehicle_id = ? ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id DESC LIMIT 30"
+ ).bind(userId, activeVehicleId).all();
  const records = result.results || [];
 
  if (records.length === 0) {
@@ -472,7 +528,30 @@ export default {
  if (state) {
  const data = JSON.parse(state.data || "{}");
 
- if (state.step === "expense_edit_select") {
+ if (state.step === "vehicle_switch_select") {
+ const choice = Number(text);
+ const ids = Array.isArray(data.vehicle_ids) ? data.vehicle_ids : [];
+ if (!Number.isInteger(choice) || choice < 1 || choice > ids.length) {
+ reply = "Напиши номер автомобиля из списка или отправь /cancel.";
+ keyboard = vehiclesKeyboard;
+ } else {
+ const selectedCar = await env.DB.prepare(
+ "SELECT id, brand, model FROM vehicles WHERE id = ? AND telegram_id = ?"
+ ).bind(ids[choice - 1], userId).first();
+ if (!selectedCar) {
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ reply = "Этот автомобиль уже недоступен. Открой смену автомобиля заново.";
+ } else {
+ await env.DB.prepare(
+ "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
+ ).bind(userId, selectedCar.id).run();
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ reply = "✅ Активный автомобиль изменён:\n\n" + (selectedCar.brand || "") + " " + (selectedCar.model || "");
+ }
+ keyboard = vehiclesKeyboard;
+ }
+
+ } else if (state.step === "expense_edit_select") {
  const choice = Number(text);
  const ids = Array.isArray(data.expense_ids) ? data.expense_ids : [];
  if (!Number.isInteger(choice) || choice < 1 || choice > ids.length) {
@@ -480,8 +559,8 @@ export default {
  keyboard = expensesKeyboard;
  } else {
  const item = await env.DB.prepare(
- "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ?"
- ).bind(ids[choice - 1], userId).first();
+ "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+ ).bind(ids[choice - 1], userId, activeVehicleId).first();
  if (!item) {
  await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
  reply = "Эта запись уже недоступна. Открой изменение расходов заново.";
@@ -570,8 +649,8 @@ export default {
  else if (text.toLowerCase() !== "оставить") data.notes = text;
 
  const result = await env.DB.prepare(
- "UPDATE expenses SET category = ?, expense_date = ?, amount = ?, notes = ? WHERE id = ? AND telegram_id = ?"
- ).bind(data.category, data.expense_date, data.amount, data.notes, data.expense_id, userId).run();
+ "UPDATE expenses SET category = ?, expense_date = ?, amount = ?, notes = ? WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+ ).bind(data.category, data.expense_date, data.amount, data.notes, data.expense_id, userId, activeVehicleId).run();
 
  await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
  if (result.meta && result.meta.changes > 0) {
@@ -591,8 +670,8 @@ export default {
  reply = "Напиши номер расхода из списка или отправь /cancel.";
  } else {
  const item = await env.DB.prepare(
- "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ?"
- ).bind(ids[choice - 1], userId).first();
+ "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+ ).bind(ids[choice - 1], userId, activeVehicleId).first();
  if (!item) {
  await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
  reply = "Эта запись уже недоступна. Открой удаление расходов заново.";
@@ -611,8 +690,8 @@ export default {
  await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
  if (text.toLowerCase() === "да") {
  const result = await env.DB.prepare(
- "DELETE FROM expenses WHERE id = ? AND telegram_id = ?"
- ).bind(data.expense_id, userId).run();
+ "DELETE FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+ ).bind(data.expense_id, userId, activeVehicleId).run();
  reply = result.meta && result.meta.changes > 0
  ? "🗑 Расход удалён."
  : "Запись уже отсутствует или недоступна.";
@@ -670,8 +749,8 @@ export default {
  } else if (state.step === "expense_notes") {
  data.notes = text.toLowerCase() === "нет" ? "" : text;
  await env.DB.prepare(
- "INSERT OR IGNORE INTO expenses (telegram_id, category, expense_date, amount, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?)"
- ).bind(userId, data.category, data.expense_date, data.amount, data.notes, updateId).run();
+ "INSERT OR IGNORE INTO expenses (telegram_id, vehicle_id, category, expense_date, amount, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
+ ).bind(userId, activeVehicleId, data.category, data.expense_date, data.amount, data.notes, updateId).run();
 
  await env.DB.prepare(
  "DELETE FROM user_states WHERE telegram_id = ?"
@@ -718,8 +797,8 @@ export default {
  keyboard = remindersKeyboard;
  } else {
  await env.DB.prepare(
- "INSERT OR IGNORE INTO reminders (telegram_id, title, reminder_date, telegram_update_id) VALUES (?, ?, ?, ?)"
- ).bind(userId, data.title, isoDate, updateId).run();
+ "INSERT OR IGNORE INTO reminders (telegram_id, vehicle_id, title, reminder_date, telegram_update_id) VALUES (?, ?, ?, ?, ?)"
+ ).bind(userId, activeVehicleId, data.title, isoDate, updateId).run();
 
  await env.DB.prepare(
  "DELETE FROM user_states WHERE telegram_id = ?"
@@ -787,8 +866,8 @@ export default {
  } else if (state.step === "document_notes") {
  data.notes = text.toLowerCase() === "нет" ? "" : text;
  await env.DB.prepare(
- "INSERT OR IGNORE INTO documents (telegram_id, document_type, expiry_date, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?)"
- ).bind(userId, data.document_type, data.expiry_date, data.notes, updateId).run();
+ "INSERT OR IGNORE INTO documents (telegram_id, vehicle_id, document_type, expiry_date, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?)"
+ ).bind(userId, activeVehicleId, data.document_type, data.expiry_date, data.notes, updateId).run();
 
  await env.DB.prepare(
  "DELETE FROM user_states WHERE telegram_id = ?"
@@ -856,17 +935,22 @@ export default {
  } else {
  data.mileage = mileage;
 
+ if (data.mode === "add") {
+ const inserted = await env.DB.prepare(
+ "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage) VALUES (?, ?, ?, ?, ?, ?, ?)"
+ ).bind(userId, data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage).run();
+ const newVehicleId = inserted.meta && inserted.meta.last_row_id;
+ if (!newVehicleId) throw new Error("Не удалось получить ID нового автомобиля.");
  await env.DB.prepare(
- "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET brand = excluded.brand, model = excluded.model, year = excluded.year, engine = excluded.engine, engine_volume = excluded.engine_volume, mileage = excluded.mileage"
- ).bind(
- userId,
- data.brand,
- data.model,
- data.year,
- data.engine,
- data.engine_volume,
- data.mileage
- ).run();
+ "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
+ ).bind(userId, newVehicleId).run();
+ } else {
+ const vehicleIdToUpdate = data.vehicle_id || activeVehicleId;
+ const updated = await env.DB.prepare(
+ "UPDATE vehicles SET brand = ?, model = ?, year = ?, engine = ?, engine_volume = ?, mileage = ? WHERE id = ? AND telegram_id = ?"
+ ).bind(data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, vehicleIdToUpdate, userId).run();
+ if (!updated.meta || updated.meta.changes === 0) throw new Error("Не удалось обновить автомобиль владельца.");
+ }
 
  await env.DB.prepare(
  "DELETE FROM user_states WHERE telegram_id = ?"
@@ -935,9 +1019,10 @@ export default {
  data.notes = text.toLowerCase() === "нет" ? "" : text;
 
  await env.DB.prepare(
- "INSERT OR IGNORE INTO maintenance (telegram_id, service_name, service_date, mileage, cost, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
+ "INSERT OR IGNORE INTO maintenance (telegram_id, vehicle_id, service_name, service_date, mileage, cost, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
  ).bind(
  userId,
+ activeVehicleId,
  data.service_name,
  data.service_date,
  data.mileage,
@@ -1036,8 +1121,8 @@ export default {
         throw new Error("Не удалось отправить напоминание: " + (result.description || response.status));
       }
       await env.DB.prepare(
-        "UPDATE reminders SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ?"
-      ).bind(item.id, item.telegram_id).run();
+        "UPDATE reminders SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+      ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     };
 
     const sendDocumentNotice = async (item, message, flagColumn) => {
@@ -1054,12 +1139,12 @@ export default {
         throw new Error("Не удалось отправить уведомление о документе: " + (result.description || response.status));
       }
       await env.DB.prepare(
-        "UPDATE documents SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ?"
-      ).bind(item.id, item.telegram_id).run();
+        "UPDATE documents SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+      ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     };
 
     const expiringDocuments = await env.DB.prepare(
-      "SELECT id, telegram_id, document_type, expiry_date FROM documents WHERE expiry_date = ? AND notified_before = 0"
+      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_before = 0"
     ).bind(plusThree).all();
 
     for (const item of (expiringDocuments.results || [])) {
@@ -1078,7 +1163,7 @@ export default {
     }
 
     const documentsDue = await env.DB.prepare(
-      "SELECT id, telegram_id, document_type, expiry_date FROM documents WHERE expiry_date = ? AND notified_on_day = 0"
+      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_on_day = 0"
     ).bind(today).all();
 
     for (const item of (documentsDue.results || [])) {
@@ -1097,7 +1182,7 @@ export default {
     }
 
     const upcoming = await env.DB.prepare(
-      "SELECT id, telegram_id, title, reminder_date FROM reminders WHERE reminder_date = ? AND notified_before = 0"
+      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_before = 0"
     ).bind(plusThree).all();
 
     for (const item of (upcoming.results || [])) {
@@ -1116,7 +1201,7 @@ export default {
     }
 
     const due = await env.DB.prepare(
-      "SELECT id, telegram_id, title, reminder_date FROM reminders WHERE reminder_date = ? AND notified_on_day = 0"
+      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_on_day = 0"
     ).bind(today).all();
 
     for (const item of (due.results || [])) {
