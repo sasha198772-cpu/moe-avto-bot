@@ -108,6 +108,7 @@ var worker_default = {
         "back": ["\u2B05\uFE0F \u0411\u0430\u0441\u0442\u044B \u043C\u04D9\u0437\u0456\u0440", "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E", "\u2B05\uFE0F Main menu"],
         "add_service": ["\u2795 \u049A\u044B\u0437\u043C\u0435\u0442 \u049B\u043E\u0441\u0443", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435", "\u2795 Add service"],
         "service_history": ["\u{1F4D6} \u049A\u044B\u0437\u043C\u0435\u0442 \u0442\u0430\u0440\u0438\u0445\u044B", "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F", "\u{1F4D6} Service history"],
+        "service_totals": ["\u{1F4CA} \u049A\u044B\u0437\u043C\u0435\u0442 \u049B\u043E\u0440\u044B\u0442\u044B\u043D\u0434\u044B\u0441\u044B", "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F", "\u{1F4CA} Service totals"],
         "add_expense": ["\u2795 \u0428\u044B\u0493\u044B\u043D \u049B\u043E\u0441\u0443", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434", "\u2795 Add expense"],
         "edit_expense": ["\u270F\uFE0F \u0428\u044B\u0493\u044B\u043D\u0434\u044B \u04E9\u0437\u0433\u0435\u0440\u0442\u0443", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434", "\u270F\uFE0F Edit expense"],
         "delete_expense": ["\u{1F5D1} \u0428\u044B\u0493\u044B\u043D\u0434\u044B \u0436\u043E\u044E", "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434", "\u{1F5D1} Delete expense"],
@@ -148,6 +149,7 @@ var worker_default = {
         back: "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E",
         add_service: "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435",
         service_history: "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F",
+        service_totals: "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u041E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F",
         add_expense: "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434",
         edit_expense: "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434",
         delete_expense: "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434",
@@ -249,7 +251,7 @@ var worker_default = {
       const maintenanceKeyboard = {
         keyboard: [
           [{ text: label("add_service") }],
-          [{ text: label("service_history") }],
+          [{ text: label("service_history") }, { text: label("service_totals") }],
           [{ text: label("back") }]
         ],
         resize_keyboard: true
@@ -484,25 +486,58 @@ var worker_default = {
         await saveState("service_name", {});
         reply = "\u2795 \u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438.\n\n\u041D\u0430\u043F\u0438\u0448\u0438, \u043A\u0430\u043A\u0443\u044E \u0440\u0430\u0431\u043E\u0442\u0443 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u043B\u0438.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430 \u0438 \u043C\u0430\u0441\u043B\u044F\u043D\u043E\u0433\u043E \u0444\u0438\u043B\u044C\u0442\u0440\u0430.\n\n\u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
       } else if (text === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const result = await env.DB.prepare(
           "SELECT service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const escapeServiceHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const historyText = locale === "kk"
+          ? { title: "📖 ҚЫЗМЕТ КӨРСЕТУ ТАРИХЫ", subtitle: "Көлік бойынша соңғы қызмет көрсету жазбалары.", empty: "Әзірге жазбалар жоқ.", date: "Күні", mileage: "Жүріс", cost: "Құны", notes: "Ескерту" }
+          : locale === "en"
+          ? { title: "📖 SERVICE HISTORY", subtitle: "Recent service records for this vehicle.", empty: "There are no service records yet.", date: "Date", mileage: "Mileage", cost: "Cost", notes: "Notes" }
+          : { title: "📖 ИСТОРИЯ ОБСЛУЖИВАНИЯ", subtitle: "Последние записи по автомобилю.", empty: "Записей об обслуживании пока нет.", date: "Дата", mileage: "Пробег", cost: "Стоимость", notes: "Примечание" };
+        const lines = ["<b>" + historyText.title + "</b>", "<i>" + historyText.subtitle + "</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u0430.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435\xBB, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u0440\u0430\u0431\u043E\u0442\u0443.";
+          lines.push("✨ " + historyText.empty);
         } else {
-          reply = "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F:\n\n";
           records.forEach((item, index) => {
-            reply += index + 1 + ". " + item.service_name + "\n\u0414\u0430\u0442\u0430: " + (item.service_date || "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u0430") + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + (item.mileage === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : item.mileage + " \u043A\u043C") + "\n\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C: " + (item.cost === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u0430" : item.cost + " \u0442\u0433");
-            if (item.notes) {
-              reply += "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + item.notes;
-            }
-            reply += "\n\n";
+            const parts = [
+              "<b>" + (index + 1) + ". " + escapeServiceHtml(item.service_name) + "</b>",
+              "🗓️ " + historyText.date + ": " + escapeServiceHtml(item.service_date || "—")
+            ];
+            if (item.mileage !== null && item.mileage !== undefined) parts.push("🧭 " + historyText.mileage + ": " + Number(item.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км"));
+            if (item.cost !== null && item.cost !== undefined) parts.push("💳 " + historyText.cost + ": <b>" + Number(item.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг</b>");
+            if (item.notes) parts.push("📝 " + historyText.notes + ": " + escapeServiceHtml(item.notes));
+            lines.push(parts.join("\n"));
           });
         }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1600&q=80";
+        keyboard = maintenanceKeyboard;
+      } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        const result = await env.DB.prepare(
+          "SELECT COUNT(*) AS record_count, COALESCE(SUM(cost), 0) AS total_cost, COUNT(cost) AS paid_count FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?"
+        ).bind(userId, activeVehicleId).first();
+        const count = Number(result?.record_count || 0);
+        const totalCost = Number(result?.total_cost || 0);
+        const paidCount = Number(result?.paid_count || 0);
+        const totalsText = locale === "kk"
+          ? { title: "📊 ҚЫЗМЕТ КӨРСЕТУ ҚОРЫТЫНДЫСЫ", subtitle: "Осы көлік бойынша барлық жазбалардың жиынтығы.", records: "Қызмет жазбалары", paid: "Құны көрсетілген жазбалар", total: "Жалпы шығын", empty: "Әзірге қызмет көрсету жазбалары жоқ." }
+          : locale === "en"
+          ? { title: "📊 SERVICE TOTALS", subtitle: "Summary of all service records for this vehicle.", records: "Service records", paid: "Records with a cost", total: "Total service cost", empty: "There are no service records yet." }
+          : { title: "📊 ИТОГИ ОБСЛУЖИВАНИЯ", subtitle: "Сводка всех записей по этому автомобилю.", records: "Записей об обслуживании", paid: "Записей с указанной стоимостью", total: "Общие затраты", empty: "Записей об обслуживании пока нет." };
+        const lines = ["<b>" + totalsText.title + "</b>", "<i>" + totalsText.subtitle + "</i>", "━━━━━━━━━━━━━━━━━━━━"];
+        if (count === 0) {
+          lines.push("✨ " + totalsText.empty);
+        } else {
+          lines.push("🛠️ " + totalsText.records + ": <b>" + count + "</b>", "💳 " + totalsText.paid + ": <b>" + paidCount + "</b>", "━━━━━━━━━━━━━━━━━━━━", "💰 <b>" + totalsText.total + ": " + totalCost.toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг</b>");
+        }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1662782217021-ea09e857678c?auto=format&fit=crop&w=1600&q=80";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
