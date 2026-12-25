@@ -4,8 +4,6 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // worker.js
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var __defProp22 = Object.defineProperty;
-var __name22 = /* @__PURE__ */ __name2((target, value) => __defProp22(target, "name", { value, configurable: true }), "__name");
 var worker_default = {
   async fetch(request, env) {
     if (request.method === "GET") {
@@ -121,7 +119,7 @@ var worker_default = {
         "registration": ["\u{1F4C4} \u041A\u04E9\u043B\u0456\u043A \u0442\u0456\u0440\u043A\u0435\u0443 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F", "\u{1F4C4} Vehicle registration"],
         "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"]
       };
-      const label = /* @__PURE__ */ __name22((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
+      const label = /* @__PURE__ */ __name2((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
       const actionByLabel = /* @__PURE__ */ new Map();
       for (const [key, labels] of Object.entries(buttonLabels)) {
         for (const value of labels) actionByLabel.set(value, key);
@@ -291,7 +289,7 @@ var worker_default = {
         ],
         resize_keyboard: true
       };
-      const sendReply = /* @__PURE__ */ __name22(async (reply2, keyboard2 = mainKeyboard) => {
+      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard) => {
         const response = await fetch(
           "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
           {
@@ -312,7 +310,7 @@ var worker_default = {
           throw new Error("Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435: " + (result.description || "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430"));
         }
       }, "sendReply");
-      const saveState = /* @__PURE__ */ __name22(async (step, data) => {
+      const saveState = /* @__PURE__ */ __name2(async (step, data) => {
         await env.DB.prepare(
           "INSERT INTO user_states (telegram_id, step, data) VALUES (?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET step = excluded.step, data = excluded.data"
         ).bind(userId, step, JSON.stringify(data)).run();
@@ -345,7 +343,7 @@ var worker_default = {
         keyboard = languageKeyboard;
       } else if (text === "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-        reply = locale === "kk" ? "\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440. \u049A\u0430\u0436\u0435\u0442\u0442\u0456 \u0431\u04E9\u043B\u0456\u043C\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437." : locale === "en" ? "\u2699\uFE0F Settings. Choose an option." : "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438. \u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B.";
+        reply = locale === "kk" ? "\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440. \u049A\u0430\u0436\u0435\u0442\u0442\u0456 \u0431\u04E9\u043B\u0456\u043C\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437." : locale === "en" ? "\u2699\uFE0F Settings. Choose an option." : "\u2699\uFE0F Настройки. Выбери нужный раздел.";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
@@ -355,18 +353,18 @@ var worker_default = {
           env.DB.prepare("SELECT COUNT(*) AS total FROM maintenance WHERE telegram_id = ?").bind(userId).first(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM documents WHERE telegram_id = ?").bind(userId).first()
         ]);
-        const profileName = [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || "\u2014";
+        const profileName = [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || "—";
         const profileVehicles = vehicleResult.results || [];
         const languageName = locale === "kk" ? "\u049A\u0430\u0437\u0430\u049B\u0448\u0430" : locale === "en" ? "English" : "\u0420\u0443\u0441\u0441\u043A\u0438\u0439";
-        const profileText = locale === "kk" ? { title: "\u{1F464} \u041C\u0435\u043D\u0456\u04A3 \u043F\u0440\u043E\u0444\u0438\u043B\u0456\u043C", name: "\u0410\u0442\u044B", language: "\u0422\u0456\u043B", vehicles: "\u041A\u04E9\u043B\u0456\u043A\u0442\u0435\u0440", expenses: "\u0428\u044B\u0493\u044B\u043D\u0434\u0430\u0440", maintenance: "\u049A\u044B\u0437\u043C\u0435\u0442 \u043A\u04E9\u0440\u0441\u0435\u0442\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B", documents: "\u049A\u04B1\u0436\u0430\u0442\u0442\u0430\u0440", none: "\u041A\u04E9\u043B\u0456\u043A \u0436\u043E\u049B" } : locale === "en" ? { title: "\u{1F464} My profile", name: "Name", language: "Language", vehicles: "Vehicles", expenses: "Expenses", maintenance: "Maintenance records", documents: "Documents", none: "No vehicles" } : { title: "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C", name: "\u0418\u043C\u044F", language: "\u042F\u0437\u044B\u043A", vehicles: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0438", expenses: "\u0420\u0430\u0441\u0445\u043E\u0434\u044B", maintenance: "\u0417\u0430\u043F\u0438\u0441\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F", documents: "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B", none: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442" };
-        const vehicleLines = profileVehicles.length ? profileVehicles.map((v, i) => i + 1 + ". " + [v.brand, v.model].filter(Boolean).join(" ") + (v.year ? ", " + v.year : "") + (v.engine ? "\n   " + v.engine : "") + (v.engine_volume !== null && v.engine_volume !== void 0 ? " " + v.engine_volume + " \u043B" : "") + (v.mileage !== null && v.mileage !== void 0 ? "\n   " + v.mileage.toLocaleString("ru-RU") + " \u043A\u043C" : "")).join("\n") : profileText.none;
+        const profileText = locale === "kk" ? {title:"\u{1F464} \u041C\u0435\u043D\u0456\u04A3 \u043F\u0440\u043E\u0444\u0438\u043B\u0456\u043C",name:"\u0410\u0442\u044B",language:"\u0422\u0456\u043B",vehicles:"\u041A\u04E9\u043B\u0456\u043A\u0442\u0435\u0440",expenses:"\u0428\u044B\u0493\u044B\u043D\u0434\u0430\u0440",maintenance:"\u049A\u044B\u0437\u043C\u0435\u0442 \u043A\u04E9\u0440\u0441\u0435\u0442\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B",documents:"\u049A\u04B1\u0436\u0430\u0442\u0442\u0430\u0440",none:"\u041A\u04E9\u043B\u0456\u043A \u0436\u043E\u049B"} : locale === "en" ? {title:"\u{1F464} My profile",name:"Name",language:"Language",vehicles:"Vehicles",expenses:"Expenses",maintenance:"Maintenance records",documents:"Documents",none:"No vehicles"} : {title:"\u{1F464} Мой профиль",name:"Имя",language:"Язык",vehicles:"Автомобили",expenses:"Расходы",maintenance:"Записи обслуживания",documents:"Документы",none:"Автомобилей пока нет"};
+        const vehicleLines = profileVehicles.length ? profileVehicles.map((v, i) => (i + 1) + ". " + [v.brand, v.model].filter(Boolean).join(" ") + (v.year ? ", " + v.year : "") + (v.engine ? "\n   " + v.engine : "") + (v.engine_volume !== null && v.engine_volume !== undefined ? " " + v.engine_volume + " л" : "") + (v.mileage !== null && v.mileage !== undefined ? "\n   " + v.mileage.toLocaleString("ru-RU") + " км" : "")).join("\n") : profileText.none;
         reply = profileText.title + "\n\n" + profileText.name + ": " + profileName + "\n" + profileText.language + ": " + languageName + "\n\n" + profileText.vehicles + " (" + profileVehicles.length + "):\n" + vehicleLines + "\n\n" + profileText.expenses + ": " + Number(expenseCount?.total || 0) + "\n" + profileText.maintenance + ": " + Number(maintenanceCount?.total || 0) + "\n" + profileText.documents + ": " + Number(documentCount?.total || 0);
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043C\u043E\u0438 \u0434\u0430\u043D\u043D\u044B\u0435") {
         await saveState("account_delete_confirm", {});
-        reply = locale === "kk" ? "\u26A0\uFE0F \u0422\u0430\u043D\u0434\u0430\u0493\u0430\u043D \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u044B\u04A3\u044B\u0437\u0434\u044B \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0434\u0456 \u0436\u043E\u044E\u0493\u0430 \u0448\u044B\u043D\u0434\u0430\u043F \u0442\u04B1\u0440\u0441\u044B\u0437 \u0431\u0430? \u0411\u04B1\u043B \u04D9\u0440\u0435\u043A\u0435\u0442\u0442\u0456 \u043A\u0435\u0439\u0456\u043D \u049B\u0430\u0439\u0442\u0430\u0440\u0443 \u043C\u04AF\u043C\u043A\u0456\u043D \u0435\u043C\u0435\u0441. \u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB, \u0431\u0430\u0441 \u0442\u0430\u0440\u0442\u0443 \u04AF\u0448\u0456\u043D \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? '\u26A0\uFE0F Are you sure you want to delete your account and all associated data? This cannot be undone. Reply "yes" to confirm or "no" to cancel.' : "\u26A0\uFE0F \u0422\u044B \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u0445\u043E\u0447\u0435\u0448\u044C \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u0441\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u0438 \u0432\u0441\u0435 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0435 \u0441 \u043D\u0438\u043C \u0434\u0430\u043D\u043D\u044B\u0435? \u042D\u0442\u043E \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u043D\u0435\u043B\u044C\u0437\u044F \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C. \u041D\u0430\u043F\u0438\u0448\u0438 \xAB\u0434\u0430\xBB \u0434\u043B\u044F \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F \u0438\u043B\u0438 \xAB\u043D\u0435\u0442\xBB \u0434\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B.";
+        reply = locale === "kk" ? "\u26A0\uFE0F \u0422\u0430\u043D\u0434\u0430\u0493\u0430\u043D \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u044B\u04A3\u044B\u0437\u0434\u044B \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0434\u0456 \u0436\u043E\u044E\u0493\u0430 \u0448\u044B\u043D\u0434\u0430\u043F \u0442\u04B1\u0440\u0441\u044B\u0437 \u0431\u0430? \u0411\u04B1\u043B \u04D9\u0440\u0435\u043A\u0435\u0442\u0442\u0456 \u043A\u0435\u0439\u0456\u043D \u049B\u0430\u0439\u0442\u0430\u0440\u0443 \u043C\u04AF\u043C\u043A\u0456\u043D \u0435\u043C\u0435\u0441. \u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB, \u0431\u0430\u0441 \u0442\u0430\u0440\u0442\u0443 \u04AF\u0448\u0456\u043D \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? "\u26A0\uFE0F Are you sure you want to delete your account and all associated data? This cannot be undone. Reply \"yes\" to confirm or \"no\" to cancel." : "\u26A0\uFE0F Ты действительно хочешь удалить свой аккаунт и все связанные с ним данные? Это действие нельзя отменить. Напиши «да» для подтверждения или «нет» для отмены.";
         keyboard = settingsKeyboard;
-      } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433", "\u0434\u0430", "\u043D\u0435\u0442"].includes(text) && !await env.DB.prepare("SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage')").bind(userId).first()) {
+      } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433", "\u0434\u0430", "\u043D\u0435\u0442"].includes(text) && !(await env.DB.prepare("SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage')").bind(userId).first())) {
         reply = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0434\u043E\u0431\u0430\u0432\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         keyboard = vehiclesKeyboard;
       } else if (text === "/start") {
@@ -609,14 +607,14 @@ var worker_default = {
                 env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM processed_updates WHERE chat_id = ? AND update_id < ?").bind(String(chatId), updateId)
               ]);
-              reply = locale === "kk" ? "\u2705 \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D /start \u0436\u0456\u0431\u0435\u0440\u0456\u04A3\u0456\u0437." : locale === "en" ? "\u2705 Your account and all associated data have been deleted. Send /start to use the bot again." : "\u2705 \u0422\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u0438 \u0432\u0441\u0435 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0443\u0434\u0430\u043B\u0435\u043D\u044B. \u0427\u0442\u043E\u0431\u044B \u043D\u0430\u0447\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E, \u043E\u0442\u043F\u0440\u0430\u0432\u044C /start.";
+              reply = locale === "kk" ? "\u2705 \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D /start \u0436\u0456\u0431\u0435\u0440\u0456\u04A3\u0456\u0437." : locale === "en" ? "\u2705 Your account and all associated data have been deleted. Send /start to use the bot again." : "\u2705 Твой аккаунт и все связанные данные удалены. Чтобы начать заново, отправь /start.";
               keyboard = languageKeyboard;
             } else if (text.toLowerCase() === "\u043D\u0435\u0442") {
               await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-              reply = locale === "kk" ? "\u0416\u043E\u044E \u0442\u043E\u049B\u0442\u0430\u0442\u044B\u043B\u0434\u044B. \u0414\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0456\u04A3\u0456\u0437 \u0441\u0430\u049B\u0442\u0430\u043B\u0434\u044B." : locale === "en" ? "Deletion cancelled. Your data is unchanged." : "\u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E. \u0414\u0430\u043D\u043D\u044B\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.";
+              reply = locale === "kk" ? "\u0416\u043E\u044E \u0442\u043E\u049B\u0442\u0430\u0442\u044B\u043B\u0434\u044B. \u0414\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0456\u04A3\u0456\u0437 \u0441\u0430\u049B\u0442\u0430\u043B\u0434\u044B." : locale === "en" ? "Deletion cancelled. Your data is unchanged." : "Удаление отменено. Данные сохранены.";
               keyboard = settingsKeyboard;
             } else {
-              reply = locale === "kk" ? "\u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB \u043D\u0435\u043C\u0435\u0441\u0435 \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? 'Reply "yes" to confirm or "no" to cancel.' : "\u041D\u0430\u043F\u0438\u0448\u0438 \xAB\u0434\u0430\xBB \u0434\u043B\u044F \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F \u0438\u043B\u0438 \xAB\u043D\u0435\u0442\xBB \u0434\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B.";
+              reply = locale === "kk" ? "\u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB \u043D\u0435\u043C\u0435\u0441\u0435 \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? "Reply \"yes\" to confirm or \"no\" to cancel." : "Напиши «да» для подтверждения или «нет» для отмены.";
               keyboard = settingsKeyboard;
             }
           } else if (state.step === "mileage_menu") {
@@ -1372,7 +1370,7 @@ var worker_default = {
         ["\u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u043C\u043E\u0434\u0435\u043B\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.", "\u0415\u043D\u0434\u0456 \u043A\u04E9\u043B\u0456\u043A \u043C\u043E\u0434\u0435\u043B\u0456\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.", "Now enter the vehicle model."]
       ];
       if (locale !== "ru") {
-        const translated = /* @__PURE__ */ __name22((value) => locale === "kk" ? value[0] : value[1], "translated");
+        const translated = /* @__PURE__ */ __name2((value) => locale === "kk" ? value[0] : value[1], "translated");
         const categoryNames = {
           "\u26FD \u0422\u043E\u043F\u043B\u0438\u0432\u043E": ["\u26FD \u0416\u0430\u043D\u0430\u0440\u043C\u0430\u0439", "\u26FD Fuel"],
           "\u{1F527} \u0420\u0435\u043C\u043E\u043D\u0442": ["\u{1F527} \u0416\u04E9\u043D\u0434\u0435\u0443", "\u{1F527} Repair"],
@@ -1494,7 +1492,7 @@ var worker_default = {
     }
     const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
     const plusThree = new Date(Date.parse(today + "T00:00:00Z") + 3 * 864e5).toISOString().slice(0, 10);
-    const sendReminder = /* @__PURE__ */ __name22(async (item, message, flagColumn) => {
+    const sendReminder = /* @__PURE__ */ __name2(async (item, message, flagColumn) => {
       const response = await fetch(
         "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
         {
@@ -1511,7 +1509,7 @@ var worker_default = {
         "UPDATE reminders SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
       ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     }, "sendReminder");
-    const sendDocumentNotice = /* @__PURE__ */ __name22(async (item, message, flagColumn) => {
+    const sendDocumentNotice = /* @__PURE__ */ __name2(async (item, message, flagColumn) => {
       const response = await fetch(
         "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
         {
@@ -1528,7 +1526,7 @@ var worker_default = {
         "UPDATE documents SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
       ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     }, "sendDocumentNotice");
-    const localizedDocumentName = /* @__PURE__ */ __name22((name, lang) => {
+    const localizedDocumentName = /* @__PURE__ */ __name2((name, lang) => {
       const names = {
         "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430": ["\u{1F6E1}\uFE0F \u0421\u0430\u049B\u0442\u0430\u043D\u0434\u044B\u0440\u0443", "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430", "\u{1F6E1}\uFE0F Insurance"],
         "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440": ["\u{1F50D} \u0422\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u0431\u0430\u0439\u049B\u0430\u0443", "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440", "\u{1F50D} Inspection"],
