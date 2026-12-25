@@ -47,16 +47,20 @@ var worker_default = {
             }
             return new Response("\u041E\u0442\u0432\u0435\u0442 \u0435\u0449\u0451 \u0433\u043E\u0442\u043E\u0432\u0438\u0442\u0441\u044F", { status: 500 });
           }
+          const replayIsHtml = cached.response_text.startsWith("__TG_HTML__\n");
+          const replayText = replayIsHtml ? cached.response_text.slice(11) : cached.response_text;
+          const replayPayload = {
+            chat_id: cached.chat_id,
+            text: replayText,
+            reply_markup: JSON.parse(cached.response_markup)
+          };
+          if (replayIsHtml) replayPayload.parse_mode = "HTML";
           const replayResponse = await fetch(
             "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                chat_id: cached.chat_id,
-                text: cached.response_text,
-                reply_markup: JSON.parse(cached.response_markup)
-              })
+              body: JSON.stringify(replayPayload)
             }
           );
           if (!replayResponse.ok) {
@@ -289,17 +293,19 @@ var worker_default = {
         ],
         resize_keyboard: true
       };
-      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard) => {
+      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard, parseMode2 = null) => {
+        const payload = {
+          chat_id: chatId,
+          text: reply2,
+          reply_markup: keyboard2
+        };
+        if (parseMode2) payload.parse_mode = parseMode2;
         const response = await fetch(
           "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: reply2,
-              reply_markup: keyboard2
-            })
+            body: JSON.stringify(payload)
           }
         );
         if (!response.ok) {
@@ -317,6 +323,7 @@ var worker_default = {
       }, "saveState");
       let reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B \u0432 \u043C\u0435\u043D\u044E.";
       let keyboard = mainKeyboard;
+      let replyParseMode = null;
       if (!language && text === "/start") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
@@ -427,17 +434,25 @@ var worker_default = {
           latest: "\u{1F4CB} Последняя добавленная запись",
           empty: "Записей об обслуживании пока нет. Можно добавить первую."
         };
-        reply = maintenanceText.title + "\n\n" + maintenanceText.subtitle;
-        if (vehicleName) reply += "\n\n" + maintenanceText.vehicle + ": " + vehicleName + vehicleYear;
-        reply += "\n" + maintenanceText.mileage + ": " + currentMileage;
+        const escapeHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const section = (labelText, valueText) => "<b>" + escapeHtml(labelText) + "</b>\n" + escapeHtml(valueText);
+        const details = [
+          "<b>" + escapeHtml(maintenanceText.title) + "</b>",
+          "<i>" + escapeHtml(maintenanceText.subtitle) + "</i>"
+        ];
+        if (vehicleName) details.push(section(maintenanceText.vehicle, vehicleName + vehicleYear));
+        details.push(section(maintenanceText.mileage, currentMileage));
         if (latestService) {
-          reply += "\n\n" + maintenanceText.latest + ":\n" + latestService.service_name;
-          if (latestService.service_date) reply += "\n" + (locale === "kk" ? "\u041A\u04AF\u043D\u0456" : locale === "en" ? "Date" : "\u0414\u0430\u0442\u0430") + ": " + latestService.service_date;
-          if (latestService.mileage !== null && latestService.mileage !== undefined) reply += "\n" + (locale === "kk" ? "\u0416\u04AF\u0440\u0456\u0441" : locale === "en" ? "Mileage" : "\u041F\u0440\u043E\u0431\u0435\u0433") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " \u043A\u043C");
-          if (latestService.cost !== null && latestService.cost !== undefined) reply += "\n" + (locale === "kk" ? "\u049A\u04B1\u043D\u044B" : locale === "en" ? "Cost" : "\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " \u0442\u0433";
+          const serviceLines = ["<b>" + escapeHtml(maintenanceText.latest) + "</b>", "<b>" + escapeHtml(latestService.service_name || "") + "</b>"];
+          if (latestService.service_date) serviceLines.push(escapeHtml((locale === "kk" ? "\u041A\u04AF\u043D\u0456" : locale === "en" ? "Date" : "\u0414\u0430\u0442\u0430") + ": " + latestService.service_date));
+          if (latestService.mileage !== null && latestService.mileage !== undefined) serviceLines.push(escapeHtml((locale === "kk" ? "\u0416\u04AF\u0440\u0456\u0441" : locale === "en" ? "Mileage" : "\u041F\u0440\u043E\u0431\u0435\u0433") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " \u043A\u043C")));
+          if (latestService.cost !== null && latestService.cost !== undefined) serviceLines.push(escapeHtml((locale === "kk" ? "\u049A\u04B1\u043D\u044B" : locale === "en" ? "Cost" : "\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " \u0442\u0433"));
+          details.push(serviceLines.join("\n"));
         } else {
-          reply += "\n\n" + maintenanceText.empty;
+          details.push(escapeHtml(maintenanceText.empty));
         }
+        reply = details.join("\n\n");
+        replyParseMode = "HTML";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
         await saveState("service_name", {});
@@ -1499,10 +1514,10 @@ var worker_default = {
       if (updateId !== null) {
         await env.DB.prepare(
           "UPDATE processed_updates SET chat_id = ?, response_text = ?, response_markup = ? WHERE update_id = ?"
-        ).bind(String(chatId), reply, JSON.stringify(keyboard), updateId).run();
+        ).bind(String(chatId), replyParseMode === "HTML" ? "__TG_HTML__\n" + reply : reply, JSON.stringify(keyboard), updateId).run();
       }
       updateHandled = true;
-      await sendReply(reply, keyboard);
+      await sendReply(reply, keyboard, replyParseMode);
       return new Response("OK");
     } catch (error) {
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
