@@ -108,12 +108,71 @@ export default {
 
  const chatId = message.chat.id;
  const userId = String(message.from.id);
- const text = (message.text || "").trim();
+
+ const rawText = (message.text || "").trim();
 
  const userPreference = await env.DB.prepare(
  "SELECT language FROM user_preferences WHERE telegram_id = ?"
  ).bind(userId).first();
+
  let language = userPreference ? userPreference.language : null;
+ const locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
+
+ // Стабильные внутренние команды: подписи кнопок можно переводить,
+ // не меняя существующие обработчики и значения в базе данных.
+ const buttonLabels = {
+  "my_vehicle": ["🚗 Менің көлігім", "🚗 Мой автомобиль", "🚗 My vehicle"],
+  "switch_vehicle": ["🔄 Көлікті ауыстыру", "🔄 Сменить автомобиль", "🔄 Switch vehicle"],
+  "add_vehicle": ["➕ Көлік қосу", "➕ Добавить автомобиль", "➕ Add vehicle"],
+  "edit_vehicle": ["✏️ Көлікті өзгерту", "✏️ Изменить автомобиль", "✏️ Edit vehicle"],
+  "maintenance": ["🔧 Қызмет көрсету", "🔧 Обслуживание", "🔧 Maintenance"],
+  "expenses": ["💰 Шығындар", "💰 Расходы", "💰 Expenses"],
+  "reminders": ["⏰ Еске салғыштар", "⏰ Напоминания", "⏰ Reminders"],
+  "documents": ["📋 Құжаттар", "📋 Документы", "📋 Documents"],
+  "mileage": ["📏 Жүріс", "📏 Пробег", "📏 Mileage"],
+  "language": ["🌐 Тіл", "🌐 Язык", "🌐 Language"],
+  "back": ["⬅️ Басты мәзір", "⬅️ Главное меню", "⬅️ Main menu"],
+  "add_service": ["➕ Қызмет қосу", "➕ Добавить обслуживание", "➕ Add service"],
+  "service_history": ["📖 Қызмет тарихы", "📖 История обслуживания", "📖 Service history"],
+  "add_expense": ["➕ Шығын қосу", "➕ Добавить расход", "➕ Add expense"],
+  "edit_expense": ["✏️ Шығынды өзгерту", "✏️ Изменить расход", "✏️ Edit expense"],
+  "delete_expense": ["🗑 Шығынды жою", "🗑 Удалить расход", "🗑 Delete expense"],
+  "expense_history": ["📖 Шығындар тарихы", "📖 История расходов", "📖 Expense history"],
+  "expense_totals": ["📊 Шығын қорытындысы", "📊 Итоги расходов", "📊 Expense totals"],
+  "add_reminder": ["➕ Еске салғыш қосу", "➕ Добавить напоминание", "➕ Add reminder"],
+  "reminder_list": ["📖 Еске салғыштар тізімі", "📖 Список напоминаний", "📖 Reminder list"],
+  "add_document": ["➕ Құжат қосу", "➕ Добавить документ", "➕ Add document"],
+  "document_list": ["📖 Құжаттар тізімі", "📖 Список документов", "📖 Document list"],
+  "fuel": ["⛽ Жанармай", "⛽ Топливо", "⛽ Fuel"],
+  "repair": ["🔧 Жөндеу", "🔧 Ремонт", "🔧 Repair"],
+  "parts": ["🔩 Қосалқы бөлшектер", "🔩 Запчасти", "🔩 Spare parts"],
+  "other": ["📦 Басқа", "📦 Другое", "📦 Other"],
+  "insurance": ["🛡️ Сақтандыру", "🛡️ Страховка", "🛡️ Insurance"],
+  "inspection": ["🔍 Техникалық байқау", "🔍 Техосмотр", "🔍 Inspection"],
+  "registration": ["📄 Көлік тіркеу куәлігі", "📄 Техпаспорт автомобиля", "📄 Vehicle registration"],
+  "license": ["🪪 Жүргізуші куәлігі", "🪪 Водительское удостоверение", "🪪 Driver's license"]
+ };
+ const label = key => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1];
+ const actionByLabel = new Map();
+ for (const [key, labels] of Object.entries(buttonLabels)) {
+  for (const value of labels) actionByLabel.set(value, key);
+ }
+ const canonicalByAction = {
+  my_vehicle: "🚗 Мой автомобиль", switch_vehicle: "🔄 Сменить автомобиль",
+  add_vehicle: "➕ Добавить автомобиль", edit_vehicle: "✏️ Изменить автомобиль",
+  maintenance: "🔧 Обслуживание", expenses: "💰 Расходы", reminders: "⏰ Напоминания",
+  documents: "📋 Документы", mileage: "📏 Пробег", language: "🌐 Язык",
+  back: "⬅️ Главное меню", add_service: "➕ Добавить обслуживание",
+  service_history: "📖 История обслуживания", add_expense: "➕ Добавить расход",
+  edit_expense: "✏️ Изменить расход", delete_expense: "🗑 Удалить расход",
+  expense_history: "📖 История расходов", expense_totals: "📊 Итоги расходов",
+  add_reminder: "➕ Добавить напоминание", reminder_list: "📖 Список напоминаний",
+  add_document: "➕ Добавить документ", document_list: "📖 Список документов",
+  fuel: "⛽ Топливо", repair: "🔧 Ремонт", parts: "🔩 Запчасти", other: "📦 Другое",
+  insurance: "🛡️ Страховка", inspection: "🔍 Техосмотр",
+  registration: "📄 Техпаспорт автомобиля", license: "🪪 Водительское удостоверение"
+ };
+ const text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
 
  let activeVehicle = await env.DB.prepare(
  "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
@@ -134,11 +193,11 @@ export default {
 
  const mainKeyboard = {
  keyboard: [
- [{ text: "🚗 Мой автомобиль" }, { text: "🔄 Сменить автомобиль" }],
- [{ text: "➕ Добавить автомобиль" }, { text: "✏️ Изменить автомобиль" }],
- [{ text: "🔧 Обслуживание" }, { text: "💰 Расходы" }],
- [{ text: "⏰ Напоминания" }, { text: "📋 Документы" }],
- [{ text: "📏 Пробег" }, { text: "🌐 Язык" }]
+ [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
+ [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+ [{ text: label("maintenance") }, { text: label("expenses") }],
+ [{ text: label("reminders") }, { text: label("documents") }],
+ [{ text: label("mileage") }, { text: label("language") }]
  ],
  resize_keyboard: true
  };
@@ -148,43 +207,43 @@ export default {
  [{ text: "🇰🇿 Қазақша" }],
  [{ text: "🇷🇺 Русский" }],
  [{ text: "🇬🇧 English" }],
- [{ text: "⬅️ Главное меню" }]
+ [{ text: label("back") }]
  ],
  resize_keyboard: true
  };
 
  const vehiclesKeyboard = {
  keyboard: [
- [{ text: "🚗 Мой автомобиль" }, { text: "🔄 Сменить автомобиль" }],
- [{ text: "➕ Добавить автомобиль" }, { text: "✏️ Изменить автомобиль" }],
- [{ text: "⬅️ Главное меню" }]
+ [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
+ [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+ [{ text: label("back") }]
  ],
  resize_keyboard: true
  };
 
  const maintenanceKeyboard = {
  keyboard: [
- [{ text: "➕ Добавить обслуживание" }],
- [{ text: "📖 История обслуживания" }],
- [{ text: "⬅️ Главное меню" }]
+ [{ text: label("add_service") }],
+ [{ text: label("service_history") }],
+ [{ text: label("back") }]
  ],
  resize_keyboard: true
  };
 
  const expensesKeyboard = {
  keyboard: [
- [{ text: "➕ Добавить расход" }],
- [{ text: "✏️ Изменить расход" }, { text: "🗑 Удалить расход" }],
- [{ text: "📖 История расходов" }, { text: "📊 Итоги расходов" }],
- [{ text: "⬅️ Главное меню" }]
+ [{ text: label("add_expense") }],
+ [{ text: label("edit_expense") }, { text: label("delete_expense") }],
+ [{ text: label("expense_history") }, { text: label("expense_totals") }],
+ [{ text: label("back") }]
  ],
  resize_keyboard: true
  };
 
  const expenseCategoryKeyboard = {
  keyboard: [
- [{ text: "⛽ Топливо" }, { text: "🔧 Ремонт" }],
- [{ text: "🔩 Запчасти" }, { text: "📦 Другое" }],
+ [{ text: label("fuel") }, { text: label("repair") }],
+ [{ text: label("parts") }, { text: label("other") }],
  [{ text: "/cancel" }]
  ],
  resize_keyboard: true
@@ -192,27 +251,27 @@ export default {
 
  const remindersKeyboard = {
  keyboard: [
- [{ text: "➕ Добавить напоминание" }],
- [{ text: "📖 Список напоминаний" }],
- [{ text: "⬅️ Главное меню" }]
+ [{ text: label("add_reminder") }],
+ [{ text: label("reminder_list") }],
+ [{ text: label("back") }]
  ],
  resize_keyboard: true
  };
 
  const documentsKeyboard = {
  keyboard: [
- [{ text: "➕ Добавить документ" }],
- [{ text: "📖 Список документов" }],
- [{ text: "⬅️ Главное меню" }]
+ [{ text: label("add_document") }],
+ [{ text: label("document_list") }],
+ [{ text: label("back") }]
  ],
  resize_keyboard: true
  };
 
  const documentTypeKeyboard = {
  keyboard: [
- [{ text: "🛡️ Страховка" }, { text: "🔍 Техосмотр" }],
- [{ text: "📄 Техпаспорт автомобиля" }],
- [{ text: "🪪 Водительское удостоверение" }],
+ [{ text: label("insurance") }, { text: label("inspection") }],
+ [{ text: label("registration") }],
+ [{ text: label("license") }],
  [{ text: "/cancel" }]
  ],
  resize_keyboard: true
