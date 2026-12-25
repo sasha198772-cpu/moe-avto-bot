@@ -116,7 +116,7 @@ export default {
  ).bind(userId).first();
 
  let language = userPreference ? userPreference.language : null;
- const locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
+ let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
 
  // Стабильные внутренние команды: подписи кнопок можно переводить,
  // не меняя существующие обработчики и значения в базе данных.
@@ -317,6 +317,14 @@ export default {
 
  } else if (text === "🇰🇿 Қазақша" || text === "🇷🇺 Русский" || text === "🇬🇧 English") {
  language = text === "🇰🇿 Қазақша" ? "kk" : text === "🇬🇧 English" ? "en" : "ru";
+ locale = language;
+ mainKeyboard.keyboard = [
+  [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
+  [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+  [{ text: label("maintenance") }, { text: label("expenses") }],
+  [{ text: label("reminders") }, { text: label("documents") }],
+  [{ text: label("mileage") }, { text: label("language") }]
+ ];
  await env.DB.prepare(
  "INSERT INTO user_preferences (telegram_id, language, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET language = excluded.language, updated_at = CURRENT_TIMESTAMP"
  ).bind(userId, language).run();
