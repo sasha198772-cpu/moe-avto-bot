@@ -1456,12 +1456,76 @@ export default {
  // Локализация подписей в динамических карточках и подтверждениях.
  const dynamicLabels = [["Текущий пробег: ","Ағымдағы жүріс: ","Current mileage: "],["Последняя замена масла: ","Май соңғы рет ауыстырылған жүріс: ","Last oil change: "],["Интервал замены: ","Ауыстыру аралығы: ","Change interval: "],["Следующая замена: ","Келесі ауыстыру: ","Next change: "],["Предупреждение за 500 км: ","500 км қалғанда ескерту: ","Warning at 500 km before: "],["не указан","көрсетілмеген","not set"],["не указана","көрсетілмеген","not set"],["не задан","орнатылмаған","not set"],["не рассчитана","есептелмеген","not calculated"],["Отправь цифру действия:","Әрекет нөмірін жіберіңіз:","Send the action number:"],["изменить текущий пробег","ағымдағы жүрісті өзгерту","change current mileage"],["указать пробег последней замены масла","май соңғы ауыстырылған кездегі жүрісті көрсету","set mileage at last oil change"],["задать интервал замены масла","май ауыстыру аралығын орнату","set oil change interval"],["Категория: ","Санат: ","Category: "],["Дата: ","Күні: ","Date: "],["Сумма: ","Сома: ","Amount: "],["Комментарий: ","Түсініктеме: ","Comment: "],["Примечание: ","Ескертпе: ","Note: "],["Всего: ","Барлығы: ","Total: "],["тг","тг","KZT"],["Событие: ","Оқиға: ","Event: "],["Документ: ","Құжат: ","Document: "],["Срок действия: ","Жарамдылық мерзімі: ","Expiry date: "],["Пробег: ","Жүріс: ","Mileage: "],["Стоимость: ","Құны: ","Cost: "],["Марка: ","Маркасы: ","Make: "],["Модель: ","Моделі: ","Model: "],["Год выпуска: ","Шыққан жылы: ","Year: "],["Двигатель: ","Қозғалтқыш: ","Engine: "],["Объём двигателя: ","Қозғалтқыш көлемі: ","Engine size: "],["Готово! 🚙 Автомобиль сохранён.","Дайын! 🚙 Көлік сақталды.","Done! 🚙 Vehicle saved."],["✅ Расход сохранён!","✅ Шығын сақталды!","✅ Expense saved!"],["✅ Расход обновлён!","✅ Шығын жаңартылды!","✅ Expense updated!"],["✅ Документ сохранён!","✅ Құжат сақталды!","✅ Document saved!"],["✅ Напоминание сохранено!","✅ Еске салғыш сақталды!","✅ Reminder saved!"],["✅ Запись об обслуживании сохранена!","✅ Қызмет көрсету жазбасы сақталды!","✅ Maintenance entry saved!"],["Удалить эту запись?","Бұл жазбаны жоясыз ба?","Delete this entry?"],["Удаление отменено. Запись сохранена.","Жою тоқтатылды. Жазба сақталды.","Deletion cancelled. Entry saved."],["Удаление отменено: для безопасности нужно ответить «да» или «нет».","Жою тоқтатылды: қауіпсіздік үшін «иә» немесе «жоқ» деп жауап беріңіз.","Deletion cancelled: for safety, reply “yes” or “no”."],["неизвестно","белгісіз","unknown"],["без срока","мерзімсіз","no expiry"],["⛽ Топливо","⛽ Жанармай","⛽ Fuel"],["🔧 Ремонт","🔧 Жөндеу","🔧 Repair"],["🔩 Запчасти","🔩 Қосалқы бөлшектер","🔩 Spare parts"],["📦 Другое","📦 Басқа","📦 Other"],["🛡️ Страховка","🛡️ Сақтандыру","🛡️ Insurance"],["🔍 Техосмотр","🔍 Техникалық байқау","🔍 Inspection"],["📄 Техпаспорт автомобиля","📄 Көлік тіркеу куәлігі","📄 Vehicle registration"],["🪪 Водительское удостоверение","🪪 Жүргізуші куәлігі","🪪 Driver’s license"]];
  if (locale !== "ru") {
-  for (const [ru, kk, en] of dynamicLabels) {
-   const translated = locale === "kk" ? kk : en;
-   reply = reply.split(ru).join(translated);
-  }
+  const translated = value => locale === "kk" ? value[0] : value[1];
+  const categoryNames = {
+   "⛽ Топливо": ["⛽ Жанармай", "⛽ Fuel"],
+   "🔧 Ремонт": ["🔧 Жөндеу", "🔧 Repair"],
+   "🔩 Запчасти": ["🔩 Қосалқы бөлшектер", "🔩 Spare parts"],
+   "📦 Другое": ["📦 Басқа", "📦 Other"]
+  };
+  const documentNames = {
+   "🛡️ Страховка": ["🛡️ Сақтандыру", "🛡️ Insurance"],
+   "🔍 Техосмотр": ["🔍 Техникалық байқау", "🔍 Inspection"],
+   "📄 Техпаспорт автомобиля": ["📄 Көлік тіркеу куәлігі", "📄 Vehicle registration"],
+   "🪪 Водительское удостоверение": ["🪪 Жүргізуші куәлігі", "🪪 Driver's license"]
+  };
+  const categoryPrefix = locale === "kk" ? "Санат: " : "Category: ";
+  const documentPrefix = locale === "kk" ? "Құжат: " : "Document: ";
+  const expiryPrefix = locale === "kk" ? "Жарамдылық мерзімі: " : "Expiry date: ";
+  const statusValues = {
+   "не указан": locale === "kk" ? "көрсетілмеген" : "not set",
+   "не указана": locale === "kk" ? "көрсетілмеген" : "not set",
+   "не задан": locale === "kk" ? "орнатылмаған" : "not set",
+   "не рассчитана": locale === "kk" ? "есептелмеген" : "not calculated",
+   "неизвестно": locale === "kk" ? "белгісіз" : "unknown",
+   "без срока": locale === "kk" ? "мерзімсіз" : "no expiry"
+  };
+  reply = reply.split("\n").map(line => {
+   for (const [ru, kk, en] of dynamicLabels) {
+    const target = locale === "kk" ? kk : en;
+    if (ru.endsWith(": ") && line.startsWith(ru)) {
+     line = target + line.slice(ru.length);
+    } else if (line === ru) {
+     line = target;
+    }
+   }
+   if (line.startsWith("Категория: ") || line.startsWith(categoryPrefix)) {
+    const value = line.slice(line.indexOf(": ") + 2);
+    if (categoryNames[value]) line = categoryPrefix + translated(categoryNames[value]);
+   }
+   if (line.startsWith("Документ: ") || line.startsWith(documentPrefix)) {
+    const value = line.slice(line.indexOf(": ") + 2);
+    if (documentNames[value]) line = documentPrefix + translated(documentNames[value]);
+   }
+   if (line.startsWith("Срок действия: ") || line.startsWith(expiryPrefix)) {
+    const value = line.slice(line.indexOf(": ") + 2);
+    if (statusValues[value]) line = expiryPrefix + statusValues[value];
+   }
+   const fieldPrefixes = [
+    "Ағымдағы жүріс: ", "Current mileage: ", "Текущий пробег: ",
+    "Май соңғы рет ауыстырылған жүріс: ", "Last oil change: ", "Последняя замена масла: ",
+    "Ауыстыру аралығы: ", "Change interval: ", "Интервал замены: ",
+    "Келесі ауыстыру: ", "Next change: ", "Следующая замена: ",
+    "Жүріс: ", "Mileage: ", "Пробег: "
+   ];
+   for (const prefix of fieldPrefixes) {
+    if (line.startsWith(prefix)) {
+     const value = line.slice(prefix.length);
+     if (statusValues[value]) line = prefix + statusValues[value];
+     break;
+    }
+   }
+   if (/^\d+\s*[—-]\s*/.test(line)) {
+    for (const [ru, kk, en] of dynamicLabels) {
+     if (!ru.endsWith(": ") && line.includes(ru)) {
+      line = line.replace(ru, locale === "kk" ? kk : en);
+     }
+    }
+   }
+   return line;
+  }).join("\n");
  }
-
+ 
  // Сохраняем готовый ответ до отправки: при сбое Telegram сможет повторно получить его.
  if (updateId !== null) {
  await env.DB.prepare(
