@@ -48,7 +48,7 @@ var worker_default = {
             return new Response("\u041E\u0442\u0432\u0435\u0442 \u0435\u0449\u0451 \u0433\u043E\u0442\u043E\u0432\u0438\u0442\u0441\u044F", { status: 500 });
           }
           const replayIsHtml = cached.response_text.startsWith("__TG_HTML__\n");
-          const replayText = replayIsHtml ? cached.response_text.slice(11) : cached.response_text;
+          const replayText = replayIsHtml ? cached.response_text.slice(12) : cached.response_text;
           const replayPayload = {
             chat_id: cached.chat_id,
             text: replayText,
