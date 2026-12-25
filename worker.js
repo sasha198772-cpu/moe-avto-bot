@@ -530,7 +530,8 @@ var worker_default = {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "\u{1F4B0} \u0423\u0447\u0451\u0442 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u043D\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C.\n\n\u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0434\u043E\u0431\u0430\u0432\u043B\u044F\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434\u044B, \u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0438 \u043E\u0431\u0449\u0443\u044E \u0441\u0443\u043C\u043C\u0443.";
+        reply = "<b>💰 РАСХОДЫ</b>\n\n<i>Учёт затрат на ваш автомобиль.</i>\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 Здесь собраны записи о расходах, история операций и общие суммы.";
+        replyParseMode = "HTML";
         keyboard = expensesKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434") {
         await saveState("expense_category", {});
@@ -566,16 +567,23 @@ var worker_default = {
           "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const escapeExpenseHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const lines = ["<b>📖 ИСТОРИЯ РАСХОДОВ</b>", "<i>Последние записи по автомобилю.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u0430.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434\xBB, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u0442\u0440\u0430\u0442\u0443.";
+          lines.push("✨ История пока пуста.", "Нажми «➕ Добавить расход», чтобы сохранить первую запись.");
         } else {
-          reply = "\u{1F4D6} \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u044B:\n\n";
           records.forEach((item, index) => {
-            reply += index + 1 + ". " + item.category + "\n\u0414\u0430\u0442\u0430: " + item.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(item.amount).toLocaleString("ru-RU") + " \u0442\u0433";
-            if (item.notes) reply += "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + item.notes;
-            reply += "\n\n";
+            const parts = [
+              "<b>" + (index + 1) + ". " + escapeExpenseHtml(item.category) + "</b>",
+              "🗓️ Дата: " + escapeExpenseHtml(item.expense_date),
+              "💳 Сумма: <b>" + Number(item.amount).toLocaleString("ru-RU") + " тг</b>"
+            ];
+            if (item.notes) parts.push("📝 " + escapeExpenseHtml(item.notes));
+            lines.push(parts.join("\n"));
           });
         }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
         keyboard = expensesKeyboard;
       } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432") {
         await env.DB.prepare(
@@ -586,15 +594,18 @@ var worker_default = {
         ).bind(userId, activeVehicleId).all();
         const totals = result.results || [];
         const overall = totals.reduce((sum, item) => sum + Number(item.total || 0), 0);
+        const escapeExpenseHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const lines = ["<b>📊 ИТОГИ РАСХОДОВ</b>", "<i>Сводка затрат за всё время.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (totals.length === 0) {
-          reply = "\u{1F4CA} \u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0437\u0430\u043F\u0438\u0441\u0430\u043D\u043D\u044B\u0445 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432.";
+          lines.push("✨ Пока нет записанных расходов.");
         } else {
-          reply = "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0437\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043C\u044F:\n\n";
           totals.forEach((item) => {
-            reply += item.category + ": " + Number(item.total).toLocaleString("ru-RU") + " \u0442\u0433\n";
+            lines.push("▪️ " + escapeExpenseHtml(item.category) + " — <b>" + Number(item.total).toLocaleString("ru-RU") + " тг</b>");
           });
-          reply += "\n\u0412\u0441\u0435\u0433\u043E: " + overall.toLocaleString("ru-RU") + " \u0442\u0433";
+          lines.push("━━━━━━━━━━━━━━━━━━━━", "💰 <b>ВСЕГО: " + overall.toLocaleString("ru-RU") + " тг</b>");
         }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
         keyboard = expensesKeyboard;
       } else if (text === "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F") {
         await env.DB.prepare(
