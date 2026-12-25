@@ -2,6 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker.js
+var __defProp2 = Object.defineProperty;
+var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
 var worker_default = {
   async fetch(request, env) {
     if (request.method === "GET") {
@@ -114,7 +116,7 @@ var worker_default = {
         "registration": ["\u{1F4C4} \u041A\u04E9\u043B\u0456\u043A \u0442\u0456\u0440\u043A\u0435\u0443 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F", "\u{1F4C4} Vehicle registration"],
         "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"]
       };
-      const label = /* @__PURE__ */ __name((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
+      const label = /* @__PURE__ */ __name2((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
       const actionByLabel = /* @__PURE__ */ new Map();
       for (const [key, labels] of Object.entries(buttonLabels)) {
         for (const value of labels) actionByLabel.set(value, key);
@@ -272,7 +274,7 @@ var worker_default = {
         ],
         resize_keyboard: true
       };
-      const sendReply = /* @__PURE__ */ __name(async (reply2, keyboard2 = mainKeyboard) => {
+      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard) => {
         const response = await fetch(
           "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
           {
@@ -293,16 +295,13 @@ var worker_default = {
           throw new Error("Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435: " + (result.description || "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430"));
         }
       }, "sendReply");
-      const saveState = /* @__PURE__ */ __name(async (step, data) => {
+      const saveState = /* @__PURE__ */ __name2(async (step, data) => {
         await env.DB.prepare(
           "INSERT INTO user_states (telegram_id, step, data) VALUES (?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET step = excluded.step, data = excluded.data"
         ).bind(userId, step, JSON.stringify(data)).run();
       }, "saveState");
       let reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B \u0432 \u043C\u0435\u043D\u044E.";
       let keyboard = mainKeyboard;
-      const pendingState = await env.DB.prepare(
-        "SELECT step, data FROM user_states WHERE telegram_id = ?"
-      ).bind(userId).first();
       if (!language && text === "/start") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
@@ -327,7 +326,7 @@ var worker_default = {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
         keyboard = languageKeyboard;
-      } else if (!activeVehicleId && !(pendingState && ["brand", "model", "year", "engine", "engine_volume", "mileage"].includes(pendingState.step)) && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433"].includes(text)) {
+      } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433"].includes(text)) {
         reply = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0434\u043E\u0431\u0430\u0432\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         keyboard = vehiclesKeyboard;
       } else if (text === "/start") {
@@ -551,7 +550,9 @@ var worker_default = {
         }
         keyboard = documentsKeyboard;
       } else {
-        const state = pendingState;
+        const state = await env.DB.prepare(
+          "SELECT step, data FROM user_states WHERE telegram_id = ?"
+        ).bind(userId).first();
         if (state) {
           const data = JSON.parse(state.data || "{}");
           if (state.step === "mileage_menu") {
@@ -1213,7 +1214,6 @@ var worker_default = {
         "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 25.12.2026.": ["\u041A\u04AF\u043D\u0434\u0456 \u041A\u041A.\u0410\u0410.\u0416\u0416\u0416\u0416 \u0444\u043E\u0440\u043C\u0430\u0442\u044B\u043D\u0434\u0430 \u043A\u04E9\u0440\u0441\u0435\u0442\u0456\u04A3\u0456\u0437, \u043C\u044B\u0441\u0430\u043B\u044B: 25.12.2026.", "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 25.12.2026.", "Enter the date as DD.MM.YYYY, for example 25.12.2026."],
         "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442 \u043E\u0434\u043D\u043E\u0439 \u0438\u0437 \u043A\u043D\u043E\u043F\u043E\u043A.": ["\u049A\u04B1\u0436\u0430\u0442\u0442\u044B \u0431\u0430\u0442\u044B\u0440\u043C\u0430\u043B\u0430\u0440\u0434\u044B\u04A3 \u0431\u0456\u0440\u0456\u043D \u0431\u0430\u0441\u044B\u043F \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437.", "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442 \u043E\u0434\u043D\u043E\u0439 \u0438\u0437 \u043A\u043D\u043E\u043F\u043E\u043A.", "Choose a document using one of the buttons."],
         "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u043D\u043E\u043C\u0435\u0440 \u043F\u043E\u043B\u0438\u0441\u0430 \u0438\u043B\u0438 \u0441\u0435\u0440\u0438\u044F \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430.\n\n\u0415\u0441\u043B\u0438 \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0439 \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.": ["\u0415\u0441\u043A\u0435\u0440\u0442\u043F\u0435 \u049B\u043E\u0441\u0443 \u043A\u0435\u0440\u0435\u043A \u043F\u0435? \u041C\u044B\u0441\u0430\u043B\u044B: \u043F\u043E\u043B\u0438\u0441 \u043D\u04E9\u043C\u0456\u0440\u0456 \u043D\u0435\u043C\u0435\u0441\u0435 \u049B\u04B1\u0436\u0430\u0442 \u0441\u0435\u0440\u0438\u044F\u0441\u044B.\n\n\u0415\u0441\u043A\u0435\u0440\u0442\u043F\u0435 \u0431\u043E\u043B\u043C\u0430\u0441\u0430, \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.", "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u043D\u043E\u043C\u0435\u0440 \u043F\u043E\u043B\u0438\u0441\u0430 \u0438\u043B\u0438 \u0441\u0435\u0440\u0438\u044F \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430.\n\n\u0415\u0441\u043B\u0438 \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0439 \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.", "Add a note? For example, the policy number or document series.\n\nIf there is no note, type \u201Cno\u201D."],
-      
         "\u0425\u043E\u0440\u043E\u0448\u043E. \u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.": ["\u0416\u0430\u049B\u0441\u044B. \u0415\u043D\u0434\u0456 \u043A\u04E9\u043B\u0456\u043A\u0442\u0456\u04A3 \u0448\u044B\u0493\u0430\u0440\u044B\u043B\u0493\u0430\u043D \u0436\u044B\u043B\u044B\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437, \u043C\u044B\u0441\u0430\u043B\u044B: 2012.", "\u0425\u043E\u0440\u043E\u0448\u043E. \u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.", "Good. Now enter the vehicle's model year, for example 2012."],
         "\u0423\u043A\u0430\u0436\u0438 \u043E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F \u0432 \u043B\u0438\u0442\u0440\u0430\u0445, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4. \u0415\u0441\u043B\u0438 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.": ["\u049A\u043E\u0437\u0493\u0430\u043B\u0442\u049B\u044B\u0448 \u043A\u04E9\u043B\u0435\u043C\u0456\u043D \u043B\u0438\u0442\u0440\u043C\u0435\u043D \u043A\u04E9\u0440\u0441\u0435\u0442\u0456\u04A3\u0456\u0437, \u043C\u044B\u0441\u0430\u043B\u044B: 2.4. \u0411\u0456\u043B\u043C\u0435\u0441\u0435\u04A3\u0456\u0437, \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.", "\u0423\u043A\u0430\u0436\u0438 \u043E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F \u0432 \u043B\u0438\u0442\u0440\u0430\u0445, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4. \u0415\u0441\u043B\u0438 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.", "Enter the engine size in litres, for example 2.4. If you don't know, type \u201Cno\u201D."],
         "\u041D\u0430\u043F\u0438\u0448\u0438 \u043E\u0431\u044A\u0451\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4, \u0438\u043B\u0438 \u0441\u043B\u043E\u0432\u043E \xAB\u043D\u0435\u0442\xBB.": ["\u041A\u04E9\u043B\u0435\u043C\u0434\u0456 \u0441\u0430\u043D\u043C\u0435\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437, \u043C\u044B\u0441\u0430\u043B\u044B: 2.4 \u043D\u0435\u043C\u0435\u0441\u0435 \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.", "\u041D\u0430\u043F\u0438\u0448\u0438 \u043E\u0431\u044A\u0451\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4, \u0438\u043B\u0438 \u0441\u043B\u043E\u0432\u043E \xAB\u043D\u0435\u0442\xBB.", "Enter the engine size as a number, for example 2.4, or type \u201Cno\u201D."],
@@ -1286,6 +1286,7 @@ var worker_default = {
         ["\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u044D\u0442\u0443 \u0437\u0430\u043F\u0438\u0441\u044C?", "\u0411\u04B1\u043B \u0436\u0430\u0437\u0431\u0430\u043D\u044B \u0436\u043E\u044F\u0441\u044B\u0437 \u0431\u0430?", "Delete this entry?"],
         ["\u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E. \u0417\u0430\u043F\u0438\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430.", "\u0416\u043E\u044E \u0442\u043E\u049B\u0442\u0430\u0442\u044B\u043B\u0434\u044B. \u0416\u0430\u0437\u0431\u0430 \u0441\u0430\u049B\u0442\u0430\u043B\u0434\u044B.", "Deletion cancelled. Entry saved."],
         ["\u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E: \u0434\u043B\u044F \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438 \u043D\u0443\u0436\u043D\u043E \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \xAB\u0434\u0430\xBB \u0438\u043B\u0438 \xAB\u043D\u0435\u0442\xBB.", "\u0416\u043E\u044E \u0442\u043E\u049B\u0442\u0430\u0442\u044B\u043B\u0434\u044B: \u049B\u0430\u0443\u0456\u043F\u0441\u0456\u0437\u0434\u0456\u043A \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB \u043D\u0435\u043C\u0435\u0441\u0435 \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0443\u0430\u043F \u0431\u0435\u0440\u0456\u04A3\u0456\u0437.", "Deletion cancelled: for safety, reply \u201Cyes\u201D or \u201Cno\u201D."],
+        ["\u041C\u0430\u0441\u043B\u0430", "\u041C\u0430\u0439\u043B\u0430\u0440", "Oils"],
         ["\u26FD \u0422\u043E\u043F\u043B\u0438\u0432\u043E", "\u26FD \u0416\u0430\u043D\u0430\u0440\u043C\u0430\u0439", "\u26FD Fuel"],
         ["\u{1F527} \u0420\u0435\u043C\u043E\u043D\u0442", "\u{1F527} \u0416\u04E9\u043D\u0434\u0435\u0443", "\u{1F527} Repair"],
         ["\u{1F529} \u0417\u0430\u043F\u0447\u0430\u0441\u0442\u0438", "\u{1F529} \u049A\u043E\u0441\u0430\u043B\u049B\u044B \u0431\u04E9\u043B\u0448\u0435\u043A\u0442\u0435\u0440", "\u{1F529} Spare parts"],
@@ -1307,7 +1308,7 @@ var worker_default = {
         ["\u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u043C\u043E\u0434\u0435\u043B\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.", "\u0415\u043D\u0434\u0456 \u043A\u04E9\u043B\u0456\u043A \u043C\u043E\u0434\u0435\u043B\u0456\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.", "Now enter the vehicle model."]
       ];
       if (locale !== "ru") {
-        const translated = /* @__PURE__ */ __name((value) => locale === "kk" ? value[0] : value[1], "translated");
+        const translated = /* @__PURE__ */ __name2((value) => locale === "kk" ? value[0] : value[1], "translated");
         const categoryNames = {
           "\u26FD \u0422\u043E\u043F\u043B\u0438\u0432\u043E": ["\u26FD \u0416\u0430\u043D\u0430\u0440\u043C\u0430\u0439", "\u26FD Fuel"],
           "\u{1F527} \u0420\u0435\u043C\u043E\u043D\u0442": ["\u{1F527} \u0416\u04E9\u043D\u0434\u0435\u0443", "\u{1F527} Repair"],
@@ -1332,6 +1333,9 @@ var worker_default = {
           "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430": locale === "kk" ? "\u043C\u0435\u0440\u0437\u0456\u043C\u0441\u0456\u0437" : "no expiry"
         };
         reply = reply.split("\n").map((line) => {
+          if (line === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F:") {
+            line = locale === "kk" ? "\u{1F4D6} \u049A\u044B\u0437\u043C\u0435\u0442 \u043A\u04E9\u0440\u0441\u0435\u0442\u0443 \u0442\u0430\u0440\u0438\u0445\u044B:" : "\u{1F4D6} Maintenance history:";
+          }
           const singleVehiclePrefix = "\u0423 \u0442\u0435\u0431\u044F \u043F\u043E\u043A\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0434\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u2014 ";
           if (line.startsWith(singleVehiclePrefix)) {
             line = (locale === "kk" ? "\u0421\u0456\u0437\u0434\u0435 \u04D9\u0437\u0456\u0440\u0433\u0435 \u0431\u0456\u0440 \u0493\u0430\u043D\u0430 \u043A\u04E9\u043B\u0456\u043A \u0431\u0430\u0440 \u2014 " : "You only have one vehicle so far \u2014 ") + line.slice(singleVehiclePrefix.length);
@@ -1380,7 +1384,7 @@ var worker_default = {
               break;
             }
           }
-          if (/^\d+\s*[—-]\s*/.test(line)) {
+          if (/^\d+\s*[.—-]\s*/.test(line)) {
             for (const [ru, kk, en] of dynamicLabels) {
               if (!ru.endsWith(": ") && line.includes(ru)) {
                 line = line.replace(ru, locale === "kk" ? kk : en);
@@ -1426,7 +1430,7 @@ var worker_default = {
     }
     const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
     const plusThree = new Date(Date.parse(today + "T00:00:00Z") + 3 * 864e5).toISOString().slice(0, 10);
-    const sendReminder = /* @__PURE__ */ __name(async (item, message, flagColumn) => {
+    const sendReminder = /* @__PURE__ */ __name2(async (item, message, flagColumn) => {
       const response = await fetch(
         "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
         {
@@ -1443,7 +1447,7 @@ var worker_default = {
         "UPDATE reminders SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
       ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     }, "sendReminder");
-    const sendDocumentNotice = /* @__PURE__ */ __name(async (item, message, flagColumn) => {
+    const sendDocumentNotice = /* @__PURE__ */ __name2(async (item, message, flagColumn) => {
       const response = await fetch(
         "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
         {
@@ -1460,7 +1464,7 @@ var worker_default = {
         "UPDATE documents SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
       ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     }, "sendDocumentNotice");
-    const localizedDocumentName = /* @__PURE__ */ __name((name, lang) => {
+    const localizedDocumentName = /* @__PURE__ */ __name2((name, lang) => {
       const names = {
         "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430": ["\u{1F6E1}\uFE0F \u0421\u0430\u049B\u0442\u0430\u043D\u0434\u044B\u0440\u0443", "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430", "\u{1F6E1}\uFE0F Insurance"],
         "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440": ["\u{1F50D} \u0422\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u0431\u0430\u0439\u049B\u0430\u0443", "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440", "\u{1F50D} Inspection"],
