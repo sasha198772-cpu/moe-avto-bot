@@ -438,7 +438,7 @@ var worker_default = {
           empty: "Записей об обслуживании пока нет. Можно добавить первую."
         };
         const escapeHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        const divider = "━━━━━━━━━━━━━━━━━━";
+        const divider = "━━━━━━━━━━━━━━━━━━━━";
         const details = [
           "<b>" + escapeHtml(maintenanceText.title) + "</b>",
           "<i>" + escapeHtml(maintenanceText.subtitle) + "</i>",
@@ -446,26 +446,26 @@ var worker_default = {
         ];
         if (vehicleName) {
           details.push(
-            "<b>" + escapeHtml(maintenanceText.vehicle) + "</b>\n<code>" +
+            "<b>" + escapeHtml(maintenanceText.vehicle) + "</b>\n🚘 <code>" +
             escapeHtml(vehicleName + vehicleYear) + "</code>"
           );
         }
         details.push(
-          "<b>" + escapeHtml(maintenanceText.mileage) + "</b>\n<b>📍 " +
+          "<b>" + escapeHtml(maintenanceText.mileage) + "</b>\n📍 <b>" +
           escapeHtml(currentMileage) + "</b>"
         );
         if (latestService) {
           const serviceLines = [
             divider,
             "<b>" + escapeHtml(maintenanceText.latest) + "</b>",
-            "🔹 <b>" + escapeHtml(latestService.service_name || "") + "</b>"
+            "🛠️ <b>" + escapeHtml(latestService.service_name || "") + "</b>"
           ];
-          if (latestService.service_date) serviceLines.push("📅 " + escapeHtml((locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата") + ": " + latestService.service_date));
-          if (latestService.mileage !== null && latestService.mileage !== undefined) serviceLines.push("📏 " + escapeHtml((locale === "kk" ? "Жүріс" : locale === "en" ? "Mileage" : "Пробег") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км")));
-          if (latestService.cost !== null && latestService.cost !== undefined) serviceLines.push("💰 " + escapeHtml((locale === "kk" ? "Құны" : locale === "en" ? "Cost" : "Стоимость") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг"));
+          if (latestService.service_date) serviceLines.push("🗓️ " + escapeHtml((locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата") + ": " + latestService.service_date));
+          if (latestService.mileage !== null && latestService.mileage !== undefined) serviceLines.push("🧭 " + escapeHtml((locale === "kk" ? "Жүріс" : locale === "en" ? "Mileage" : "Пробег") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км")));
+          if (latestService.cost !== null && latestService.cost !== undefined) serviceLines.push("💳 " + escapeHtml((locale === "kk" ? "Құны" : locale === "en" ? "Cost" : "Стоимость") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг"));
           details.push(serviceLines.join("\n"));
         } else {
-          details.push(divider, "ℹ️ " + escapeHtml(maintenanceText.empty));
+          details.push(divider, "✨ " + escapeHtml(maintenanceText.empty));
         }
         reply = details.join("\n\n");
         replyParseMode = "HTML";
