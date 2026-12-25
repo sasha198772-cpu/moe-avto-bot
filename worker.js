@@ -1332,6 +1332,9 @@ var worker_default = {
           "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430": locale === "kk" ? "\u043C\u0435\u0440\u0437\u0456\u043C\u0441\u0456\u0437" : "no expiry"
         };
         reply = reply.split("\n").map((line) => {
+          if (line === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F:") {
+            line = locale === "kk" ? "\u{1F4D6} \u049A\u044B\u0437\u043C\u0435\u0442 \u043A\u04E9\u0440\u0441\u0435\u0442\u0443 \u0442\u0430\u0440\u0438\u0445\u044B:" : "\u{1F4D6} Maintenance history:";
+          }
           const singleVehiclePrefix = "\u0423 \u0442\u0435\u0431\u044F \u043F\u043E\u043A\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0434\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u2014 ";
           if (line.startsWith(singleVehiclePrefix)) {
             line = (locale === "kk" ? "\u0421\u0456\u0437\u0434\u0435 \u04D9\u0437\u0456\u0440\u0433\u0435 \u0431\u0456\u0440 \u0493\u0430\u043D\u0430 \u043A\u04E9\u043B\u0456\u043A \u0431\u0430\u0440 \u2014 " : "You only have one vehicle so far \u2014 ") + line.slice(singleVehiclePrefix.length);
