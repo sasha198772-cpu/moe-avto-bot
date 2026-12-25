@@ -669,7 +669,10 @@ export default {
  if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
  const next = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
  if (mileage >= next - 500 && Number(oil.oil_change_notified) === 0) {
- const notice = "🛢️ Скоро замена масла!\n\nТекущий пробег: " + mileage.toLocaleString("ru-RU") + " км\nСледующая замена: " + next.toLocaleString("ru-RU") + " км.\nПора запланировать замену масла.";
+ const notice = (locale === "kk" ? "🛢️ Май ауыстыру уақыты жақындады!" : locale === "en" ? "🛢️ Oil change is coming up!" : "🛢️ Скоро замена масла!") +
+ "\n\n" + (locale === "kk" ? "Ағымдағы жүріс: " : locale === "en" ? "Current mileage: " : "Текущий пробег: ") + mileage.toLocaleString("ru-RU") + " км" +
+ "\n" + (locale === "kk" ? "Келесі ауыстыру: " : locale === "en" ? "Next change: " : "Следующая замена: ") + next.toLocaleString("ru-RU") + " км." +
+ "\n" + (locale === "kk" ? "Май ауыстыруды жоспарлаңыз." : locale === "en" ? "Please plan the oil change." : "Пора запланировать замену масла.");
  const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: notice }) });
  const sentResult = await sent.json(); if (!sent.ok || !sentResult.ok) throw new Error("Не удалось отправить уведомление о замене масла.");
  await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).run();
@@ -1120,9 +1123,11 @@ export default {
      data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 &&
      Number(oil.oil_change_notified) === 0) {
  const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
- const notice = "🛢️ Скоро замена масла!\\n\\n" + data.brand + " " + data.model +
- "\\nТекущий пробег: " + data.mileage.toLocaleString("ru-RU") + " км" +
- "\\nСледующая замена: " + nextOilMileage.toLocaleString("ru-RU") + " км.\\nПора запланировать замену масла.";
+ const notice = (locale === "kk" ? "🛢️ Май ауыстыру уақыты жақындады!" : locale === "en" ? "🛢️ Oil change is coming up!" : "🛢️ Скоро замена масла!") +
+ "\\n\\n" + data.brand + " " + data.model +
+ (locale === "kk" ? "\\nАғымдағы жүріс: " : locale === "en" ? "\\nCurrent mileage: " : "\\nТекущий пробег: ") + data.mileage.toLocaleString("ru-RU") + " км" +
+ (locale === "kk" ? "\\nКелесі ауыстыру: " : locale === "en" ? "\\nNext change: " : "\\nСледующая замена: ") + nextOilMileage.toLocaleString("ru-RU") + " км." +
+ (locale === "kk" ? "\\nМай ауыстыруды жоспарлаңыз." : locale === "en" ? "\\nPlease plan the oil change." : "\\nПора запланировать замену масла.");
  const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", {
  method: "POST", headers: { "Content-Type": "application/json" },
  body: JSON.stringify({ chat_id: chatId, text: notice })
