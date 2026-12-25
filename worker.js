@@ -1384,7 +1384,7 @@ var worker_default = {
               break;
             }
           }
-          if (/^\d+\s*[—-]\s*/.test(line)) {
+          if (/^\d+\s*[.—-]\s*/.test(line)) {
             for (const [ru, kk, en] of dynamicLabels) {
               if (!ru.endsWith(": ") && line.includes(ru)) {
                 line = line.replace(ru, locale === "kk" ? kk : en);
