@@ -1325,8 +1325,19 @@ export default {
       ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     };
 
+    const localizedDocumentName = (name, lang) => {
+      const names = {
+        "🛡️ Страховка": ["🛡️ Сақтандыру", "🛡️ Страховка", "🛡️ Insurance"],
+        "🔍 Техосмотр": ["🔍 Техникалық байқау", "🔍 Техосмотр", "🔍 Inspection"],
+        "📄 Техпаспорт автомобиля": ["📄 Көлік тіркеу куәлігі", "📄 Техпаспорт автомобиля", "📄 Vehicle registration"],
+        "🪪 Водительское удостоверение": ["🪪 Жүргізуші куәлігі", "🪪 Водительское удостоверение", "🪪 Driver's license"]
+      };
+      const values = names[name];
+      return values ? values[lang === "kk" ? 0 : lang === "en" ? 2 : 1] : name;
+    };
+
     const expiringDocuments = await env.DB.prepare(
-      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_before = 0"
+      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date, COALESCE(p.language, 'ru') AS language FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_before = 0"
     ).bind(plusThree).all();
 
     for (const item of (expiringDocuments.results || [])) {
@@ -1334,9 +1345,9 @@ export default {
         const [year, month, day] = item.expiry_date.split("-");
         await sendDocumentNotice(
           item,
-          "⏰ Через 3 дня заканчивается срок действия документа!\n\n" + item.document_type +
-            "\nДата окончания: " + day + "." + month + "." + year +
-            "\n\nПроверь, нужно ли его продлить.",
+          (item.language === "kk" ? "⏰ Құжаттың қолданылу мерзімі 3 күннен кейін аяқталады!" : item.language === "en" ? "⏰ This document expires in 3 days!" : "⏰ Через 3 дня заканчивается срок действия документа!") + "\n\n" + localizedDocumentName(item.document_type, item.language) +
+            (item.language === "kk" ? "\nАяқталу күні: " : item.language === "en" ? "\nExpiry date: " : "\nДата окончания: ") + day + "." + month + "." + year +
+            (item.language === "kk" ? "\n\nҰзарту қажет пе, тексеріңіз." : item.language === "en" ? "\n\nCheck whether it needs renewal." : "\n\nПроверь, нужно ли его продлить."),
           "notified_before"
         );
       } catch (error) {
@@ -1345,7 +1356,7 @@ export default {
     }
 
     const documentsDue = await env.DB.prepare(
-      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_on_day = 0"
+      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date, COALESCE(p.language, 'ru') AS language FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_on_day = 0"
     ).bind(today).all();
 
     for (const item of (documentsDue.results || [])) {
@@ -1353,9 +1364,9 @@ export default {
         const [year, month, day] = item.expiry_date.split("-");
         await sendDocumentNotice(
           item,
-          "🔔 Сегодня заканчивается срок действия документа!\n\n" + item.document_type +
-            "\nДата окончания: " + day + "." + month + "." + year +
-            "\n\nНе забудь проверить или продлить документ.",
+          (item.language === "kk" ? "🔔 Бүгін құжаттың қолданылу мерзімі аяқталады!" : item.language === "en" ? "🔔 This document expires today!" : "🔔 Сегодня заканчивается срок действия документа!") + "\n\n" + localizedDocumentName(item.document_type, item.language) +
+            (item.language === "kk" ? "\nАяқталу күні: " : item.language === "en" ? "\nExpiry date: " : "\nДата окончания: ") + day + "." + month + "." + year +
+            (item.language === "kk" ? "\n\nҚұжатты тексеруді немесе ұзартуды ұмытпаңыз." : item.language === "en" ? "\n\nRemember to check or renew it." : "\n\nНе забудь проверить или продлить документ."),
           "notified_on_day"
         );
       } catch (error) {
@@ -1364,7 +1375,7 @@ export default {
     }
 
     const upcoming = await env.DB.prepare(
-      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_before = 0"
+      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date, COALESCE(p.language, 'ru') AS language FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_before = 0"
     ).bind(plusThree).all();
 
     for (const item of (upcoming.results || [])) {
@@ -1372,9 +1383,9 @@ export default {
         const [year, month, day] = item.reminder_date.split("-");
         await sendReminder(
           item,
-          "⏰ Напоминание через 3 дня!\n\n" + item.title +
-            "\nДата: " + day + "." + month + "." + year +
-            "\n\nЕсть время подготовиться.",
+          (item.language === "kk" ? "⏰ 3 күннен кейін еске салу!" : item.language === "en" ? "⏰ Reminder in 3 days!" : "⏰ Напоминание через 3 дня!") + "\n\n" + item.title +
+            (item.language === "kk" ? "\nКүні: " : item.language === "en" ? "\nDate: " : "\nДата: ") + day + "." + month + "." + year +
+            (item.language === "kk" ? "\n\nДайындалуға уақытыңыз бар." : item.language === "en" ? "\n\nYou have time to prepare." : "\n\nЕсть время подготовиться."),
           "notified_before"
         );
       } catch (error) {
@@ -1383,15 +1394,15 @@ export default {
     }
 
     const due = await env.DB.prepare(
-      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_on_day = 0"
+      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date, COALESCE(p.language, 'ru') AS language FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_on_day = 0"
     ).bind(today).all();
 
     for (const item of (due.results || [])) {
       try {
         await sendReminder(
           item,
-          "🔔 Сегодня запланировано событие!\n\n" + item.title +
-            "\nНе забудь!",
+          (item.language === "kk" ? "🔔 Бүгін жоспарланған оқиға бар!" : item.language === "en" ? "🔔 An event is scheduled for today!" : "🔔 Сегодня запланировано событие!") + "\n\n" + item.title +
+            (item.language === "kk" ? "\nҰмытпаңыз!" : item.language === "en" ? "\nDon't forget!" : "\nНе забудь!"),
           "notified_on_day"
         );
       } catch (error) {
