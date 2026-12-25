@@ -47,16 +47,23 @@ var worker_default = {
             }
             return new Response("\u041E\u0442\u0432\u0435\u0442 \u0435\u0449\u0451 \u0433\u043E\u0442\u043E\u0432\u0438\u0442\u0441\u044F", { status: 500 });
           }
+          const replayIsPhoto = cached.response_text.startsWith("__TG_PHOTO__");
+          const replayBody = replayIsPhoto ? cached.response_text.slice(12) : cached.response_text;
+          const replayPhotoEnd = replayIsPhoto ? replayBody.indexOf("\n") : -1;
+          const replayPhoto = replayIsPhoto ? replayBody.slice(0, replayPhotoEnd) : null;
+          const replayContent = replayIsPhoto ? replayBody.slice(replayPhotoEnd + 1) : replayBody;
+          const replayIsHtml = replayContent.startsWith("__TG_HTML__\n");
+          const replayText = replayIsHtml ? replayContent.slice(12) : replayContent;
+          const replayPayload = replayIsPhoto
+            ? { chat_id: cached.chat_id, photo: replayPhoto, caption: replayText, reply_markup: JSON.parse(cached.response_markup) }
+            : { chat_id: cached.chat_id, text: replayText, reply_markup: JSON.parse(cached.response_markup) };
+          if (replayIsHtml) replayPayload.parse_mode = "HTML";
           const replayResponse = await fetch(
-            "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
+            "https://api.telegram.org/bot" + env.BOT_TOKEN + (replayIsPhoto ? "/sendPhoto" : "/sendMessage"),
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                chat_id: cached.chat_id,
-                text: cached.response_text,
-                reply_markup: JSON.parse(cached.response_markup)
-              })
+              body: JSON.stringify(replayPayload)
             }
           );
           if (!replayResponse.ok) {
@@ -101,6 +108,7 @@ var worker_default = {
         "back": ["\u2B05\uFE0F \u0411\u0430\u0441\u0442\u044B \u043C\u04D9\u0437\u0456\u0440", "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E", "\u2B05\uFE0F Main menu"],
         "add_service": ["\u2795 \u049A\u044B\u0437\u043C\u0435\u0442 \u049B\u043E\u0441\u0443", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435", "\u2795 Add service"],
         "service_history": ["\u{1F4D6} \u049A\u044B\u0437\u043C\u0435\u0442 \u0442\u0430\u0440\u0438\u0445\u044B", "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F", "\u{1F4D6} Service history"],
+        "service_totals": ["\u{1F4CA} \u049A\u044B\u0437\u043C\u0435\u0442 \u049B\u043E\u0440\u044B\u0442\u044B\u043D\u0434\u044B\u0441\u044B", "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F", "\u{1F4CA} Service totals"],
         "add_expense": ["\u2795 \u0428\u044B\u0493\u044B\u043D \u049B\u043E\u0441\u0443", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434", "\u2795 Add expense"],
         "edit_expense": ["\u270F\uFE0F \u0428\u044B\u0493\u044B\u043D\u0434\u044B \u04E9\u0437\u0433\u0435\u0440\u0442\u0443", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434", "\u270F\uFE0F Edit expense"],
         "delete_expense": ["\u{1F5D1} \u0428\u044B\u0493\u044B\u043D\u0434\u044B \u0436\u043E\u044E", "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434", "\u{1F5D1} Delete expense"],
@@ -141,6 +149,7 @@ var worker_default = {
         back: "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E",
         add_service: "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435",
         service_history: "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F",
+        service_totals: "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F",
         add_expense: "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434",
         edit_expense: "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434",
         delete_expense: "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434",
@@ -242,7 +251,7 @@ var worker_default = {
       const maintenanceKeyboard = {
         keyboard: [
           [{ text: label("add_service") }],
-          [{ text: label("service_history") }],
+          [{ text: label("service_history") }, { text: label("service_totals") }],
           [{ text: label("back") }]
         ],
         resize_keyboard: true
@@ -289,26 +298,36 @@ var worker_default = {
         ],
         resize_keyboard: true
       };
-      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard) => {
-        const response = await fetch(
-          "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: reply2,
-              reply_markup: keyboard2
-            })
+      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard, parseMode2 = null, photoUrl2 = null) => {
+        const sendTelegram = async (method, payload) => {
+          const response = await fetch(
+            "https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            }
+          );
+          if (!response.ok) {
+            throw new Error("Telegram " + method + " вернул HTTP " + response.status);
           }
-        );
-        if (!response.ok) {
-          throw new Error("Telegram sendMessage \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + response.status);
+          const result = await response.json();
+          if (!result.ok) {
+            throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
+          }
+        };
+        if (photoUrl2 && reply2.length > 950) {
+          await sendTelegram("sendPhoto", { chat_id: chatId, photo: photoUrl2 });
+          const messagePayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
+          if (parseMode2) messagePayload.parse_mode = parseMode2;
+          await sendTelegram("sendMessage", messagePayload);
+          return;
         }
-        const result = await response.json();
-        if (!result.ok) {
-          throw new Error("Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435: " + (result.description || "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430"));
-        }
+        const payload = photoUrl2
+          ? { chat_id: chatId, photo: photoUrl2, caption: reply2, reply_markup: keyboard2 }
+          : { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
+        if (parseMode2) payload.parse_mode = parseMode2;
+        await sendTelegram(photoUrl2 ? "sendPhoto" : "sendMessage", payload);
       }, "sendReply");
       const saveState = /* @__PURE__ */ __name2(async (step, data) => {
         await env.DB.prepare(
@@ -317,6 +336,8 @@ var worker_default = {
       }, "saveState");
       let reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B \u0432 \u043C\u0435\u043D\u044E.";
       let keyboard = mainKeyboard;
+      let replyParseMode = null;
+      let replyPhoto = null;
       if (!language && text === "/start") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
@@ -397,31 +418,126 @@ var worker_default = {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "\u{1F527} \u0420\u0430\u0437\u0434\u0435\u043B \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F\n\n\u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043F\u0438\u0441\u044B\u0432\u0430\u0442\u044C \u0440\u0435\u043C\u043E\u043D\u0442, \u0437\u0430\u043C\u0435\u043D\u0443 \u043C\u0430\u0441\u043B\u0430, \u0444\u0438\u043B\u044C\u0442\u0440\u043E\u0432, \u0442\u043E\u0440\u043C\u043E\u0437\u043E\u0432 \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u0440\u0430\u0431\u043E\u0442\u044B.";
+        const latestService = activeVehicleId ? await env.DB.prepare(
+          "SELECT service_name, service_date, mileage, cost FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 1"
+        ).bind(userId, activeVehicleId).first() : null;
+        const vehicleName = activeVehicle ? [activeVehicle.brand, activeVehicle.model].filter(Boolean).join(" ") : "";
+        const vehicleYear = activeVehicle && activeVehicle.year ? " (" + activeVehicle.year + ")" : "";
+        const currentMileage = activeVehicle && activeVehicle.mileage !== null && activeVehicle.mileage !== undefined
+          ? Number(activeVehicle.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + (locale === "en" ? "km" : "\u043A\u043C")
+          : (locale === "kk" ? "\u041A\u04E9\u0440\u0441\u0435\u0442\u0456\u043B\u043C\u0435\u0433\u0435\u043D" : locale === "en" ? "Not set" : "\u041D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D");
+        const maintenanceText = locale === "kk" ? {
+          title: "\u{1F527} \u049A\u042B\u0417\u041C\u0415\u0422 \u041A\u04E8\u0420\u0421\u0415\u0422\u0423",
+          subtitle: "\u041A\u04E9\u043B\u0456\u0433\u0456\u04A3\u0456\u0437\u0434\u0456\u04A3 \u0442\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u049B\u044B\u0437\u043C\u0435\u0442\u0456 \u043C\u0435\u043D \u0436\u04E9\u043D\u0434\u0435\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B.",
+          vehicle: "\u{1F697} \u041A\u04E9\u043B\u0456\u043A",
+          mileage: "\u{1F4CF} \u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441",
+          latest: "\u{1F4CB} \u0421\u043E\u04A3\u0493\u044B \u049B\u043E\u0441\u044B\u043B\u0493\u0430\u043D \u0436\u0430\u0437\u0431\u0430",
+          empty: "\u04D8\u0437\u0456\u0440\u0433\u0435 \u049B\u044B\u0437\u043C\u0435\u0442 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B \u0436\u043E\u049B. \u0411\u0456\u0440\u0456\u043D\u0448\u0456 \u0436\u0430\u0437\u0431\u0430\u043D\u044B \u049B\u043E\u0441\u0443\u0493\u0430 \u0431\u043E\u043B\u0430\u0434\u044B."
+        } : locale === "en" ? {
+          title: "\u{1F527} MAINTENANCE",
+          subtitle: "Service and repair records for your vehicle.",
+          vehicle: "\u{1F697} Vehicle",
+          mileage: "\u{1F4CF} Current mileage",
+          latest: "\u{1F4CB} Latest added record",
+          empty: "There are no service records yet. You can add the first one."
+        } : {
+          title: "\u{1F527} ОБСЛУЖИВАНИЕ",
+          subtitle: "История технического обслуживания и ремонта вашего автомобиля.",
+          vehicle: "\u{1F697} Автомобиль",
+          mileage: "\u{1F4CF} Текущий пробег",
+          latest: "\u{1F4CB} Последняя добавленная запись",
+          empty: "Записей об обслуживании пока нет. Можно добавить первую."
+        };
+        const escapeHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const divider = "━━━━━━━━━━━━━━━━━━━━";
+        const details = [
+          "<b>" + escapeHtml(maintenanceText.title) + "</b>",
+          "<i>" + escapeHtml(maintenanceText.subtitle) + "</i>",
+          divider
+        ];
+        if (vehicleName) {
+          details.push(
+            "<b>" + escapeHtml(maintenanceText.vehicle) + "</b>\n🚘 <code>" +
+            escapeHtml(vehicleName + vehicleYear) + "</code>"
+          );
+        }
+        details.push(
+          "<b>" + escapeHtml(maintenanceText.mileage) + "</b>\n📍 <b>" +
+          escapeHtml(currentMileage) + "</b>"
+        );
+        if (latestService) {
+          const serviceLines = [
+            divider,
+            "<b>" + escapeHtml(maintenanceText.latest) + "</b>",
+            "🛠️ <b>" + escapeHtml(latestService.service_name || "") + "</b>"
+          ];
+          if (latestService.service_date) serviceLines.push("🗓️ " + escapeHtml((locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата") + ": " + latestService.service_date));
+          if (latestService.mileage !== null && latestService.mileage !== undefined) serviceLines.push("🧭 " + escapeHtml((locale === "kk" ? "Жүріс" : locale === "en" ? "Mileage" : "Пробег") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км")));
+          if (latestService.cost !== null && latestService.cost !== undefined) serviceLines.push("💳 " + escapeHtml((locale === "kk" ? "Құны" : locale === "en" ? "Cost" : "Стоимость") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг"));
+          details.push(serviceLines.join("\n"));
+        } else {
+          details.push(divider, "✨ " + escapeHtml(maintenanceText.empty));
+        }
+        reply = details.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
         await saveState("service_name", {});
         reply = "\u2795 \u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438.\n\n\u041D\u0430\u043F\u0438\u0448\u0438, \u043A\u0430\u043A\u0443\u044E \u0440\u0430\u0431\u043E\u0442\u0443 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u043B\u0438.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430 \u0438 \u043C\u0430\u0441\u043B\u044F\u043D\u043E\u0433\u043E \u0444\u0438\u043B\u044C\u0442\u0440\u0430.\n\n\u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
       } else if (text === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const result = await env.DB.prepare(
           "SELECT service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const escapeServiceHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const historyText = locale === "kk"
+          ? { title: "📖 ҚЫЗМЕТ КӨРСЕТУ ТАРИХЫ", subtitle: "Көлік бойынша соңғы қызмет көрсету жазбалары.", empty: "Әзірге жазбалар жоқ.", date: "Күні", mileage: "Жүріс", cost: "Құны", notes: "Ескерту" }
+          : locale === "en"
+          ? { title: "📖 SERVICE HISTORY", subtitle: "Recent service records for this vehicle.", empty: "There are no service records yet.", date: "Date", mileage: "Mileage", cost: "Cost", notes: "Notes" }
+          : { title: "📖 ИСТОРИЯ ОБСЛУЖИВАНИЯ", subtitle: "Последние записи по автомобилю.", empty: "Записей об обслуживании пока нет.", date: "Дата", mileage: "Пробег", cost: "Стоимость", notes: "Примечание" };
+        const lines = ["<b>" + historyText.title + "</b>", "<i>" + historyText.subtitle + "</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u0430.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435\xBB, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u0440\u0430\u0431\u043E\u0442\u0443.";
+          lines.push("✨ " + historyText.empty);
         } else {
-          reply = "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F:\n\n";
           records.forEach((item, index) => {
-            reply += index + 1 + ". " + item.service_name + "\n\u0414\u0430\u0442\u0430: " + (item.service_date || "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u0430") + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + (item.mileage === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : item.mileage + " \u043A\u043C") + "\n\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C: " + (item.cost === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u0430" : item.cost + " \u0442\u0433");
-            if (item.notes) {
-              reply += "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + item.notes;
-            }
-            reply += "\n\n";
+            const parts = [
+              "<b>" + (index + 1) + ". " + escapeServiceHtml(item.service_name) + "</b>",
+              "🗓️ " + historyText.date + ": " + escapeServiceHtml(item.service_date || "—")
+            ];
+            if (item.mileage !== null && item.mileage !== undefined) parts.push("🧭 " + historyText.mileage + ": " + Number(item.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км"));
+            if (item.cost !== null && item.cost !== undefined) parts.push("💳 " + historyText.cost + ": <b>" + Number(item.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг</b>");
+            if (item.notes) parts.push("📝 " + historyText.notes + ": " + escapeServiceHtml(item.notes));
+            lines.push(parts.join("\n"));
           });
         }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1600&q=80";
+        keyboard = maintenanceKeyboard;
+      } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        const result = await env.DB.prepare(
+          "SELECT COUNT(*) AS record_count, COALESCE(SUM(cost), 0) AS total_cost, COUNT(cost) AS paid_count FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?"
+        ).bind(userId, activeVehicleId).first();
+        const count = Number(result?.record_count || 0);
+        const totalCost = Number(result?.total_cost || 0);
+        const paidCount = Number(result?.paid_count || 0);
+        const totalsText = locale === "kk"
+          ? { title: "📊 ҚЫЗМЕТ КӨРСЕТУ ҚОРЫТЫНДЫСЫ", subtitle: "Осы көлік бойынша барлық жазбалардың жиынтығы.", records: "Қызмет жазбалары", paid: "Құны көрсетілген жазбалар", total: "Жалпы шығын", empty: "Әзірге қызмет көрсету жазбалары жоқ." }
+          : locale === "en"
+          ? { title: "📊 SERVICE TOTALS", subtitle: "Summary of all service records for this vehicle.", records: "Service records", paid: "Records with a cost", total: "Total service cost", empty: "There are no service records yet." }
+          : { title: "📊 ИТОГИ ОБСЛУЖИВАНИЯ", subtitle: "Сводка всех записей по этому автомобилю.", records: "Записей об обслуживании", paid: "Записей с указанной стоимостью", total: "Общие затраты", empty: "Записей об обслуживании пока нет." };
+        const lines = ["<b>" + totalsText.title + "</b>", "<i>" + totalsText.subtitle + "</i>", "━━━━━━━━━━━━━━━━━━━━"];
+        if (count === 0) {
+          lines.push("✨ " + totalsText.empty);
+        } else {
+          lines.push("🛠️ " + totalsText.records + ": <b>" + count + "</b>", "💳 " + totalsText.paid + ": <b>" + paidCount + "</b>", "━━━━━━━━━━━━━━━━━━━━", "💰 <b>" + totalsText.total + ": " + totalCost.toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг</b>");
+        }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1662782217021-ea09e857678c?auto=format&fit=crop&w=1600&q=80";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
@@ -458,7 +574,9 @@ var worker_default = {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "\u{1F4B0} \u0423\u0447\u0451\u0442 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u043D\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C.\n\n\u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0434\u043E\u0431\u0430\u0432\u043B\u044F\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434\u044B, \u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0438 \u043E\u0431\u0449\u0443\u044E \u0441\u0443\u043C\u043C\u0443.";
+        reply = "<b>💰 РАСХОДЫ</b>\n\n<i>Учёт затрат на ваш автомобиль.</i>\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 Здесь собраны записи о расходах, история операций и общие суммы.";
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1706733788801-f71266d4ec71?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434") {
         await saveState("expense_category", {});
@@ -494,16 +612,24 @@ var worker_default = {
           "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const escapeExpenseHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const lines = ["<b>📖 ИСТОРИЯ РАСХОДОВ</b>", "<i>Последние записи по автомобилю.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u0430.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434\xBB, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u0442\u0440\u0430\u0442\u0443.";
+          lines.push("✨ История пока пуста.", "Нажми «➕ Добавить расход», чтобы сохранить первую запись.");
         } else {
-          reply = "\u{1F4D6} \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u044B:\n\n";
           records.forEach((item, index) => {
-            reply += index + 1 + ". " + item.category + "\n\u0414\u0430\u0442\u0430: " + item.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(item.amount).toLocaleString("ru-RU") + " \u0442\u0433";
-            if (item.notes) reply += "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + item.notes;
-            reply += "\n\n";
+            const parts = [
+              "<b>" + (index + 1) + ". " + escapeExpenseHtml(item.category) + "</b>",
+              "🗓️ Дата: " + escapeExpenseHtml(item.expense_date),
+              "💳 Сумма: <b>" + Number(item.amount).toLocaleString("ru-RU") + " тг</b>"
+            ];
+            if (item.notes) parts.push("📝 " + escapeExpenseHtml(item.notes));
+            lines.push(parts.join("\n"));
           });
         }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432") {
         await env.DB.prepare(
@@ -514,15 +640,19 @@ var worker_default = {
         ).bind(userId, activeVehicleId).all();
         const totals = result.results || [];
         const overall = totals.reduce((sum, item) => sum + Number(item.total || 0), 0);
+        const escapeExpenseHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const lines = ["<b>📊 ИТОГИ РАСХОДОВ</b>", "<i>Сводка затрат за всё время.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (totals.length === 0) {
-          reply = "\u{1F4CA} \u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0437\u0430\u043F\u0438\u0441\u0430\u043D\u043D\u044B\u0445 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432.";
+          lines.push("✨ Пока нет записанных расходов.");
         } else {
-          reply = "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0437\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043C\u044F:\n\n";
           totals.forEach((item) => {
-            reply += item.category + ": " + Number(item.total).toLocaleString("ru-RU") + " \u0442\u0433\n";
+            lines.push("▪️ " + escapeExpenseHtml(item.category) + " — <b>" + Number(item.total).toLocaleString("ru-RU") + " тг</b>");
           });
-          reply += "\n\u0412\u0441\u0435\u0433\u043E: " + overall.toLocaleString("ru-RU") + " \u0442\u0433";
+          lines.push("━━━━━━━━━━━━━━━━━━━━", "💰 <b>ВСЕГО: " + overall.toLocaleString("ru-RU") + " тг</b>");
         }
+        reply = lines.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1662782217021-ea09e857678c?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F") {
         await env.DB.prepare(
@@ -1459,10 +1589,10 @@ var worker_default = {
       if (updateId !== null) {
         await env.DB.prepare(
           "UPDATE processed_updates SET chat_id = ?, response_text = ?, response_markup = ? WHERE update_id = ?"
-        ).bind(String(chatId), reply, JSON.stringify(keyboard), updateId).run();
+        ).bind(String(chatId), (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId).run();
       }
       updateHandled = true;
-      await sendReply(reply, keyboard);
+      await sendReply(reply, keyboard, replyParseMode, replyPhoto);
       return new Response("OK");
     } catch (error) {
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
