@@ -397,7 +397,47 @@ var worker_default = {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "\u{1F527} \u0420\u0430\u0437\u0434\u0435\u043B \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F\n\n\u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043F\u0438\u0441\u044B\u0432\u0430\u0442\u044C \u0440\u0435\u043C\u043E\u043D\u0442, \u0437\u0430\u043C\u0435\u043D\u0443 \u043C\u0430\u0441\u043B\u0430, \u0444\u0438\u043B\u044C\u0442\u0440\u043E\u0432, \u0442\u043E\u0440\u043C\u043E\u0437\u043E\u0432 \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u0440\u0430\u0431\u043E\u0442\u044B.";
+        const latestService = activeVehicleId ? await env.DB.prepare(
+          "SELECT service_name, service_date, mileage, cost FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 1"
+        ).bind(userId, activeVehicleId).first() : null;
+        const vehicleName = activeVehicle ? [activeVehicle.brand, activeVehicle.model].filter(Boolean).join(" ") : "";
+        const vehicleYear = activeVehicle && activeVehicle.year ? " (" + activeVehicle.year + ")" : "";
+        const currentMileage = activeVehicle && activeVehicle.mileage !== null && activeVehicle.mileage !== undefined
+          ? Number(activeVehicle.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + (locale === "en" ? "km" : "\u043A\u043C")
+          : (locale === "kk" ? "\u041A\u04E9\u0440\u0441\u0435\u0442\u0456\u043B\u043C\u0435\u0433\u0435\u043D" : locale === "en" ? "Not set" : "\u041D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D");
+        const maintenanceText = locale === "kk" ? {
+          title: "\u{1F527} \u049A\u042B\u0417\u041C\u0415\u0422 \u041A\u04E8\u0420\u0421\u0415\u0422\u0423",
+          subtitle: "\u041A\u04E9\u043B\u0456\u0433\u0456\u04A3\u0456\u0437\u0434\u0456\u04A3 \u0442\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u049B\u044B\u0437\u043C\u0435\u0442\u0456 \u043C\u0435\u043D \u0436\u04E9\u043D\u0434\u0435\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B.",
+          vehicle: "\u{1F697} \u041A\u04E9\u043B\u0456\u043A",
+          mileage: "\u{1F4CF} \u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441",
+          latest: "\u{1F4CB} \u0421\u043E\u04A3\u0493\u044B \u049B\u043E\u0441\u044B\u043B\u0493\u0430\u043D \u0436\u0430\u0437\u0431\u0430",
+          empty: "\u04D8\u0437\u0456\u0440\u0433\u0435 \u049B\u044B\u0437\u043C\u0435\u0442 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B \u0436\u043E\u049B. \u0411\u0456\u0440\u0456\u043D\u0448\u0456 \u0436\u0430\u0437\u0431\u0430\u043D\u044B \u049B\u043E\u0441\u0443\u0493\u0430 \u0431\u043E\u043B\u0430\u0434\u044B."
+        } : locale === "en" ? {
+          title: "\u{1F527} MAINTENANCE",
+          subtitle: "Service and repair records for your vehicle.",
+          vehicle: "\u{1F697} Vehicle",
+          mileage: "\u{1F4CF} Current mileage",
+          latest: "\u{1F4CB} Latest added record",
+          empty: "There are no service records yet. You can add the first one."
+        } : {
+          title: "\u{1F527} ОБСЛУЖИВАНИЕ",
+          subtitle: "История технического обслуживания и ремонта вашего автомобиля.",
+          vehicle: "\u{1F697} Автомобиль",
+          mileage: "\u{1F4CF} Текущий пробег",
+          latest: "\u{1F4CB} Последняя добавленная запись",
+          empty: "Записей об обслуживании пока нет. Можно добавить первую."
+        };
+        reply = maintenanceText.title + "\n\n" + maintenanceText.subtitle;
+        if (vehicleName) reply += "\n\n" + maintenanceText.vehicle + ": " + vehicleName + vehicleYear;
+        reply += "\n" + maintenanceText.mileage + ": " + currentMileage;
+        if (latestService) {
+          reply += "\n\n" + maintenanceText.latest + ":\n" + latestService.service_name;
+          if (latestService.service_date) reply += "\n" + (locale === "kk" ? "\u041A\u04AF\u043D\u0456" : locale === "en" ? "Date" : "\u0414\u0430\u0442\u0430") + ": " + latestService.service_date;
+          if (latestService.mileage !== null && latestService.mileage !== undefined) reply += "\n" + (locale === "kk" ? "\u0416\u04AF\u0440\u0456\u0441" : locale === "en" ? "Mileage" : "\u041F\u0440\u043E\u0431\u0435\u0433") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " \u043A\u043C");
+          if (latestService.cost !== null && latestService.cost !== undefined) reply += "\n" + (locale === "kk" ? "\u049A\u04B1\u043D\u044B" : locale === "en" ? "Cost" : "\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " \u0442\u0433";
+        } else {
+          reply += "\n\n" + maintenanceText.empty;
+        }
         keyboard = maintenanceKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
         await saveState("service_name", {});
