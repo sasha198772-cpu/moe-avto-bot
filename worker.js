@@ -172,7 +172,22 @@ export default {
   insurance: "🛡️ Страховка", inspection: "🔍 Техосмотр",
   registration: "📄 Техпаспорт автомобиля", license: "🪪 Водительское удостоверение"
  };
- const text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
+ let text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
+
+ // Нормализация коротких ответов на трёх языках.
+ // В базу по-прежнему записываются прежние внутренние значения.
+ const answerAliases = new Map([
+  ["иә", "да"], ["ия", "да"], ["yes", "да"],
+  ["жоқ", "нет"], ["no", "нет"],
+  ["қалдыру", "оставить"], ["өзгеріссіз қалдыру", "оставить"], ["keep", "оставить"], ["leave", "оставить"],
+  ["мерзімсіз", "без срока"], ["мерзімі жоқ", "без срока"], ["no expiry", "без срока"], ["no expiration", "без срока"],
+  ["жанармай", "⛽ Топливо"], ["отын", "⛽ Топливо"], ["fuel", "⛽ Топливо"],
+  ["жөндеу", "🔧 Ремонт"], ["repair", "🔧 Ремонт"],
+  ["қосалқы бөлшектер", "🔩 Запчасти"], ["бөлшектер", "🔩 Запчасти"], ["spare parts", "🔩 Запчасти"], ["parts", "🔩 Запчасти"],
+  ["басқа", "📦 Другое"], ["other", "📦 Другое"]
+ ]);
+ const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
+ if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
 
  let activeVehicle = await env.DB.prepare(
  "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
