@@ -110,6 +110,11 @@ export default {
  const userId = String(message.from.id);
  const text = (message.text || "").trim();
 
+ const userPreference = await env.DB.prepare(
+ "SELECT language FROM user_preferences WHERE telegram_id = ?"
+ ).bind(userId).first();
+ let language = userPreference ? userPreference.language : null;
+
  let activeVehicle = await env.DB.prepare(
  "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
  ).bind(userId).first();
@@ -133,7 +138,17 @@ export default {
  [{ text: "➕ Добавить автомобиль" }, { text: "✏️ Изменить автомобиль" }],
  [{ text: "🔧 Обслуживание" }, { text: "💰 Расходы" }],
  [{ text: "⏰ Напоминания" }, { text: "📋 Документы" }],
- [{ text: "📏 Пробег" }]
+ [{ text: "📏 Пробег" }, { text: "🌐 Язык" }]
+ ],
+ resize_keyboard: true
+ };
+
+ const languageKeyboard = {
+ keyboard: [
+ [{ text: "🇰🇿 Қазақша" }],
+ [{ text: "🇷🇺 Русский" }],
+ [{ text: "🇬🇧 English" }],
+ [{ text: "⬅️ Главное меню" }]
  ],
  resize_keyboard: true
  };
@@ -236,7 +251,26 @@ export default {
  let reply = "Выбери нужный раздел в меню.";
  let keyboard = mainKeyboard;
 
- if (
+ if (!language && text === "/start") {
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ reply = "Выбери язык / Тілді таңдаңыз / Choose your language:";
+ keyboard = languageKeyboard;
+
+ } else if (text === "🇰🇿 Қазақша" || text === "🇷🇺 Русский" || text === "🇬🇧 English") {
+ language = text === "🇰🇿 Қазақша" ? "kk" : text === "🇬🇧 English" ? "en" : "ru";
+ await env.DB.prepare(
+ "INSERT INTO user_preferences (telegram_id, language, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET language = excluded.language, updated_at = CURRENT_TIMESTAMP"
+ ).bind(userId, language).run();
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ reply = language === "kk" ? "Тіл қазақшаға өзгертілді. 🇰🇿" : language === "en" ? "Language changed to English. 🇬🇧" : "Язык изменён на русский. 🇷🇺";
+ keyboard = mainKeyboard;
+
+ } else if (text === "🌐 Язык") {
+ await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+ reply = "Выбери язык / Тілді таңдаңыз / Choose your language:";
+ keyboard = languageKeyboard;
+
+ } else if (
  !activeVehicleId &&
  !["/start", "🚗 Мой автомобиль", "🔄 Сменить автомобиль", "➕ Добавить автомобиль", "✏️ Изменить автомобиль", "📏 Пробег"].includes(text)
  ) {
