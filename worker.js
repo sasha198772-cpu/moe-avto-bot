@@ -297,26 +297,35 @@ var worker_default = {
         resize_keyboard: true
       };
       const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard, parseMode2 = null, photoUrl2 = null) => {
+        const sendTelegram = async (method, payload) => {
+          const response = await fetch(
+            "https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            }
+          );
+          if (!response.ok) {
+            throw new Error("Telegram " + method + " вернул HTTP " + response.status);
+          }
+          const result = await response.json();
+          if (!result.ok) {
+            throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
+          }
+        };
+        if (photoUrl2 && reply2.length > 950) {
+          await sendTelegram("sendPhoto", { chat_id: chatId, photo: photoUrl2 });
+          const messagePayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
+          if (parseMode2) messagePayload.parse_mode = parseMode2;
+          await sendTelegram("sendMessage", messagePayload);
+          return;
+        }
         const payload = photoUrl2
           ? { chat_id: chatId, photo: photoUrl2, caption: reply2, reply_markup: keyboard2 }
           : { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
         if (parseMode2) payload.parse_mode = parseMode2;
-        const method = photoUrl2 ? "sendPhoto" : "sendMessage";
-        const response = await fetch(
-          "https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          }
-        );
-        if (!response.ok) {
-          throw new Error("Telegram " + method + " вернул HTTP " + response.status);
-        }
-        const result = await response.json();
-        if (!result.ok) {
-          throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
-        }
+        await sendTelegram(photoUrl2 ? "sendPhoto" : "sendMessage", payload);
       }, "sendReply");
       const saveState = /* @__PURE__ */ __name2(async (step, data) => {
         await env.DB.prepare(
@@ -532,6 +541,7 @@ var worker_default = {
         ).bind(userId).run();
         reply = "<b>💰 РАСХОДЫ</b>\n\n<i>Учёт затрат на ваш автомобиль.</i>\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 Здесь собраны записи о расходах, история операций и общие суммы.";
         replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1706733788801-f71266d4ec71?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434") {
         await saveState("expense_category", {});
@@ -584,6 +594,7 @@ var worker_default = {
         }
         reply = lines.join("\n\n");
         replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432") {
         await env.DB.prepare(
@@ -606,6 +617,7 @@ var worker_default = {
         }
         reply = lines.join("\n\n");
         replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1662782217021-ea09e857678c?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F") {
         await env.DB.prepare(
