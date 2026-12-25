@@ -47,16 +47,19 @@ var worker_default = {
             }
             return new Response("\u041E\u0442\u0432\u0435\u0442 \u0435\u0449\u0451 \u0433\u043E\u0442\u043E\u0432\u0438\u0442\u0441\u044F", { status: 500 });
           }
-          const replayIsHtml = cached.response_text.startsWith("__TG_HTML__\n");
-          const replayText = replayIsHtml ? cached.response_text.slice(12) : cached.response_text;
-          const replayPayload = {
-            chat_id: cached.chat_id,
-            text: replayText,
-            reply_markup: JSON.parse(cached.response_markup)
-          };
+          const replayIsPhoto = cached.response_text.startsWith("__TG_PHOTO__");
+          const replayBody = replayIsPhoto ? cached.response_text.slice(12) : cached.response_text;
+          const replayPhotoEnd = replayIsPhoto ? replayBody.indexOf("\n") : -1;
+          const replayPhoto = replayIsPhoto ? replayBody.slice(0, replayPhotoEnd) : null;
+          const replayContent = replayIsPhoto ? replayBody.slice(replayPhotoEnd + 1) : replayBody;
+          const replayIsHtml = replayContent.startsWith("__TG_HTML__\n");
+          const replayText = replayIsHtml ? replayContent.slice(12) : replayContent;
+          const replayPayload = replayIsPhoto
+            ? { chat_id: cached.chat_id, photo: replayPhoto, caption: replayText, reply_markup: JSON.parse(cached.response_markup) }
+            : { chat_id: cached.chat_id, text: replayText, reply_markup: JSON.parse(cached.response_markup) };
           if (replayIsHtml) replayPayload.parse_mode = "HTML";
           const replayResponse = await fetch(
-            "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
+            "https://api.telegram.org/bot" + env.BOT_TOKEN + (replayIsPhoto ? "/sendPhoto" : "/sendMessage"),
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -293,15 +296,14 @@ var worker_default = {
         ],
         resize_keyboard: true
       };
-      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard, parseMode2 = null) => {
-        const payload = {
-          chat_id: chatId,
-          text: reply2,
-          reply_markup: keyboard2
-        };
+      const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard, parseMode2 = null, photoUrl2 = null) => {
+        const payload = photoUrl2
+          ? { chat_id: chatId, photo: photoUrl2, caption: reply2, reply_markup: keyboard2 }
+          : { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
         if (parseMode2) payload.parse_mode = parseMode2;
+        const method = photoUrl2 ? "sendPhoto" : "sendMessage";
         const response = await fetch(
-          "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
+          "https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -309,11 +311,11 @@ var worker_default = {
           }
         );
         if (!response.ok) {
-          throw new Error("Telegram sendMessage \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + response.status);
+          throw new Error("Telegram " + method + " вернул HTTP " + response.status);
         }
         const result = await response.json();
         if (!result.ok) {
-          throw new Error("Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435: " + (result.description || "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430"));
+          throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
         }
       }, "sendReply");
       const saveState = /* @__PURE__ */ __name2(async (step, data) => {
@@ -324,6 +326,7 @@ var worker_default = {
       let reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B \u0432 \u043C\u0435\u043D\u044E.";
       let keyboard = mainKeyboard;
       let replyParseMode = null;
+      let replyPhoto = null;
       if (!language && text === "/start") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
@@ -466,6 +469,7 @@ var worker_default = {
         }
         reply = details.join("\n\n");
         replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
         await saveState("service_name", {});
@@ -1527,10 +1531,10 @@ var worker_default = {
       if (updateId !== null) {
         await env.DB.prepare(
           "UPDATE processed_updates SET chat_id = ?, response_text = ?, response_markup = ? WHERE update_id = ?"
-        ).bind(String(chatId), replyParseMode === "HTML" ? "__TG_HTML__\n" + reply : reply, JSON.stringify(keyboard), updateId).run();
+        ).bind(String(chatId), (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId).run();
       }
       updateHandled = true;
-      await sendReply(reply, keyboard, replyParseMode);
+      await sendReply(reply, keyboard, replyParseMode, replyPhoto);
       return new Response("OK");
     } catch (error) {
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
