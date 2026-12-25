@@ -605,7 +605,7 @@ var worker_default = {
                 env.DB.prepare("DELETE FROM vehicles_old WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM user_preferences WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId),
-                env.DB.prepare("DELETE FROM processed_updates WHERE chat_id = ? OR update_id = ?").bind(String(chatId), updateId)
+                env.DB.prepare("DELETE FROM processed_updates WHERE chat_id = ? AND update_id < ?").bind(String(chatId), updateId)
               ]);
               reply = locale === "kk" ? "\u2705 \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D /start \u0436\u0456\u0431\u0435\u0440\u0456\u04A3\u0456\u0437." : locale === "en" ? "\u2705 Your account and all associated data have been deleted. Send /start to use the bot again." : "\u2705 Твой аккаунт и все связанные данные удалены. Чтобы начать заново, отправь /start.";
               keyboard = languageKeyboard;
