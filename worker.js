@@ -68,7 +68,7 @@ var worker_default = {
           );
           const replayResult = await replayResponse.json();
           if (!replayResponse.ok || !replayResult.ok) {
-            throw new Error("Telegram retry HTTP " + replayResponse.status + ": " + (replayResult.description || "unknown Telegram error") + " | update_id=" + updateId + " | cached_prefix=" + String(cached.response_text || "").slice(0, 80));
+            throw new Error("Telegram не принял повторный ответ: " + (replayResult.description || "неизвестная ошибка"));
           }
           return new Response("OK");
         }
@@ -380,11 +380,18 @@ var worker_default = {
         keyboard = mainKeyboard;
       } else if (text === "\u{1F310} \u042F\u0437\u044B\u043A") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-        reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
+        const languageName = locale === "kk" ? "Қазақша" : locale === "en" ? "English" : "Русский";
+        reply = locale === "kk"
+          ? "🌐 ТІЛДІ ТАҢДАУ\n\nҚолданба тілін өзіңізге ыңғайлы етіп өзгертіңіз.\n\n✓ Қазіргі тіл: " + languageName + "\n\nТөмендегі тізімнен қажетті тілді таңдаңыз. Таңдауыңыз автоматты түрде сақталады."
+          : locale === "en"
+          ? "🌐 CHOOSE YOUR LANGUAGE\n\nSet the app language to the one you prefer.\n\n✓ Current language: " + languageName + "\n\nSelect your preferred language below. Your choice will be saved automatically."
+          : "🌐 ВЫБОР ЯЗЫКА\n\nВыберите язык, на котором вам удобнее пользоваться помощником.\n\n✓ Текущий язык: " + languageName + "\n\nНажмите на нужный язык ниже. Выбор сохранится автоматически.";
+        replyPhoto = "https://www.e-kern.com/fileadmin/user_upload/Images_Allgemein/Kacheln/Uebersetzungsprozesse_900x755px.jpg";
         keyboard = languageKeyboard;
       } else if (text === "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = locale === "kk" ? "\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440. \u049A\u0430\u0436\u0435\u0442\u0442\u0456 \u0431\u04E9\u043B\u0456\u043C\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437." : locale === "en" ? "\u2699\uFE0F Settings. Choose an option." : "\u2699\uFE0F Настройки. Выбери нужный раздел.";
+        replyPhoto = "https://images.unsplash.com/photo-1706493339271-87137fe71300?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDM3fHx8ZW58MHx8fHx8&ixlib=rb-4.1.0&q=60&w=1600";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
@@ -396,10 +403,34 @@ var worker_default = {
         ]);
         const profileName = [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || "—";
         const profileVehicles = vehicleResult.results || [];
-        const languageName = locale === "kk" ? "\u049A\u0430\u0437\u0430\u049B\u0448\u0430" : locale === "en" ? "English" : "\u0420\u0443\u0441\u0441\u043A\u0438\u0439";
-        const profileText = locale === "kk" ? {title:"\u{1F464} \u041C\u0435\u043D\u0456\u04A3 \u043F\u0440\u043E\u0444\u0438\u043B\u0456\u043C",name:"\u0410\u0442\u044B",language:"\u0422\u0456\u043B",vehicles:"\u041A\u04E9\u043B\u0456\u043A\u0442\u0435\u0440",expenses:"\u0428\u044B\u0493\u044B\u043D\u0434\u0430\u0440",maintenance:"\u049A\u044B\u0437\u043C\u0435\u0442 \u043A\u04E9\u0440\u0441\u0435\u0442\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B",documents:"\u049A\u04B1\u0436\u0430\u0442\u0442\u0430\u0440",none:"\u041A\u04E9\u043B\u0456\u043A \u0436\u043E\u049B"} : locale === "en" ? {title:"\u{1F464} My profile",name:"Name",language:"Language",vehicles:"Vehicles",expenses:"Expenses",maintenance:"Maintenance records",documents:"Documents",none:"No vehicles"} : {title:"\u{1F464} Мой профиль",name:"Имя",language:"Язык",vehicles:"Автомобили",expenses:"Расходы",maintenance:"Записи обслуживания",documents:"Документы",none:"Автомобилей пока нет"};
-        const vehicleLines = profileVehicles.length ? profileVehicles.map((v, i) => (i + 1) + ". " + [v.brand, v.model].filter(Boolean).join(" ") + (v.year ? ", " + v.year : "") + (v.engine ? "\n   " + v.engine : "") + (v.engine_volume !== null && v.engine_volume !== undefined ? " " + v.engine_volume + " л" : "") + (v.mileage !== null && v.mileage !== undefined ? "\n   " + v.mileage.toLocaleString("ru-RU") + " км" : "")).join("\n") : profileText.none;
-        reply = profileText.title + "\n\n" + profileText.name + ": " + profileName + "\n" + profileText.language + ": " + languageName + "\n\n" + profileText.vehicles + " (" + profileVehicles.length + "):\n" + vehicleLines + "\n\n" + profileText.expenses + ": " + Number(expenseCount?.total || 0) + "\n" + profileText.maintenance + ": " + Number(maintenanceCount?.total || 0) + "\n" + profileText.documents + ": " + Number(documentCount?.total || 0);
+        const languageName = locale === "kk" ? "Қазақша" : locale === "en" ? "English" : "Русский";
+        const profileText = locale === "kk"
+          ? {title:"👤 ЖЕКЕ ПРОФИЛЬ",intro:"Автокөлік көмекшісіндегі аккаунтыңыз туралы ақпарат",name:"Аты",language:"Тіл",vehicles:"🚘 АВТОКӨЛІКТЕР",expenses:"Шығындар",maintenance:"Қызмет көрсету жазбалары",documents:"Құжаттар",none:"Әзірге автокөлік қосылмаған",stats:"📊 ЖАЗБАЛАР МЕН ДЕРЕКТЕР",year:"Жылы",engine:"Қозғалтқыш",mileage:"Жүріс",volume:"л",km:"км"}
+          : locale === "en"
+          ? {title:"👤 MY PROFILE",intro:"Your account overview in Auto Assistant",name:"Name",language:"Language",vehicles:"🚘 YOUR VEHICLES",expenses:"Expenses",maintenance:"Maintenance records",documents:"Documents",none:"No vehicles added yet",stats:"📊 YOUR RECORDS",year:"Year",engine:"Engine",mileage:"Mileage",volume:"L",km:"km"}
+          : {title:"👤 МОЙ ПРОФИЛЬ",intro:"Информация о вашем аккаунте в Авто Помощнике",name:"Имя",language:"Язык",vehicles:"🚘 ВАШИ АВТОМОБИЛИ",expenses:"Расходы",maintenance:"Записи обслуживания",documents:"Документы",none:"Автомобили пока не добавлены",stats:"📊 ВАШИ ЗАПИСИ",year:"Год",engine:"Двигатель",mileage:"Пробег",volume:"л",km:"км"};
+        const vehicleLines = profileVehicles.length
+          ? profileVehicles.map((v, i) => {
+              const title = [v.brand, v.model].filter(Boolean).join(" ") || profileText.none;
+              const details = [];
+              if (v.year) details.push(profileText.year + ": " + v.year);
+              if (v.engine) details.push(profileText.engine + ": " + v.engine + (v.engine_volume !== null && v.engine_volume !== undefined ? " " + v.engine_volume + " " + profileText.volume : ""));
+              if (v.mileage !== null && v.mileage !== undefined) details.push(profileText.mileage + ": " + Number(v.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + profileText.km);
+              return (i + 1) + ". " + title + (details.length ? "\n   " + details.join("\n   ") : "");
+            }).join("\n\n")
+          : profileText.none;
+        reply = profileText.title + "\n" + profileText.intro + "\n\n" +
+          "━━━━━━━━━━━━━━\n" +
+          "👤 " + profileText.name + ": " + profileName + "\n" +
+          "🌐 " + profileText.language + ": " + languageName + "\n\n" +
+          profileText.vehicles + " (" + profileVehicles.length + ")\n" +
+          vehicleLines + "\n\n" +
+          "━━━━━━━━━━━━━━\n" +
+          profileText.stats + "\n" +
+          "💳 " + profileText.expenses + ": " + Number(expenseCount?.total || 0) + "\n" +
+          "🔧 " + profileText.maintenance + ": " + Number(maintenanceCount?.total || 0) + "\n" +
+          "📄 " + profileText.documents + ": " + Number(documentCount?.total || 0);
+        replyPhoto = "https://images.unsplash.com/photo-1706493339271-87137fe71300?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDM3fHx8ZW58MHx8fHx8&ixlib=rb-4.1.0&q=60&w=1600";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043C\u043E\u0438 \u0434\u0430\u043D\u043D\u044B\u0435") {
         await saveState("account_delete_confirm", {});
@@ -438,10 +469,66 @@ var worker_default = {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const car = await env.DB.prepare("SELECT brand, model, mileage, oil_change_mileage, oil_change_interval_km FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
         if (!car) {
-          reply = "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D.";
+          reply = locale === "kk" ? "Белсенді көлік табылмады." : locale === "en" ? "The active vehicle was not found." : "Активный автомобиль не найден.";
         } else {
           const next = car.oil_change_mileage !== null && car.oil_change_interval_km ? Number(car.oil_change_mileage) + Number(car.oil_change_interval_km) : null;
-          reply = "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433 \u2014 " + (car.brand || "") + " " + (car.model || "") + "\n\n\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433: " + (car.mileage === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : Number(car.mileage).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430: " + (car.oil_change_mileage === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u0430" : Number(car.oil_change_mileage).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\u0418\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0437\u0430\u043C\u0435\u043D\u044B: " + (car.oil_change_interval_km === null ? "\u043D\u0435 \u0437\u0430\u0434\u0430\u043D" : Number(car.oil_change_interval_km).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: " + (next === null ? "\u043D\u0435 \u0440\u0430\u0441\u0441\u0447\u0438\u0442\u0430\u043D\u0430" : next.toLocaleString("ru-RU") + " \u043A\u043C") + (next === null ? "" : "\n\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0437\u0430 500 \u043A\u043C: " + (next - 500).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\n\u041E\u0442\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u0443 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F:\n1 \u2014 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433\n2 \u2014 \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u043F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430\n3 \u2014 \u0437\u0430\u0434\u0430\u0442\u044C \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430";
+          const numberLocale = locale === "en" ? "en-US" : "ru-RU";
+          const formatKm = (value) => value === null || value === undefined
+            ? (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not set" : "Не указано")
+            : Number(value).toLocaleString(numberLocale) + " " + (locale === "en" ? "km" : "км");
+          const mileageText = locale === "kk" ? {
+            title: "📏 ЖҮРІС ЖӘНЕ МАЙ АУЫСТЫРУ",
+            subtitle: "Көлігіңіздің жүрісін және келесі май ауыстыру уақытын бақылаңыз.",
+            vehicle: "🚘 АВТОКӨЛІК",
+            current: "🧭 АҒЫМДАҒЫ ЖҮРІС",
+            last: "🛢️ МАЙ СОҢҒЫ РЕТ АУЫСТЫРЫЛҒАНДА",
+            interval: "🔁 АУЫСТЫРУ АРАЛЫҒЫ",
+            next: "🎯 КЕЛЕСІ АУЫСТЫРУ",
+            alert: "⚠️ ЕСКЕРТУ ШЕГІ (500 КМ ҚАЛҒАНДА)",
+            actions: "ӘРЕКЕТТІ ТАҢДАҢЫЗ",
+            options: "1 — Ағымдағы жүрісті өзгерту\n2 — Май ауыстырылған жүрісті енгізу\n3 — Май ауыстыру аралығын орнату"
+          } : locale === "en" ? {
+            title: "📏 MILEAGE & OIL CHANGE",
+            subtitle: "Keep track of your vehicle mileage and the next oil change.",
+            vehicle: "🚘 VEHICLE",
+            current: "🧭 CURRENT MILEAGE",
+            last: "🛢️ LAST OIL CHANGE",
+            interval: "🔁 CHANGE INTERVAL",
+            next: "🎯 NEXT OIL CHANGE",
+            alert: "⚠️ REMINDER THRESHOLD (500 KM BEFORE)",
+            actions: "CHOOSE AN ACTION",
+            options: "1 — Update current mileage\n2 — Enter mileage at last oil change\n3 — Set oil change interval"
+          } : {
+            title: "📏 ПРОБЕГ И ЗАМЕНА МАСЛА",
+            subtitle: "Следите за пробегом автомобиля и планируйте следующую замену масла.",
+            vehicle: "🚘 АВТОМОБИЛЬ",
+            current: "🧭 ТЕКУЩИЙ ПРОБЕГ",
+            last: "🛢️ ПОСЛЕДНЯЯ ЗАМЕНА МАСЛА",
+            interval: "🔁 ИНТЕРВАЛ ЗАМЕНЫ",
+            next: "🎯 СЛЕДУЮЩАЯ ЗАМЕНА",
+            alert: "⚠️ ПОРОГ НАПОМИНАНИЯ (ЗА 500 КМ)",
+            actions: "ВЫБЕРИТЕ ДЕЙСТВИЕ",
+            options: "1 — Изменить текущий пробег\n2 — Указать пробег последней замены масла\n3 — Задать интервал замены масла"
+          };
+          const escapeMileageHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const vehicle = [car.brand, car.model].filter(Boolean).join(" ") || (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not specified" : "Не указан");
+          const lines = [
+            "<b>" + mileageText.title + "</b>",
+            "<i>" + mileageText.subtitle + "</i>",
+            "━━━━━━━━━━━━━━━━━━",
+            "<b>" + mileageText.vehicle + "</b>\n🚗 <code>" + escapeMileageHtml(vehicle) + "</code>",
+            "━━━━━━━━━━━━━━━━━━",
+            "<b>" + mileageText.current + "</b>\n<b>" + formatKm(car.mileage) + "</b>",
+            "",
+            "<b>" + mileageText.last + "</b>\n" + formatKm(car.oil_change_mileage),
+            "<b>" + mileageText.interval + "</b>\n" + formatKm(car.oil_change_interval_km),
+            "<b>" + mileageText.next + "</b>\n" + formatKm(next)
+          ];
+          if (next !== null) lines.push("<b>" + mileageText.alert + "</b>\n" + formatKm(next - 500));
+          lines.push("━━━━━━━━━━━━━━━━━━", "<b>" + mileageText.actions + "</b>", mileageText.options);
+          reply = lines.join("\n\n");
+          replyParseMode = "HTML";
+          replyPhoto = "https://images.unsplash.com/photo-1767177375224-c46fc0b50dcf?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=1600";
           await saveState("mileage_menu", {});
         }
         keyboard = mainKeyboard;
@@ -646,10 +733,10 @@ var worker_default = {
         ).bind(activeVehicleId, userId).first();
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
           const vehicleCardText = locale === "kk"
-            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", vin: "VIN нөмірі", mileage: "ЖҮРІС", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
+            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", vin: "VIN нөмірі", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
             : locale === "en"
-            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", vin: "VIN", mileage: "MILEAGE", edit: "To update the details, tap “✏️ Edit vehicle” below." }
-            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", vin: "VIN", mileage: "ПРОБЕГ", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
+            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "MILEAGE", vin: "VIN", edit: "To update the details, tap “✏️ Edit vehicle” below." }
+            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "ПРОБЕГ", vin: "VIN", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
           const vehicleHtml = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
           const mileageText = car.mileage === null || car.mileage === undefined
             ? "—"
@@ -821,38 +908,59 @@ var worker_default = {
         replyPhoto = "https://lhbgmigqpvlrqwrhlnwh.supabase.co/storage/v1/object/public/blog-images/evergreen/ultimate-timeline-finding-summer-sublet.png";
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
-        reply = "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F. \u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u0440\u043E\u043A\u0438 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438, \u0442\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440\u0430, \u0442\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442\u0430 \u0438 \u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0433\u043E \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u044F.";
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        reply = locale === "kk"
+          ? "📁 АВТОҚҰЖАТТАР\n\nКөлігіңе қатысты маңызды құжаттар бір жерде сақталады.\n\n🛡️ Сақтандыру полисі\n📄 Тіркеу куәлігі\n🔍 Техникалық байқау\n🪪 Жүргізуші куәлігі\n\n⏳ Құжаттардың жарамдылық мерзімін бақылап отыр."
+          : locale === "en"
+            ? "📁 VEHICLE DOCUMENTS\n\nKeep your important vehicle paperwork neatly organized in one place.\n\n🛡️ Insurance policy\n📄 Registration certificate\n🔍 Inspection certificate\n🪪 Driving licence\n\n⏳ Keep an eye on every expiry date."
+            : "📁 ДОКУМЕНТЫ АВТОМОБИЛЯ\n\nВсе важные документы автомобиля — в одном удобном месте.\n\n🛡️ Страховой полис\n📄 Свидетельство о регистрации\n🔍 Техосмотр\n🪪 Водительское удостоверение\n\n⏳ Следи за сроками действия и ничего не упускай.";
+        replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
         keyboard = documentsKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442") {
         await saveState("document_type", {});
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.";
         keyboard = documentTypeKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const result = await env.DB.prepare(
           "SELECT document_type, expiry_date, notes FROM documents WHERE telegram_id = ? AND vehicle_id = ? ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id DESC LIMIT 30"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const title = locale === "kk" ? "📚 ҚҰЖАТТАР ТІЗІМІ" : locale === "en" ? "📚 DOCUMENT LIBRARY" : "📚 МОИ ДОКУМЕНТЫ";
+        const noExpiry = locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания";
+        const expiryLabel = locale === "kk" ? "Жарамды:" : locale === "en" ? "Valid until:" : "Действует до:";
+        const noteLabel = locale === "kk" ? "Ескерту:" : locale === "en" ? "Note:" : "Примечание:";
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432 \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\xBB, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043F\u0435\u0440\u0432\u044B\u0439 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442.";
+          reply = locale === "kk"
+            ? "📭 Әзірге құжаттар қосылмаған.\n\n➕ «Құжат қосу» батырмасын басып, алғашқы құжатыңды сақта."
+            : locale === "en"
+              ? "📭 No documents have been added yet.\n\n➕ Tap “Add document” to save your first one."
+              : "📭 Пока здесь нет документов.\n\n➕ Нажми «Добавить документ», чтобы сохранить первый.";
         } else {
-          reply = "\u{1F4D6} \u0422\u0432\u043E\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B:\n\n";
+          const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          reply = title + "\n\n";
           records.forEach((item, index) => {
-            let displayDate = "\u0411\u0435\u0437 \u0441\u0440\u043E\u043A\u0430 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F";
+            let displayDate = noExpiry;
+            let status = "📌";
             if (item.expiry_date) {
               const parts = item.expiry_date.split("-");
               displayDate = parts[2] + "." + parts[1] + "." + parts[0];
+              const daysLeft = Math.ceil((Date.parse(item.expiry_date + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
+              if (daysLeft < 0) status = locale === "kk" ? "🔴 МЕРЗІМІ ӨТКЕН" : locale === "en" ? "🔴 EXPIRED" : "🔴 СРОК ИСТЁК";
+              else if (daysLeft <= 30) status = locale === "kk" ? "🟠 ЖАҚЫНДА АЯҚТАЛАДЫ" : locale === "en" ? "🟠 EXPIRING SOON" : "🟠 СКОРО ИСТЕКАЕТ";
+              else status = locale === "kk" ? "🟢 ЖАРАМДЫ" : locale === "en" ? "🟢 VALID" : "🟢 ДЕЙСТВУЕТ";
             }
-            reply += index + 1 + ". " + item.document_type + "\n\u0421\u0440\u043E\u043A \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F: " + displayDate;
-            if (item.notes) reply += "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + item.notes;
+            reply += "━━━━━━━━━━━━━━\n📄 " + (index + 1) + ". " + item.document_type + "\n" + status + "\n📅 " + expiryLabel + " " + displayDate;
+            if (item.notes) reply += "\n📝 " + noteLabel + " " + item.notes;
             reply += "\n\n";
           });
+          reply += locale === "kk"
+            ? "━━━━━━━━━━━━━━\n📂 Құжаттар тек таңдалған көлікке қатысты көрсетіледі."
+            : locale === "en"
+              ? "━━━━━━━━━━━━━━\n📂 Documents shown belong to the currently selected vehicle."
+              : "━━━━━━━━━━━━━━\n📂 Здесь показаны документы выбранного автомобиля.";
         }
+        replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
         keyboard = documentsKeyboard;
       } else {
         const state = await env.DB.prepare(
@@ -1287,11 +1395,11 @@ var worker_default = {
           } else if (state.step === "brand") {
             data.brand = text;
             await saveState("model", data);
-            reply = "\u0417\u0430\u043F\u0438\u0441\u0430\u043B \u043C\u0430\u0440\u043A\u0443: " + text + ".\n\u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u043C\u043E\u0434\u0435\u043B\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
+            reply = (locale === "kk" ? "Маркасы жазылды: " : locale === "en" ? "Make saved: " : "Записал марку: ") + text + (locale === "kk" ? ". Енді көлік моделін жазыңыз." : locale === "en" ? ". Now enter the vehicle model." : ". Теперь напиши модель автомобиля.");
           } else if (state.step === "model") {
             data.model = text;
             await saveState("year", data);
-            reply = "\u0425\u043E\u0440\u043E\u0448\u043E. \u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.";
+            reply = locale === "kk" ? "Жақсы. Көліктің шығарылған жылын жазыңыз. Мысалы: 2012." : locale === "en" ? "Great. Enter the vehicle year, for example 2012." : "Хорошо. Теперь напиши год выпуска автомобиля, например 2012.";
           } else if (state.step === "year") {
             const year = Number(text);
             if (!Number.isInteger(year) || year < 1900 || year > 2100) {
@@ -1317,7 +1425,7 @@ var worker_default = {
               } else {
                 data.engine_volume = volume;
                 await saveState("mileage", data);
-                reply = locale === "kk" ? "Көліктің қазіргі жүрісін километрмен жазыңыз." : locale === "en" ? "Enter the vehicle’s current mileage in kilometres." : "Какой сейчас пробег автомобиля? Напиши число в километрах.";
+                reply = "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.";
               }
             }
 
@@ -1327,37 +1435,6 @@ var worker_default = {
               reply = locale === "kk" ? "Жүрісті километрмен бүтін сан түрінде жазыңыз. Мысалы: 185000." : locale === "en" ? "Enter mileage as a whole number in kilometres. Example: 185000." : "Напишите пробег целым числом километров, например 185000.";
             } else {
               data.mileage = mileage;
-              if (data.mode === "add") {
-                const inserted = await env.DB.prepare(
-                  "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage) VALUES (?, ?, ?, ?, ?, ?, ?)"
-                ).bind(userId, data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage).run();
-                const newVehicleId = inserted.meta && inserted.meta.last_row_id;
-                if (!newVehicleId) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C ID \u043D\u043E\u0432\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.");
-                data.vehicle_id = newVehicleId;
-                await env.DB.prepare(
-                  "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
-                ).bind(userId, newVehicleId).run();
-              } else {
-                const vehicleIdToUpdate = data.vehicle_id || activeVehicleId;
-                data.vehicle_id = vehicleIdToUpdate;
-                const updated = await env.DB.prepare(
-                  "UPDATE vehicles SET brand = ?, model = ?, year = ?, engine = ?, engine_volume = ?, mileage = ? WHERE id = ? AND telegram_id = ?"
-                ).bind(data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, vehicleIdToUpdate, userId).run();
-                if (!updated.meta || updated.meta.changes === 0) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430.");
-                const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).first();
-                if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km && data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 && Number(oil.oil_change_notified) === 0) {
-                  const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
-                  const notice = (locale === "kk" ? "\u{1F6E2}\uFE0F \u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443 \u0443\u0430\u049B\u044B\u0442\u044B \u0436\u0430\u049B\u044B\u043D\u0434\u0430\u0434\u044B!" : locale === "en" ? "\u{1F6E2}\uFE0F Oil change is coming up!" : "\u{1F6E2}\uFE0F \u0421\u043A\u043E\u0440\u043E \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430!") + "\\n\\n" + data.brand + " " + data.model + (locale === "kk" ? "\\n\u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441: " : locale === "en" ? "\\nCurrent mileage: " : "\\n\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433: ") + data.mileage.toLocaleString("ru-RU") + " \u043A\u043C" + (locale === "kk" ? "\\n\u041A\u0435\u043B\u0435\u0441\u0456 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443: " : locale === "en" ? "\\nNext change: " : "\\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: ") + nextOilMileage.toLocaleString("ru-RU") + " \u043A\u043C." + (locale === "kk" ? "\\n\u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443\u0434\u044B \u0436\u043E\u0441\u043F\u0430\u0440\u043B\u0430\u04A3\u044B\u0437." : locale === "en" ? "\\nPlease plan the oil change." : "\\n\u041F\u043E\u0440\u0430 \u0437\u0430\u043F\u043B\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u0443 \u043C\u0430\u0441\u043B\u0430.");
-                  const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ chat_id: chatId, text: notice })
-                  });
-                  const sentResult = await sent.json();
-                  if (!sent.ok || !sentResult.ok) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0437\u0430\u043C\u0435\u043D\u0435 \u043C\u0430\u0441\u043B\u0430.");
-                  await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).run();
-                }
-              }
               await saveState("vin", data);
               reply = locale === "kk"
                 ? "🚘 VIN нөмірін енгізіңіз (17 таңба). Мысалы: 1HGCM82633A004352. Егер VIN жоқ болса, «⏭️ Өткізу» батырмасын басыңыз."
@@ -1378,14 +1455,47 @@ var worker_default = {
               keyboard = { keyboard: [[{ text: locale === "kk" ? "⏭️ Өткізу" : locale === "en" ? "⏭️ Skip" : "⏭️ Пропустить" }]], resize_keyboard: true };
             } else {
               data.vin = vin;
-              const vehicleIdToUpdate = data.vehicle_id || activeVehicleId;
-              await env.DB.prepare("UPDATE vehicles SET vin = ? WHERE id = ? AND telegram_id = ?").bind(data.vin, vehicleIdToUpdate, userId).run();
+              if (data.mode === "add") {
+                const inserted = await env.DB.prepare(
+                  "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage, vin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                ).bind(userId, data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, data.vin).run();
+                const newVehicleId = inserted.meta && inserted.meta.last_row_id;
+                if (!newVehicleId) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C ID \u043D\u043E\u0432\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.");
+                await env.DB.prepare(
+                  "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
+                ).bind(userId, newVehicleId).run();
+              } else {
+                const vehicleIdToUpdate = data.vehicle_id || activeVehicleId;
+                const updated = await env.DB.prepare(
+                  "UPDATE vehicles SET brand = ?, model = ?, year = ?, engine = ?, engine_volume = ?, mileage = ?, vin = ? WHERE id = ? AND telegram_id = ?"
+                ).bind(data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, data.vin, vehicleIdToUpdate, userId).run();
+                if (!updated.meta || updated.meta.changes === 0) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430.");
+                const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).first();
+                if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km && data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 && Number(oil.oil_change_notified) === 0) {
+                  const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
+                  const notice = (locale === "kk" ? "\u{1F6E2}\uFE0F \u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443 \u0443\u0430\u049B\u044B\u0442\u044B \u0436\u0430\u049B\u044B\u043D\u0434\u0430\u0434\u044B!" : locale === "en" ? "\u{1F6E2}\uFE0F Oil change is coming up!" : "\u{1F6E2}\uFE0F \u0421\u043A\u043E\u0440\u043E \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430!") + "\\n\\n" + data.brand + " " + data.model + (locale === "kk" ? "\\n\u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441: " : locale === "en" ? "\\nCurrent mileage: " : "\\n\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433: ") + data.mileage.toLocaleString("ru-RU") + " \u043A\u043C" + (locale === "kk" ? "\\n\u041A\u0435\u043B\u0435\u0441\u0456 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443: " : locale === "en" ? "\\nNext change: " : "\\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: ") + nextOilMileage.toLocaleString("ru-RU") + " \u043A\u043C." + (locale === "kk" ? "\\n\u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443\u0434\u044B \u0436\u043E\u0441\u043F\u0430\u0440\u043B\u0430\u04A3\u044B\u0437." : locale === "en" ? "\\nPlease plan the oil change." : "\\n\u041F\u043E\u0440\u0430 \u0437\u0430\u043F\u043B\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u0443 \u043C\u0430\u0441\u043B\u0430.");
+                  const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ chat_id: chatId, text: notice })
+                  });
+                  const sentResult = await sent.json();
+                  if (!sent.ok || !sentResult.ok) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0437\u0430\u043C\u0435\u043D\u0435 \u043C\u0430\u0441\u043B\u0430.");
+                  await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).run();
+                }
+              }
+              await env.DB.prepare(
+                "DELETE FROM user_states WHERE telegram_id = ?"
+              ).bind(userId).run();
+              reply = "\u0413\u043E\u0442\u043E\u0432\u043E! \u{1F699} \u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D.\n\n" + data.brand + " " + data.model + "\n\u0413\u043E\u0434: " + data.year + "\n\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: " + data.engine + "\n\u041E\u0431\u044A\u0451\u043C: " + (data.engine_volume === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : data.engine_volume + " \u043B") + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + data.mileage + " \u043A\u043C";
               await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-              reply = locale === "kk"
-                ? "✅ Көлік деректері сақталды.\nVIN: " + (data.vin || "—")
-                : locale === "en"
-                ? "✅ Vehicle details saved.\nVIN: " + (data.vin || "—")
-                : "✅ Данные автомобиля сохранены.\nVIN: " + (data.vin || "—");
+              reply = (locale === "kk" ? "Дайын! 🚘 Көлік сақталды." : locale === "en" ? "Done! 🚘 Vehicle saved." : "Готово! 🚘 Автомобиль сохранён.") +
+                "\n\n" + data.brand + " " + data.model +
+                "\n" + (locale === "kk" ? "Жылы: " : locale === "en" ? "Year: " : "Год: ") + data.year +
+                "\n" + (locale === "kk" ? "Қозғалтқыш: " : locale === "en" ? "Engine: " : "Двигатель: ") + data.engine +
+                "\n" + (locale === "kk" ? "Көлемі: " : locale === "en" ? "Capacity: " : "Объём: ") + (data.engine_volume === null ? "—" : data.engine_volume + " L") +
+                "\n" + (locale === "kk" ? "Жүріс: " : locale === "en" ? "Mileage: " : "Пробег: ") + data.mileage + (locale === "en" ? " km" : " км") +
+                "\nVIN: " + (data.vin || "—");
               keyboard = vehiclesKeyboard;
             }
           } else if (state.step === "service_name") {
@@ -1470,7 +1580,7 @@ var worker_default = {
         "\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0434\u043B\u044F \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u044F.": ["\u04E8\u0437\u0433\u0435\u0440\u0442\u0443\u0433\u0435 \u043D\u0435\u043C\u0435\u0441\u0435 \u0436\u043E\u044E\u0493\u0430 \u0430\u0440\u043D\u0430\u043B\u0493\u0430\u043D \u0448\u044B\u0493\u044B\u043D\u0434\u0430\u0440 \u0436\u043E\u049B.", "\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0434\u043B\u044F \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u044F.", "There are no expenses to edit or delete."],
         "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u0430.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434\xBB, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u0442\u0440\u0430\u0442\u0443.": ["\u{1F4D6} \u0428\u044B\u0493\u044B\u043D\u0434\u0430\u0440 \u0442\u0430\u0440\u0438\u0445\u044B \u04D9\u0437\u0456\u0440\u0433\u0435 \u0431\u043E\u0441.\n\n\u0410\u043B\u0493\u0430\u0448\u049B\u044B \u0448\u044B\u0493\u044B\u043D\u0434\u044B \u0442\u0456\u0440\u043A\u0435\u0443 \u04AF\u0448\u0456\u043D \xAB\u2795 \u0428\u044B\u0493\u044B\u043D \u049B\u043E\u0441\u0443\xBB \u0442\u04AF\u0439\u043C\u0435\u0441\u0456\u043D \u0431\u0430\u0441\u044B\u04A3\u044B\u0437.", "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u0430.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434\xBB, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u0443\u044E \u0442\u0440\u0430\u0442\u0443.", "\u{1F4D6} Expense history is empty.\n\nTap \u201C\u2795 Add expense\u201D to record the first one."],
         "\u{1F4CA} \u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0437\u0430\u043F\u0438\u0441\u0430\u043D\u043D\u044B\u0445 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432.": ["\u{1F4CA} \u04D8\u0437\u0456\u0440\u0433\u0435 \u0442\u0456\u0440\u043A\u0435\u043B\u0433\u0435\u043D \u0448\u044B\u0493\u044B\u043D\u0434\u0430\u0440 \u0436\u043E\u049B.", "\u{1F4CA} \u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0437\u0430\u043F\u0438\u0441\u0430\u043D\u043D\u044B\u0445 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432.", "\u{1F4CA} No expenses have been recorded yet."],
-        "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u043F\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044E.\n\n\u042F \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0443 \u0442\u0435\u0431\u044F \u0437\u0430 3 \u0434\u043D\u044F \u0434\u043E \u0441\u043E\u0431\u044B\u0442\u0438\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044E \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0432 \u0441\u0430\u043C \u0434\u0435\u043D\u044C.": ["\u23F0 \u041A\u04E9\u043B\u0456\u043A\u043A\u0435 \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0435\u0441\u043A\u0435 \u0441\u0430\u043B\u0493\u044B\u0448\u0442\u0430\u0440.\n\n\u041E\u049B\u0438\u0493\u0430\u0434\u0430\u043D 3 \u043A\u04AF\u043D \u0431\u04B1\u0440\u044B\u043D \u0436\u04D9\u043D\u0435 \u0441\u043E\u043B \u043A\u04AF\u043D\u0456 \u0435\u0441\u043A\u0435\u0440\u0442\u0435\u043C\u0456\u043D.", "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u043F\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044E.\n\n\u042F \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0443 \u0442\u0435\u0431\u044F \u0437\u0430 3 \u0434\u043D\u044F \u0434\u043E \u0441\u043E\u0431\u044B\u0442\u0438\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044E \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0432 \u0441\u0430\u043C \u0434\u0435\u043D\u044C.", "\u23F0 Vehicle reminders.\n\nI'll remind you 3 days before an event and again on the day."],
+        "\u23f0 \u041d\u0410\u041f\u041e\u041c\u0418\u041d\u0410\u041d\u0418\u042f \u041f\u041e \u0410\u0412\u0422\u041e\u041c\u041e\u0411\u0418\u041b\u042e\n\n\u041d\u0435 \u0434\u0435\u0440\u0436\u0438 \u0432\u0430\u0436\u043d\u044b\u0435 \u0434\u0430\u0442\u044b \u0432 \u0433\u043e\u043b\u043e\u0432\u0435 \u2014 \u044f \u043f\u043e\u043c\u043e\u0433\u0443 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0437\u0430\u0431\u044b\u0442\u044c.\n\n\ud83d\udee0\ufe0f \u0417\u0430\u043c\u0435\u043d\u0430 \u043c\u0430\u0441\u043b\u0430, \u043e\u0431\u0441\u043b\u0443\u0436\u0438\u0432\u0430\u043d\u0438\u0435, \u0441\u0442\u0440\u0430\u0445\u043e\u0432\u043a\u0430, \u0442\u0435\u0445\u043e\u0441\u043c\u043e\u0442\u0440 \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0436\u043d\u044b\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u044f.\n\n\ud83d\udd14 \u042f \u043d\u0430\u043f\u043e\u043c\u043d\u044e \u0437\u0430 3 \u0434\u043d\u044f \u0434\u043e \u0434\u0430\u0442\u044b \u0438 \u043f\u043e\u0432\u0442\u043e\u0440\u044e \u0443\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435 \u0432 \u0441\u0430\u043c \u0434\u0435\u043d\u044c.\n\n\ud83d\udcc5 \u041d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442\u0441\u044f \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e \u0434\u043b\u044f \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u0433\u043e \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u044f.": ["\u23f0 \u041a\u04e8\u041b\u0406\u041a\u041a\u0415 \u0410\u0420\u041d\u0410\u041b\u0492\u0410\u041d \u0415\u0421\u041a\u0415 \u0421\u0410\u041b\u0492\u042b\u0428\u0422\u0410\u0420\n\n\u041c\u0430\u04a3\u044b\u0437\u0434\u044b \u043a\u04af\u043d\u0434\u0435\u0440\u0434\u0456 \u0435\u0441\u0442\u0435 \u0441\u0430\u049b\u0442\u0430\u0443\u0434\u044b\u04a3 \u049b\u0430\u0436\u0435\u0442\u0456 \u0436\u043e\u049b \u2014 \u043c\u0435\u043d \u0435\u0448\u0442\u0435\u04a3\u0435\u043d\u0456 \u04b1\u043c\u044b\u0442\u043f\u0430\u0443\u0493\u0430 \u043a\u04e9\u043c\u0435\u043a\u0442\u0435\u0441\u0435\u043c\u0456\u043d.\n\n\ud83d\udee0\ufe0f \u041c\u0430\u0439 \u0430\u0443\u044b\u0441\u0442\u044b\u0440\u0443, \u0442\u0435\u0445\u043d\u0438\u043a\u0430\u043b\u044b\u049b \u049b\u044b\u0437\u043c\u0435\u0442 \u043a\u04e9\u0440\u0441\u0435\u0442\u0443, \u0441\u0430\u049b\u0442\u0430\u043d\u0434\u044b\u0440\u0443, \u0442\u0435\u0445\u043d\u0438\u043a\u0430\u043b\u044b\u049b \u0431\u0430\u0439\u049b\u0430\u0443 \u0436\u04d9\u043d\u0435 \u0431\u0430\u0441\u049b\u0430 \u043c\u0430\u04a3\u044b\u0437\u0434\u044b \u043e\u049b\u0438\u0493\u0430\u043b\u0430\u0440.\n\n\ud83d\udd14 \u0411\u0435\u043b\u0433\u0456\u043b\u0435\u043d\u0433\u0435\u043d \u043a\u04af\u043d\u043d\u0435\u043d 3 \u043a\u04af\u043d \u0431\u04b1\u0440\u044b\u043d \u0435\u0441\u043a\u0435\u0440\u0442\u0456\u043f, \u0441\u043e\u043b \u043a\u04af\u043d\u0456 \u049b\u0430\u0439\u0442\u0430 \u0445\u0430\u0431\u0430\u0440\u043b\u0430\u0439\u043c\u044b\u043d.\n\n\ud83d\udcc5 \u0415\u0441\u043a\u0435 \u0441\u0430\u043b\u0493\u044b\u0448\u0442\u0430\u0440 \u0442\u0430\u04a3\u0434\u0430\u043b\u0493\u0430\u043d \u043a\u04e9\u043b\u0456\u043a \u04af\u0448\u0456\u043d \u0431\u04e9\u043b\u0435\u043a \u0441\u0430\u049b\u0442\u0430\u043b\u0430\u0434\u044b.", "\u23f0 \u041d\u0410\u041f\u041e\u041c\u0418\u041d\u0410\u041d\u0418\u042f \u041f\u041e \u0410\u0412\u0422\u041e\u041c\u041e\u0411\u0418\u041b\u042e\n\n\u041d\u0435 \u0434\u0435\u0440\u0436\u0438 \u0432\u0430\u0436\u043d\u044b\u0435 \u0434\u0430\u0442\u044b \u0432 \u0433\u043e\u043b\u043e\u0432\u0435 \u2014 \u044f \u043f\u043e\u043c\u043e\u0433\u0443 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0437\u0430\u0431\u044b\u0442\u044c.\n\n\ud83d\udee0\ufe0f \u0417\u0430\u043c\u0435\u043d\u0430 \u043c\u0430\u0441\u043b\u0430, \u043e\u0431\u0441\u043b\u0443\u0436\u0438\u0432\u0430\u043d\u0438\u0435, \u0441\u0442\u0440\u0430\u0445\u043e\u0432\u043a\u0430, \u0442\u0435\u0445\u043e\u0441\u043c\u043e\u0442\u0440 \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0436\u043d\u044b\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u044f.\n\n\ud83d\udd14 \u042f \u043d\u0430\u043f\u043e\u043c\u043d\u044e \u0437\u0430 3 \u0434\u043d\u044f \u0434\u043e \u0434\u0430\u0442\u044b \u0438 \u043f\u043e\u0432\u0442\u043e\u0440\u044e \u0443\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435 \u0432 \u0441\u0430\u043c \u0434\u0435\u043d\u044c.\n\n\ud83d\udcc5 \u041d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442\u0441\u044f \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e \u0434\u043b\u044f \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u0433\u043e \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u044f.", "\u23f0 VEHICLE REMINDERS\n\nNo need to keep important dates in your head \u2014 I\u2019ll help you remember.\n\n\ud83d\udee0\ufe0f Oil changes, servicing, insurance, inspections, and other important events.\n\n\ud83d\udd14 I\u2019ll remind you 3 days before the date and send another reminder on the day itself.\n\n\ud83d\udcc5 Reminders are saved separately for the selected vehicle."],
         "\u{1F4D6} \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435\xBB, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u043E\u0435.": ["\u{1F4D6} \u0411\u0435\u043B\u0441\u0435\u043D\u0434\u0456 \u0435\u0441\u043A\u0435 \u0441\u0430\u043B\u0493\u044B\u0448\u0442\u0430\u0440 \u0436\u043E\u049B.\n\n\u0411\u0456\u0440\u0456\u043D\u0448\u0456\u0441\u0456\u043D \u0436\u0430\u0441\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u2795 \u0415\u0441\u043A\u0435 \u0441\u0430\u043B\u0493\u044B\u0448 \u049B\u043E\u0441\u0443\xBB \u0442\u04AF\u0439\u043C\u0435\u0441\u0456\u043D \u0431\u0430\u0441\u044B\u04A3\u044B\u0437.", "\u{1F4D6} \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435\xBB, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u043E\u0435.", "\u{1F4D6} There are no active reminders.\n\nTap \u201C\u2795 Add reminder\u201D to create one."],
         "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F. \u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u0440\u043E\u043A\u0438 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438, \u0442\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440\u0430, \u0442\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442\u0430 \u0438 \u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0433\u043E \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u044F.": ["\u{1F4CB} \u041A\u04E9\u043B\u0456\u043A \u049B\u04B1\u0436\u0430\u0442\u0442\u0430\u0440\u044B. \u041C\u04B1\u043D\u0434\u0430 \u0441\u0430\u049B\u0442\u0430\u043D\u0434\u044B\u0440\u0443, \u0442\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u0431\u0430\u0439\u049B\u0430\u0443, \u043A\u04E9\u043B\u0456\u043A \u0442\u0456\u0440\u043A\u0435\u0443 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456 \u0436\u04D9\u043D\u0435 \u0436\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456\u043D\u0456\u04A3 \u043C\u0435\u0440\u0437\u0456\u043C\u0434\u0435\u0440\u0456\u043D \u0441\u0430\u049B\u0442\u0430\u0443\u0493\u0430 \u0431\u043E\u043B\u0430\u0434\u044B.", "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F. \u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u0440\u043E\u043A\u0438 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438, \u0442\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440\u0430, \u0442\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442\u0430 \u0438 \u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0433\u043E \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u044F.", "\u{1F4CB} Vehicle documents. Keep track of insurance, inspection, registration, and driving licence expiry dates here."],
         "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.": ["\u049A\u043E\u0441\u049B\u044B\u04A3\u044B\u0437 \u043A\u0435\u043B\u0435\u0442\u0456\u043D \u049B\u04B1\u0436\u0430\u0442\u0442\u044B \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437.", "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.", "Choose the document you want to add."],
@@ -1490,7 +1600,7 @@ var worker_default = {
         "\u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044E \u043A\u043D\u043E\u043F\u043A\u043E\u0439: \u0442\u043E\u043F\u043B\u0438\u0432\u043E, \u0440\u0435\u043C\u043E\u043D\u0442, \u0437\u0430\u043F\u0447\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0435.": ["\u0421\u0430\u043D\u0430\u0442\u0442\u044B \u0431\u0430\u0442\u044B\u0440\u043C\u0430\u043C\u0435\u043D \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437: \u0436\u0430\u043D\u0430\u0440\u043C\u0430\u0439, \u0436\u04E9\u043D\u0434\u0435\u0443, \u049B\u043E\u0441\u0430\u043B\u049B\u044B \u0431\u04E9\u043B\u0448\u0435\u043A\u0442\u0435\u0440 \u043D\u0435\u043C\u0435\u0441\u0435 \u0431\u0430\u0441\u049B\u0430.", "\u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044E \u043A\u043D\u043E\u043F\u043A\u043E\u0439: \u0442\u043E\u043F\u043B\u0438\u0432\u043E, \u0440\u0435\u043C\u043E\u043D\u0442, \u0437\u0430\u043F\u0447\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0435.", "Choose a category using the buttons: fuel, repair, spare parts, or other."],
         "\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, Mitsubishi). \u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.": ["\u041A\u04E9\u043B\u0456\u043A\u0442\u0456\u04A3 \u043C\u0430\u0440\u043A\u0430\u0441\u044B\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437 (\u043C\u044B\u0441\u0430\u043B\u044B, Mitsubishi). \u0411\u043E\u043B\u0434\u044B\u0440\u043C\u0430\u0443 \u04AF\u0448\u0456\u043D /cancel \u0436\u0456\u0431\u0435\u0440\u0456\u04A3\u0456\u0437.", "\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, Mitsubishi). \u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.", "Enter the vehicle make (for example, Mitsubishi). Send /cancel to cancel."],
         "\u0425\u043E\u0440\u043E\u0448\u043E. \u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.": ["\u0416\u0430\u049B\u0441\u044B. \u0415\u043D\u0434\u0456 \u043A\u04E9\u043B\u0456\u043A\u0442\u0456\u04A3 \u0448\u044B\u049B\u049B\u0430\u043D \u0436\u044B\u043B\u044B\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437, \u043C\u044B\u0441\u0430\u043B\u044B: 2012.", "\u0425\u043E\u0440\u043E\u0448\u043E. \u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.", "Good. Now enter the vehicle year, for example 2012."],
-        "\u041A\u0430\u043A\u043E\u0439 \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0431\u0435\u043D\u0437\u0438\u043D 2.4 \u0438\u043B\u0438 \u0434\u0438\u0437\u0435\u043B\u044C 3.2.": ["\u049A\u0430\u043D\u0434\u0430\u0439 \u049B\u043E\u0437\u0493\u0430\u043B\u0442\u049B\u044B\u0448 \u043E\u0440\u043D\u0430\u0442\u044B\u043B\u0493\u0430\u043D? \u041C\u044B\u0441\u0430\u043B\u044B: \u0431\u0435\u043D\u0437\u0438\u043D 2.4 \u043D\u0435\u043C\u0435\u0441\u0435 \u0434\u0438\u0437\u0435\u043B\u044C 3.2.", "\u041A\u0430\u043A\u043E\u0439 \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0431\u0435\u043D\u0437\u0438\u043D 2.4 \u0438\u043B\u0438 \u0434\u0438\u0437\u0435\u043B\u044C 3.2.", "Which engine is installed? For example: petrol 2.4 or diesel 3.2."],
+        "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0442\u0438\u043F \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F: \u0431\u0435\u043D\u0437\u0438\u043D, \u0434\u0438\u0437\u0435\u043B\u044C, \u044D\u043B\u0435\u043A\u0442\u0440\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0438\u043B\u0438 \u0433\u0438\u0431\u0440\u0438\u0434\u043D\u044B\u0439.": ["\u049A\u043E\u0437\u0493\u0430\u043B\u0442\u049B\u044B\u0448 \u0442\u04AF\u0440\u0456\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437: \u0431\u0435\u043D\u0437\u0438\u043D, \u0434\u0438\u0437\u0435\u043B\u044C, \u044D\u043B\u0435\u043A\u0442\u0440 \u043D\u0435\u043C\u0435\u0441\u0435 \u0433\u0438\u0431\u0440\u0438\u0434.", "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0442\u0438\u043F \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F: \u0431\u0435\u043D\u0437\u0438\u043D, \u0434\u0438\u0437\u0435\u043B\u044C, \u044D\u043B\u0435\u043A\u0442\u0440\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0438\u043B\u0438 \u0433\u0438\u0431\u0440\u0438\u0434\u043D\u044B\u0439.", "Enter the engine type: petrol, diesel, electric, or hybrid."],
         "\u0423\u043A\u0430\u0436\u0438 \u043E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F \u0432 \u043B\u0438\u0442\u0440\u0430\u0445, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4. \u0415\u0441\u043B\u0438 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.": ["\u049A\u043E\u0437\u0493\u0430\u043B\u0442\u049B\u044B\u0448 \u043A\u04E9\u043B\u0435\u043C\u0456\u043D \u043B\u0438\u0442\u0440\u043C\u0435\u043D \u043A\u04E9\u0440\u0441\u0435\u0442\u0456\u04A3\u0456\u0437, \u043C\u044B\u0441\u0430\u043B\u044B 2.4. \u0411\u0456\u043B\u043C\u0435\u0441\u0435\u04A3\u0456\u0437, \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.", "\u0423\u043A\u0430\u0436\u0438 \u043E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F \u0432 \u043B\u0438\u0442\u0440\u0430\u0445, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4. \u0415\u0441\u043B\u0438 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.", "Enter the engine size in litres, for example 2.4. If unknown, type \u201Cno\u201D."],
         "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.": ["\u041A\u04E9\u043B\u0456\u043A\u0442\u0456\u04A3 \u049B\u0430\u0437\u0456\u0440\u0433\u0456 \u0436\u04AF\u0440\u0456\u0441\u0456 \u049B\u0430\u043D\u0448\u0430? \u041A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u043C\u0435\u043D \u0441\u0430\u043D\u0434\u044B \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.", "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.", "What is the vehicle's current mileage? Enter the number of kilometres."],
         "\u041D\u0430\u043F\u0438\u0448\u0438 \u0434\u0430\u0442\u0443 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u0438\u044F \u0440\u0430\u0431\u043E\u0442\u044B.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: 21.12.2026.": ["\u0416\u04B1\u043C\u044B\u0441\u0442\u044B\u04A3 \u043E\u0440\u044B\u043D\u0434\u0430\u043B\u0493\u0430\u043D \u043A\u04AF\u043D\u0456\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.\n\n\u041C\u044B\u0441\u0430\u043B\u044B: 21.12.2026.", "\u041D\u0430\u043F\u0438\u0448\u0438 \u0434\u0430\u0442\u0443 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u0438\u044F \u0440\u0430\u0431\u043E\u0442\u044B.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: 21.12.2026.", "Enter the date the work was performed.\n\nFor example: 21.12.2026."],
@@ -1606,10 +1716,10 @@ var worker_default = {
           "\u041D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0446\u0438\u0444\u0440\u0430\u043C\u0438, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.",
           "Enter the model year using digits, for example 2012."
         ],
-        "\u041A\u0430\u043A\u043E\u0439 \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0431\u0435\u043D\u0437\u0438\u043D 2.4 \u0438\u043B\u0438 \u0434\u0438\u0437\u0435\u043B\u044C 3.2.": [
-          "\u049A\u0430\u043D\u0434\u0430\u0439 \u049B\u043E\u0437\u0493\u0430\u043B\u0442\u049B\u044B\u0448 \u043E\u0440\u043D\u0430\u0442\u044B\u043B\u0493\u0430\u043D? \u041C\u044B\u0441\u0430\u043B\u044B: \u0431\u0435\u043D\u0437\u0438\u043D 2.4 \u043D\u0435\u043C\u0435\u0441\u0435 \u0434\u0438\u0437\u0435\u043B\u044C 3.2.",
-          "\u041A\u0430\u043A\u043E\u0439 \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0431\u0435\u043D\u0437\u0438\u043D 2.4 \u0438\u043B\u0438 \u0434\u0438\u0437\u0435\u043B\u044C 3.2.",
-          "Which engine is installed? For example: petrol 2.4 or diesel 3.2."
+        "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0442\u0438\u043F \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F: \u0431\u0435\u043D\u0437\u0438\u043D, \u0434\u0438\u0437\u0435\u043B\u044C, \u044D\u043B\u0435\u043A\u0442\u0440\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0438\u043B\u0438 \u0433\u0438\u0431\u0440\u0438\u0434\u043D\u044B\u0439.": [
+          "\u049A\u043E\u0437\u0493\u0430\u043B\u0442\u049B\u044B\u0448 \u0442\u04AF\u0440\u0456\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437: \u0431\u0435\u043D\u0437\u0438\u043D, \u0434\u0438\u0437\u0435\u043B\u044C, \u044D\u043B\u0435\u043A\u0442\u0440 \u043D\u0435\u043C\u0435\u0441\u0435 \u0433\u0438\u0431\u0440\u0438\u0434.",
+          "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0442\u0438\u043F \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F: \u0431\u0435\u043D\u0437\u0438\u043D, \u0434\u0438\u0437\u0435\u043B\u044C, \u044D\u043B\u0435\u043A\u0442\u0440\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0438\u043B\u0438 \u0433\u0438\u0431\u0440\u0438\u0434\u043D\u044B\u0439.",
+          "Enter the engine type: petrol, diesel, electric, or hybrid."
         ],
         "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.": [
           "\u041A\u04E9\u043B\u0456\u043A\u0442\u0456\u04A3 \u049B\u0430\u0437\u0456\u0440\u0433\u0456 \u0436\u04AF\u0440\u0456\u0441\u0456 \u049B\u0430\u043D\u0448\u0430? \u041A\u0438\u043B\u043E\u043C\u0435\u0442\u0440 \u0441\u0430\u043D\u044B\u043D \u0436\u0430\u0437\u044B\u04A3\u044B\u0437.",
