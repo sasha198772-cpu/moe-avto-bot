@@ -1328,6 +1328,9 @@ var worker_default = {
               reply = locale === "kk" ? "\u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB \u043D\u0435\u043C\u0435\u0441\u0435 \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? "Reply \"yes\" to confirm or \"no\" to cancel." : "Напиши «да» для подтверждения или «нет» для отмены.";
               keyboard = settingsKeyboard;
             }
+          } else if (state.step === "vehicle_photo_upload") {
+            reply = locale === "kk" ? "📸 Көлігіңіздің фотосын жіберіңіз немесе /cancel арқылы тоқтатыңыз." : locale === "en" ? "📸 Please send a vehicle photo, or use /cancel to stop." : "📸 Отправь фотографию автомобиля или отправь /cancel для отмены.";
+            keyboard = { keyboard: [[{ text: "/cancel" }]], resize_keyboard: true };
           } else if (state.step === "mileage_menu") {
             if (text === "1") {
               await saveState("mileage_current", {});
