@@ -538,21 +538,75 @@ var worker_default = {
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-        const result = await env.DB.prepare(
-          "SELECT id, brand, model FROM vehicles WHERE telegram_id = ? ORDER BY id"
-        ).bind(userId).all();
+        const result = await env.DB.prepare("SELECT id, brand, model FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all();
         const cars = result.results || [];
-        if (cars.length < 2) {
-          reply = cars.length === 0 ? "\u0423 \u0442\u0435\u0431\u044F \u043F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435\u0439. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB." : "\u0423 \u0442\u0435\u0431\u044F \u043F\u043E\u043A\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0434\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u2014 " + (cars[0].brand || "") + " " + (cars[0].model || "") + ".";
+        const switchCopy = locale === "kk" ? {
+          title: "АВТОКӨЛІКТІ ТАҢДАУ", subtitle: "Белсенді көлікті таңдаңыз.",
+          empty: "Әзірге тіркелген көлігіңіз жоқ.", one: "Сізде әзірге бір ғана көлік бар:",
+          oneHint: "Тағы бір көлік қосу үшін төмендегі батырманы пайдаланыңыз.",
+          noMake: "Маркасы көрсетілмеген", selected: "ҚАЗІР ТАҢДАЛҒАН",
+          instruction: "Қажетті көліктің нөмірін жіберіңіз.", add: "➕ Жаңа көлік қосу үшін батырманы басыңыз."
+        } : locale === "en" ? {
+          title: "SELECT A VEHICLE", subtitle: "Choose which vehicle you want to make active.",
+          empty: "You have not added any vehicles yet.", one: "You currently have only one vehicle:",
+          oneHint: "Use the button below to add another vehicle.", noMake: "Make not specified",
+          selected: "CURRENTLY ACTIVE", instruction: "Send the number of the vehicle you want to select.",
+          add: "➕ Tap the button below to add another vehicle."
+        } : {
+          title: "ВЫБОР АВТОМОБИЛЯ", subtitle: "Выберите автомобиль, который хотите сделать активным.",
+          empty: "Вы пока не добавили ни одного автомобиля.", one: "У вас пока только один автомобиль:",
+          oneHint: "Чтобы переключаться между автомобилями, добавьте ещё один.",
+          noMake: "Марка не указана", selected: "СЕЙЧАС ВЫБРАН",
+          instruction: "Отправьте номер автомобиля, который хотите выбрать.",
+          add: "➕ Нажмите кнопку ниже, чтобы добавить ещё один автомобиль."
+        };
+        const escapeSwitchHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const switchLines = ["<b>🔄 " + switchCopy.title + "</b>", "<i>" + switchCopy.subtitle + "</i>", "━━━━━━━━━━━━━━━━━━━━"];
+        if (cars.length === 0) {
+          switchLines.push("🚘 " + switchCopy.empty, "", switchCopy.add);
+        } else if (cars.length === 1) {
+          const onlyCar = [cars[0].brand || switchCopy.noMake, cars[0].model || ""].filter(Boolean).join(" ");
+          switchLines.push("🚘 <b>" + switchCopy.one + "</b>", "<code>" + escapeSwitchHtml(onlyCar) + "</code>", "", switchCopy.oneHint);
         } else {
           await saveState("vehicle_switch_select", { vehicle_ids: cars.map((car) => car.id) });
-          reply = "\u{1F504} \u0412\u044B\u0431\u0435\u0440\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0441\u0434\u0435\u043B\u0430\u0442\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u043C:\n\n" + cars.map((car, index) => index + 1 + ". " + (car.brand || "\u0411\u0435\u0437 \u043C\u0430\u0440\u043A\u0438") + " " + (car.model || "") + (Number(car.id) === activeVehicleId ? " \u2014 \u0441\u0435\u0439\u0447\u0430\u0441 \u0432\u044B\u0431\u0440\u0430\u043D" : "")).join("\n") + "\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043D\u043E\u043C\u0435\u0440 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
+          switchLines.push(...cars.map((car, index) => {
+            const carName = [car.brand || switchCopy.noMake, car.model || ""].filter(Boolean).join(" ");
+            const isActive = Number(car.id) === activeVehicleId;
+            return "<b>" + (index + 1) + ".</b> 🚘 <b>" + escapeSwitchHtml(carName) + "</b>" +
+              (isActive ? "\n   <i>✓ " + switchCopy.selected + "</i>" : "");
+          }));
+          switchLines.push("", "━━━━━━━━━━━━━━━━━━━━", "👇 " + switchCopy.instruction);
         }
+        reply = switchLines.join("\n\n");
+        replyParseMode = "HTML";
         replyPhoto = "https://images.unsplash.com/photo-1594066123332-4077420a1555?auto=format&fit=crop&fm=jpg&w=1600&q=80";
         keyboard = vehiclesKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await saveState("brand", { mode: "add" });
         reply = "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u043C \u0435\u0449\u0451 \u043E\u0434\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, Mitsubishi). \u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
+        keyboard = vehiclesKeyboard;
+        replyPhoto = "https://images.unsplash.com/photo-1724282199962-13001cc8a74c?auto=format&fit=crop&fm=jpg&w=1600&q=80";
+      } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
+        await saveState("brand", { mode: "add" });
+        const addVehicleCopy = locale === "kk" ? {
+          title: "ЖАҢА КӨЛІК ҚОСУ", subtitle: "Көлігіңіз туралы ақпаратты тіркейік.",
+          step: "1-ҚАДАМ · КӨЛІК МАРКАСЫ", prompt: "Көліктің маркасын жазыңыз.",
+          example: "Мысалы: Toyota, Hyundai, Mitsubishi", cancel: "Болдырмау үшін /cancel жіберіңіз."
+        } : locale === "en" ? {
+          title: "ADD A NEW VEHICLE", subtitle: "Let's add your vehicle details.",
+          step: "STEP 1 · VEHICLE MAKE", prompt: "Enter the make of your vehicle.",
+          example: "Example: Toyota, Hyundai, Mitsubishi", cancel: "Send /cancel to cancel."
+        } : {
+          title: "ДОБАВЛЕНИЕ АВТОМОБИЛЯ", subtitle: "Давайте зарегистрируем ваш автомобиль.",
+          step: "ШАГ 1 · МАРКА АВТОМОБИЛЯ", prompt: "Напишите марку вашего автомобиля.",
+          example: "Например: Toyota, Hyundai, Mitsubishi", cancel: "Для отмены отправьте /cancel."
+        };
+        reply = [
+          "<b>➕ " + addVehicleCopy.title + "</b>", "<i>" + addVehicleCopy.subtitle + "</i>",
+          "━━━━━━━━━━━━━━━━━━━━", "<b>" + addVehicleCopy.step + "</b>",
+          "📝 " + addVehicleCopy.prompt, "💡 " + addVehicleCopy.example, "", "↩️ " + addVehicleCopy.cancel
+        ].join("\n\n");
+        replyParseMode = "HTML";
         keyboard = vehiclesKeyboard;
         replyPhoto = "https://images.unsplash.com/photo-1724282199962-13001cc8a74c?auto=format&fit=crop&fm=jpg&w=1600&q=80";
       } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
