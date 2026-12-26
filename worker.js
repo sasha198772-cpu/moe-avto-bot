@@ -554,6 +554,7 @@ var worker_default = {
         await saveState("brand", { mode: "add" });
         reply = "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u043C \u0435\u0449\u0451 \u043E\u0434\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, Mitsubishi). \u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
         keyboard = vehiclesKeyboard;
+        replyPhoto = "https://images.unsplash.com/photo-1724282199962-13001cc8a74c?auto=format&fit=crop&fm=jpg&w=1600&q=80";
       } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const car = await env.DB.prepare(
