@@ -1670,7 +1670,21 @@ var worker_default = {
               const parts = data.expiry_date.split("-");
               displayDate = parts[2] + "." + parts[1] + "." + parts[0];
             }
-            reply = "\u2705 \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D!\n\n\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442: " + data.document_type + "\n\u0421\u0440\u043E\u043A \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F: " + displayDate + (data.notes ? "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + data.notes : "") + (data.expiry_date ? "\n\n\u042F \u043D\u0430\u043F\u043E\u043C\u043D\u044E \u0437\u0430 3 \u0434\u043D\u044F \u0434\u043E \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044E \u0432 \u0434\u0435\u043D\u044C \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F." : "");
+            const reminderDates = data.expiry_date ? [14, 3, 0].map((days) => {
+              const date = new Date(Date.parse(data.expiry_date + "T00:00:00Z") - days * 864e5).toISOString().slice(0, 10).split("-");
+              return { days, date: date[2] + "." + date[1] + "." + date[0] };
+            }) : [];
+            const reminderInfo = data.expiry_date
+              ? locale === "kk"
+                ? "\n\n🔔 Еске саламын:\n• 14 күн бұрын — " + reminderDates[0].date + "\n• 3 күн бұрын — " + reminderDates[1].date + "\n• Мерзімі аяқталатын күні — " + reminderDates[2].date
+                : locale === "en"
+                  ? "\n\n🔔 I’ll remind you:\n• 14 days before — " + reminderDates[0].date + "\n• 3 days before — " + reminderDates[1].date + "\n• On the expiry date — " + reminderDates[2].date
+                  : "\n\n🔔 Я напомню:\n• За 14 дней — " + reminderDates[0].date + "\n• За 3 дня — " + reminderDates[1].date + "\n• В день окончания — " + reminderDates[2].date
+              : "";
+            reply = (locale === "kk" ? "✅ Құжат сақталды!" : locale === "en" ? "✅ Document saved!" : "✅ Документ сохранён!") +
+              "\n\n" + (locale === "kk" ? "Құжат: " : locale === "en" ? "Document: " : "Документ: ") + data.document_type +
+              "\n" + (locale === "kk" ? "Жарамдылық мерзімі: " : locale === "en" ? "Expiry date: " : "Срок действия: ") + displayDate +
+              (data.notes ? "\n" + (locale === "kk" ? "Ескерту: " : locale === "en" ? "Note: " : "Примечание: ") + data.notes : "") + reminderInfo;
             keyboard = documentsKeyboard;
           } else if (state.step === "brand") {
             data.brand = text;
