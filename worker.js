@@ -818,7 +818,7 @@ var worker_default = {
             reply += "🔔 " + (index + 1) + ". " + item.title + "\n📆 " + dateLabel + ": " + displayDate + "\n\n";
           });
         }
-        replyPhoto = "https://healthcarapp.com/_astro/Features%20-%20Calendar.D-0kh9Kw_Z1QP927.webp";
+        replyPhoto = "https://lhbgmigqpvlrqwrhlnwh.supabase.co/storage/v1/object/public/blog-images/evergreen/ultimate-timeline-finding-summer-sublet.png";
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B") {
         await env.DB.prepare(
