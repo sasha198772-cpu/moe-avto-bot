@@ -638,7 +638,27 @@ var worker_default = {
           replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else if (car) {
           await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
-          reply = "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u044F\u0435\u043C \u0434\u0430\u043D\u043D\u044B\u0435 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
+          const editVehicleText = locale === "kk"
+            ? { title: "КӨЛІК ДЕРЕКТЕРІН ӨЗГЕРТУ", subtitle: "Автокөлік туралы ақпаратты жаңарту", step: "1-ҚАДАМ · КӨЛІК МАРКАСЫ", prompt: "Көлігіңіздің маркасын жазыңыз.", example: "Мысалы: Toyota, Hyundai, Mitsubishi", note: "Келесі қадамдарда модель, жыл және басқа деректерді өзгерте аласыз.", cancel: "Болдырмау үшін /cancel жіберіңіз." }
+            : locale === "en"
+            ? { title: "EDIT VEHICLE DETAILS", subtitle: "Update your vehicle information", step: "STEP 1 · VEHICLE MAKE", prompt: "Enter your vehicle make.", example: "Example: Toyota, Hyundai, Mitsubishi", note: "Next, you can update the model, year and other details.", cancel: "Send /cancel to stop editing." }
+            : { title: "ИЗМЕНЕНИЕ АВТОМОБИЛЯ", subtitle: "Обновление информации о вашем автомобиле", step: "ШАГ 1 · МАРКА АВТОМОБИЛЯ", prompt: "Напишите марку вашего автомобиля.", example: "Например: Toyota, Hyundai, Mitsubishi", note: "Далее можно будет изменить модель, год выпуска и остальные данные.", cancel: "Чтобы отменить изменение, отправьте /cancel." };
+          reply = [
+            "<b>✏️ " + editVehicleText.title + "</b>",
+            "<i>" + editVehicleText.subtitle + "</i>",
+            "━━━━━━━━━━━━━━━━━━━━",
+            "",
+            "<b>🚘 " + editVehicleText.step + "</b>",
+            "",
+            editVehicleText.prompt,
+            "<i>" + editVehicleText.example + "</i>",
+            "",
+            "📝 " + editVehicleText.note,
+            "",
+            "↩️ " + editVehicleText.cancel
+          ].join("\n");
+          replyParseMode = "HTML";
+          replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else {
           reply = "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         }
