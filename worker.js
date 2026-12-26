@@ -1110,14 +1110,14 @@ var worker_default = {
               keyboard = { keyboard: (data.tickets || []).map(ticket => [{ text: ticket.label }]).concat([[{ text: "/cancel" }]]), resize_keyboard: true };
             }
           } else if (state.step === "support_admin_reply") {
-            if (text === "/close") {
+            if (!env.ADMIN_TELEGRAM_ID || String(userId) !== String(env.ADMIN_TELEGRAM_ID)) {
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = "⛔ Доступ запрещён.";
+              keyboard = mainKeyboard;
+            } else if (text === "/close") {
               await env.DB.prepare("UPDATE support_tickets SET status = 'closed', updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(Number(data.ticket_id)).run();
               await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
               reply = "✅ Обращение #" + data.ticket_id + " закрыто.";
-              keyboard = mainKeyboard;
-            } else if (!env.ADMIN_TELEGRAM_ID || String(userId) !== String(env.ADMIN_TELEGRAM_ID)) {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-              reply = "⛔ Доступ запрещён.";
               keyboard = mainKeyboard;
             } else if (!text || text.length > 3500) {
               reply = "Сообщение не должно быть пустым и не должно превышать 3500 символов.";
