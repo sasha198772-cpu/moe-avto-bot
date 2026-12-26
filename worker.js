@@ -66,12 +66,9 @@ var worker_default = {
               body: JSON.stringify(replayPayload)
             }
           );
-          if (!replayResponse.ok) {
-            throw new Error("Telegram sendMessage \u043F\u0440\u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0435 \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + replayResponse.status);
-          }
           const replayResult = await replayResponse.json();
-          if (!replayResult.ok) {
-            throw new Error("Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442: " + (replayResult.description || "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430"));
+          if (!replayResponse.ok || !replayResult.ok) {
+            throw new Error("Telegram retry HTTP " + replayResponse.status + ": " + (replayResult.description || "unknown Telegram error") + " | update_id=" + updateId + " | cached_prefix=" + String(cached.response_text || "").slice(0, 80));
           }
           return new Response("OK");
         }
