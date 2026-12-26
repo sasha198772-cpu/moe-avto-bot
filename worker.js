@@ -1112,7 +1112,7 @@ var worker_default = {
               displayDate = parts[2] + "." + parts[1] + "." + parts[0];
               const daysLeft = Math.ceil((Date.parse(item.expiry_date + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
               if (daysLeft < 0) status = locale === "kk" ? "🔴 МЕРЗІМІ ӨТКЕН" : locale === "en" ? "🔴 EXPIRED" : "🔴 СРОК ИСТЁК";
-              else if (daysLeft <= 30) status = locale === "kk" ? "🟠 ЖАҚЫНДА АЯҚТАЛАДЫ" : locale === "en" ? "🟠 EXPIRING SOON" : "🟠 СКОРО ИСТЕКАЕТ";
+              else if (daysLeft <= 30) status = locale === "kk" ? "🟡 ЖАҚЫНДА АЯҚТАЛАДЫ" : locale === "en" ? "🟡 EXPIRING SOON" : "🟡 СКОРО ЗАКОНЧИТСЯ";
               else status = locale === "kk" ? "🟢 ЖАРАМДЫ" : locale === "en" ? "🟢 VALID" : "🟢 ДЕЙСТВУЕТ";
             }
             reply += "━━━━━━━━━━━━━━\n📄 " + (index + 1) + ". " + item.document_type + "\n" + status + "\n📅 " + expiryLabel + " " + displayDate;
@@ -2230,8 +2230,16 @@ var worker_default = {
     } catch (error) {
       console.error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0441\u0442\u0430\u0440\u044B\u0435 processed_updates:", error);
     }
-    const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
+    const localDateParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Almaty",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date());
+    const localDate = Object.fromEntries(localDateParts.map((part) => [part.type, part.value]));
+    const today = localDate.year + "-" + localDate.month + "-" + localDate.day;
     const plusThree = new Date(Date.parse(today + "T00:00:00Z") + 3 * 864e5).toISOString().slice(0, 10);
+    const plusFourteen = new Date(Date.parse(today + "T00:00:00Z") + 14 * 864e5).toISOString().slice(0, 10);
     const sendReminder = /* @__PURE__ */ __name2(async (item, message, flagColumn) => {
       const response = await fetch(
         "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
@@ -2276,6 +2284,24 @@ var worker_default = {
       const values = names[name];
       return values ? values[lang === "kk" ? 0 : lang === "en" ? 2 : 1] : name;
     }, "localizedDocumentName");
+    const documentsInFourteenDays = await env.DB.prepare(
+      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date, COALESCE(p.language, 'ru') AS language FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_14_days = 0"
+    ).bind(plusFourteen).all();
+    for (const item of documentsInFourteenDays.results || []) {
+      try {
+        const [year, month, day] = item.expiry_date.split("-");
+        await sendDocumentNotice(
+          item,
+          (item.language === "kk" ? "🔔 Құжаттың жарамдылық мерзімі 14 күннен кейін аяқталады!" : item.language === "en" ? "🔔 This document expires in 14 days!" : "🔔 Через 14 дней закончится срок действия документа!") +
+            "\n\n" + localizedDocumentName(item.document_type, item.language) +
+            (item.language === "kk" ? "\nАяқталу күні: " : item.language === "en" ? "\nExpiry date: " : "\nДата окончания: ") + day + "." + month + "." + year +
+            (item.language === "kk" ? "\n\nШығындарға алдын ала дайындалуды ұмытпаңыз." : item.language === "en" ? "\n\nThere is time to prepare for the renewal cost." : "\n\nЕсть время подготовиться к расходам на продление."),
+          "notified_14_days"
+        );
+      } catch (error) {
+        console.error("Ошибка отправки 14-дневного уведомления о документе:", error);
+      }
+    }
     const expiringDocuments = await env.DB.prepare(
       "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date, COALESCE(p.language, 'ru') AS language FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_before = 0"
     ).bind(plusThree).all();
