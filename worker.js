@@ -821,40 +821,59 @@ var worker_default = {
         replyPhoto = "https://lhbgmigqpvlrqwrhlnwh.supabase.co/storage/v1/object/public/blog-images/evergreen/ultimate-timeline-finding-summer-sublet.png";
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
-        reply = "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F. \u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0436\u043D\u043E \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u0440\u043E\u043A\u0438 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438, \u0442\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440\u0430, \u0442\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442\u0430 \u0438 \u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0433\u043E \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u044F.";
-        keyboard = documentsKeyboard;
-      } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442") {
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        reply = locale === "kk"
+          ? "📁 АВТОҚҰЖАТТАР\n\nКөлігіңе қатысты маңызды құжаттар бір жерде сақталады.\n\n🛡️ Сақтандыру полисі\n📄 Тіркеу куәлігі\n🔍 Техникалық байқау\n🪪 Жүргізуші куәлігі\n\n⏳ Құжаттардың жарамдылық мерзімін бақылап отыр."
+          : locale === "en"
+            ? "📁 VEHICLE DOCUMENTS\n\nKeep your important vehicle paperwork neatly organized in one place.\n\n🛡️ Insurance policy\n📄 Registration certificate\n🔍 Inspection certificate\n🪪 Driving licence\n\n⏳ Keep an eye on every expiry date."
+            : "📁 ДОКУМЕНТЫ АВТОМОБИЛЯ\n\nВсе важные документы автомобиля — в одном удобном месте.\n\n🛡️ Страховой полис\n📄 Свидетельство о регистрации\n🔍 Техосмотр\n🪪 Водительское удостоверение\n\n⏳ Следи за сроками действия и ничего не упускай.";
+        replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
+        keyboard = documentsKeyboard;      } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442") {
         await saveState("document_type", {});
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.";
         keyboard = documentTypeKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const result = await env.DB.prepare(
           "SELECT document_type, expiry_date, notes FROM documents WHERE telegram_id = ? AND vehicle_id = ? ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id DESC LIMIT 30"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const title = locale === "kk" ? "📚 ҚҰЖАТТАР ТІЗІМІ" : locale === "en" ? "📚 DOCUMENT LIBRARY" : "📚 МОИ ДОКУМЕНТЫ";
+        const noExpiry = locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания";
+        const expiryLabel = locale === "kk" ? "Жарамды:" : locale === "en" ? "Valid until:" : "Действует до:";
+        const noteLabel = locale === "kk" ? "Ескерту:" : locale === "en" ? "Note:" : "Примечание:";
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432 \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\xBB, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043F\u0435\u0440\u0432\u044B\u0439 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442.";
+          reply = locale === "kk"
+            ? "📭 Әзірге құжаттар қосылмаған.\n\n➕ «Құжат қосу» батырмасын басып, алғашқы құжатыңды сақта."
+            : locale === "en"
+              ? "📭 No documents have been added yet.\n\n➕ Tap “Add document” to save your first one."
+              : "📭 Пока здесь нет документов.\n\n➕ Нажми «Добавить документ», чтобы сохранить первый.";
         } else {
-          reply = "\u{1F4D6} \u0422\u0432\u043E\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B:\n\n";
+          const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          reply = title + "\n\n";
           records.forEach((item, index) => {
-            let displayDate = "\u0411\u0435\u0437 \u0441\u0440\u043E\u043A\u0430 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F";
+            let displayDate = noExpiry;
+            let status = "📌";
             if (item.expiry_date) {
               const parts = item.expiry_date.split("-");
               displayDate = parts[2] + "." + parts[1] + "." + parts[0];
+              const daysLeft = Math.ceil((Date.parse(item.expiry_date + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
+              if (daysLeft < 0) status = locale === "kk" ? "🔴 МЕРЗІМІ ӨТКЕН" : locale === "en" ? "🔴 EXPIRED" : "🔴 СРОК ИСТЁК";
+              else if (daysLeft <= 30) status = locale === "kk" ? "🟠 ЖАҚЫНДА АЯҚТАЛАДЫ" : locale === "en" ? "🟠 EXPIRING SOON" : "🟠 СКОРО ИСТЕКАЕТ";
+              else status = locale === "kk" ? "🟢 ЖАРАМДЫ" : locale === "en" ? "🟢 VALID" : "🟢 ДЕЙСТВУЕТ";
             }
-            reply += index + 1 + ". " + item.document_type + "\n\u0421\u0440\u043E\u043A \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F: " + displayDate;
-            if (item.notes) reply += "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + item.notes;
+            reply += "━━━━━━━━━━━━━━\n📄 " + (index + 1) + ". " + item.document_type + "\n" + status + "\n📅 " + expiryLabel + " " + displayDate;
+            if (item.notes) reply += "\n📝 " + noteLabel + " " + item.notes;
             reply += "\n\n";
           });
+          reply += locale === "kk"
+            ? "━━━━━━━━━━━━━━\n📂 Құжаттар тек таңдалған көлікке қатысты көрсетіледі."
+            : locale === "en"
+              ? "━━━━━━━━━━━━━━\n📂 Documents shown belong to the currently selected vehicle."
+              : "━━━━━━━━━━━━━━\n📂 Здесь показаны документы выбранного автомобиля.";
         }
-        keyboard = documentsKeyboard;
-      } else {
+        replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
+        keyboard = documentsKeyboard;      } else {
         const state = await env.DB.prepare(
           "SELECT step, data FROM user_states WHERE telegram_id = ?"
         ).bind(userId).first();
