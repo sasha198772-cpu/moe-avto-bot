@@ -123,7 +123,10 @@ var worker_default = {
         "insurance": ["\u{1F6E1}\uFE0F \u0421\u0430\u049B\u0442\u0430\u043D\u0434\u044B\u0440\u0443", "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430", "\u{1F6E1}\uFE0F Insurance"],
         "inspection": ["\u{1F50D} \u0422\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u0431\u0430\u0439\u049B\u0430\u0443", "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440", "\u{1F50D} Inspection"],
         "registration": ["\u{1F4C4} \u041A\u04E9\u043B\u0456\u043A \u0442\u0456\u0440\u043A\u0435\u0443 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F", "\u{1F4C4} Vehicle registration"],
-        "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"]
+        "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"],
+        "support": ["📩 Әзірлеушімен байланысу", "📩 Связаться с разработчиком", "📩 Contact developer"],
+        "my_support": ["📂 Менің өтініштерім", "📂 Мои обращения", "📂 My tickets"],
+        "admin_support": ["🛠 Өтініштер (әкімші)", "🛠 Обращения", "🛠 Support inbox"],
       };
       const label = /* @__PURE__ */ __name2((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
       const actionByLabel = /* @__PURE__ */ new Map();
@@ -166,9 +169,6 @@ var worker_default = {
         inspection: "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440",
         registration: "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F",
         license: "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435",
-        support: ["📩 Әзірлеушімен байланысу", "📩 Связаться с разработчиком", "📩 Contact developer"],
-        my_support: ["📂 Менің өтініштерім", "📂 Мои обращения", "📂 My tickets"],
-        admin_support: ["🛠 Өтініштер (әкімші)", "🛠 Обращения", "🛠 Support inbox"],
         support: "📩 Связаться с разработчиком",
         my_support: "📂 Мои обращения",
         admin_support: "🛠 Обращения"
@@ -1133,6 +1133,10 @@ var worker_default = {
                 keyboard = { keyboard: [[{ text: closeText }], [{ text: "/cancel" }]], resize_keyboard: true };
               }
             }
+          } else if (state.step === "support_admin_select" && (!env.ADMIN_TELEGRAM_ID || String(userId) !== String(env.ADMIN_TELEGRAM_ID))) {
+            await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+            reply = "⛔ Доступ запрещён.";
+            keyboard = mainKeyboard;
           } else if (state.step === "support_admin_select") {
             const selected = (data.tickets || []).find(ticket => ticket.label === text);
             if (selected) {
