@@ -548,7 +548,7 @@ var worker_default = {
           await saveState("vehicle_switch_select", { vehicle_ids: cars.map((car) => car.id) });
           reply = "\u{1F504} \u0412\u044B\u0431\u0435\u0440\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0441\u0434\u0435\u043B\u0430\u0442\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u043C:\n\n" + cars.map((car, index) => index + 1 + ". " + (car.brand || "\u0411\u0435\u0437 \u043C\u0430\u0440\u043A\u0438") + " " + (car.model || "") + (Number(car.id) === activeVehicleId ? " \u2014 \u0441\u0435\u0439\u0447\u0430\u0441 \u0432\u044B\u0431\u0440\u0430\u043D" : "")).join("\n") + "\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043D\u043E\u043C\u0435\u0440 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
         }
-        replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
+        replyPhoto = "https://images.unsplash.com/photo-1594066123332-4077420a1555?auto=format&fit=crop&fm=jpg&w=1600&q=80";
         keyboard = vehiclesKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await saveState("brand", { mode: "add" });
