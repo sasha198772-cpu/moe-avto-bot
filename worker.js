@@ -385,6 +385,7 @@ var worker_default = {
       } else if (text === "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = locale === "kk" ? "\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440. \u049A\u0430\u0436\u0435\u0442\u0442\u0456 \u0431\u04E9\u043B\u0456\u043C\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437." : locale === "en" ? "\u2699\uFE0F Settings. Choose an option." : "\u2699\uFE0F Настройки. Выбери нужный раздел.";
+        replyPhoto = "https://images.unsplash.com/photo-1706493339271-87137fe71300?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDM3fHx8ZW58MHx8fHx8&ixlib=rb-4.1.0&q=60&w=1600";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
