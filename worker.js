@@ -1396,9 +1396,13 @@ var worker_default = {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043E\u0442 1000 \u0434\u043E 50000 \u043A\u043C.";
             } else {
               await env.DB.prepare("UPDATE vehicles SET oil_change_interval_km = ?, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?").bind(interval, activeVehicleId, userId).run();
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
               const oil = await env.DB.prepare("SELECT oil_change_mileage FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
               const next = oil && oil.oil_change_mileage !== null ? Number(oil.oil_change_mileage) + interval : null;
+              if (next === null) {
+                await saveState("oil_last_change", {});
+              } else {
+                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              }
               reply = "\u2705 \u0418\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D: " + interval.toLocaleString("ru-RU") + " \u043A\u043C." + (next === null ? "\n\u0422\u0435\u043F\u0435\u0440\u044C \u0443\u043A\u0430\u0436\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430." : "\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: " + next.toLocaleString("ru-RU") + " \u043A\u043C.\n\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0437\u0430 500 \u043A\u043C: " + (next - 500).toLocaleString("ru-RU") + " \u043A\u043C.");
             }
           } else if (state.step === "vehicle_switch_select") {
