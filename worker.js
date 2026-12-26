@@ -66,12 +66,9 @@ var worker_default = {
               body: JSON.stringify(replayPayload)
             }
           );
-          if (!replayResponse.ok) {
-            throw new Error("Telegram sendMessage \u043F\u0440\u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0435 \u0432\u0435\u0440\u043D\u0443\u043B HTTP " + replayResponse.status);
-          }
           const replayResult = await replayResponse.json();
-          if (!replayResult.ok) {
-            throw new Error("Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442: " + (replayResult.description || "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430"));
+          if (!replayResponse.ok || !replayResult.ok) {
+            throw new Error("Telegram retry HTTP " + replayResponse.status + ": " + (replayResult.description || "unknown Telegram error") + " | update_id=" + updateId + " | cached_prefix=" + String(cached.response_text || "").slice(0, 80));
           }
           return new Response("OK");
         }
@@ -316,18 +313,31 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
+        const textPayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
+        if (parseMode2) textPayload.parse_mode = parseMode2;
         if (photoUrl2 && reply2.length > 950) {
-          await sendTelegram("sendPhoto", { chat_id: chatId, photo: photoUrl2 });
-          const messagePayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
-          if (parseMode2) messagePayload.parse_mode = parseMode2;
-          await sendTelegram("sendMessage", messagePayload);
+          try {
+            await sendTelegram("sendPhoto", { chat_id: chatId, photo: photoUrl2 });
+          } catch (photoError) {
+            console.error("Telegram photo failed; sending text fallback:", photoError.message);
+            await sendTelegram("sendMessage", textPayload);
+            return;
+          }
+          await sendTelegram("sendMessage", textPayload);
           return;
         }
-        const payload = photoUrl2
-          ? { chat_id: chatId, photo: photoUrl2, caption: reply2, reply_markup: keyboard2 }
-          : { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
-        if (parseMode2) payload.parse_mode = parseMode2;
-        await sendTelegram(photoUrl2 ? "sendPhoto" : "sendMessage", payload);
+        if (photoUrl2) {
+          try {
+            const photoPayload = { chat_id: chatId, photo: photoUrl2, caption: reply2, reply_markup: keyboard2 };
+            if (parseMode2) photoPayload.parse_mode = parseMode2;
+            await sendTelegram("sendPhoto", photoPayload);
+          } catch (photoError) {
+            console.error("Telegram photo failed; sending text fallback:", photoError.message);
+            await sendTelegram("sendMessage", textPayload);
+          }
+          return;
+        }
+        await sendTelegram("sendMessage", textPayload);
       }, "sendReply");
       const saveState = /* @__PURE__ */ __name2(async (step, data) => {
         await env.DB.prepare(
@@ -424,66 +434,67 @@ var worker_default = {
         const vehicleName = activeVehicle ? [activeVehicle.brand, activeVehicle.model].filter(Boolean).join(" ") : "";
         const vehicleYear = activeVehicle && activeVehicle.year ? " (" + activeVehicle.year + ")" : "";
         const currentMileage = activeVehicle && activeVehicle.mileage !== null && activeVehicle.mileage !== undefined
-          ? Number(activeVehicle.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + (locale === "en" ? "km" : "\u043A\u043C")
-          : (locale === "kk" ? "\u041A\u04E9\u0440\u0441\u0435\u0442\u0456\u043B\u043C\u0435\u0433\u0435\u043D" : locale === "en" ? "Not set" : "\u041D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D");
+          ? Number(activeVehicle.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + (locale === "en" ? "km" : "км")
+          : (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not set" : "Не указан");
         const maintenanceText = locale === "kk" ? {
-          title: "\u{1F527} \u049A\u042B\u0417\u041C\u0415\u0422 \u041A\u04E8\u0420\u0421\u0415\u0422\u0423",
-          subtitle: "\u041A\u04E9\u043B\u0456\u0433\u0456\u04A3\u0456\u0437\u0434\u0456\u04A3 \u0442\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u049B\u044B\u0437\u043C\u0435\u0442\u0456 \u043C\u0435\u043D \u0436\u04E9\u043D\u0434\u0435\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B.",
-          vehicle: "\u{1F697} \u041A\u04E9\u043B\u0456\u043A",
-          mileage: "\u{1F4CF} \u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441",
-          latest: "\u{1F4CB} \u0421\u043E\u04A3\u0493\u044B \u049B\u043E\u0441\u044B\u043B\u0493\u0430\u043D \u0436\u0430\u0437\u0431\u0430",
-          empty: "\u04D8\u0437\u0456\u0440\u0433\u0435 \u049B\u044B\u0437\u043C\u0435\u0442 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B \u0436\u043E\u049B. \u0411\u0456\u0440\u0456\u043D\u0448\u0456 \u0436\u0430\u0437\u0431\u0430\u043D\u044B \u049B\u043E\u0441\u0443\u0493\u0430 \u0431\u043E\u043B\u0430\u0434\u044B."
+          title: "🔧 ҚЫЗМЕТ КӨРСЕТУ",
+          subtitle: "Көлігіңіздің техникалық күтімі мен жөндеу тарихы.",
+          vehicle: "🚘 АВТОКӨЛІК",
+          mileage: "📍 АҒЫМДАҒЫ ЖҮРІС",
+          latest: "🧰 СОҢҒЫ ҚЫЗМЕТ КӨРСЕТУ",
+          empty: "Әзірге қызмет көрсету жазбалары жоқ. Алғашқы жазбаны қосуға болады.",
+          date: "Күні", recordMileage: "Жүріс", cost: "Құны"
         } : locale === "en" ? {
-          title: "\u{1F527} MAINTENANCE",
-          subtitle: "Service and repair records for your vehicle.",
-          vehicle: "\u{1F697} Vehicle",
-          mileage: "\u{1F4CF} Current mileage",
-          latest: "\u{1F4CB} Latest added record",
-          empty: "There are no service records yet. You can add the first one."
+          title: "🔧 VEHICLE MAINTENANCE",
+          subtitle: "Keep track of your vehicle's service and repair history.",
+          vehicle: "🚘 VEHICLE",
+          mileage: "📍 CURRENT MILEAGE",
+          latest: "🧰 LATEST SERVICE",
+          empty: "There are no service records yet. You can add the first one.",
+          date: "Date", recordMileage: "Mileage", cost: "Cost"
         } : {
-          title: "\u{1F527} ОБСЛУЖИВАНИЕ",
+          title: "🔧 ОБСЛУЖИВАНИЕ АВТОМОБИЛЯ",
           subtitle: "История технического обслуживания и ремонта вашего автомобиля.",
-          vehicle: "\u{1F697} Автомобиль",
-          mileage: "\u{1F4CF} Текущий пробег",
-          latest: "\u{1F4CB} Последняя добавленная запись",
-          empty: "Записей об обслуживании пока нет. Можно добавить первую."
+          vehicle: "🚘 АВТОМОБИЛЬ",
+          mileage: "📍 ТЕКУЩИЙ ПРОБЕГ",
+          latest: "🧰 ПОСЛЕДНЕЕ ОБСЛУЖИВАНИЕ",
+          empty: "Записей об обслуживании пока нет. Можно добавить первую.",
+          date: "Дата", recordMileage: "Пробег", cost: "Стоимость"
         };
-        const escapeHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const escapeHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const divider = "━━━━━━━━━━━━━━━━━━━━";
         const details = [
-          "<b>" + escapeHtml(maintenanceText.title) + "</b>",
-          "<i>" + escapeHtml(maintenanceText.subtitle) + "</i>",
-          divider
+          "<b>" + maintenanceText.title + "</b>",
+          "<i>" + maintenanceText.subtitle + "</i>",
+          divider,
+          "<b>" + maintenanceText.vehicle + "</b>\n🚗 <code>" +
+            escapeHtml((vehicleName || (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not specified" : "Не указан")) + vehicleYear) + "</code>",
+          "<b>" + maintenanceText.mileage + "</b>\n<b>" + escapeHtml(currentMileage) + "</b>"
         ];
-        if (vehicleName) {
-          details.push(
-            "<b>" + escapeHtml(maintenanceText.vehicle) + "</b>\n🚘 <code>" +
-            escapeHtml(vehicleName + vehicleYear) + "</code>"
-          );
-        }
-        details.push(
-          "<b>" + escapeHtml(maintenanceText.mileage) + "</b>\n📍 <b>" +
-          escapeHtml(currentMileage) + "</b>"
-        );
         if (latestService) {
           const serviceLines = [
             divider,
-            "<b>" + escapeHtml(maintenanceText.latest) + "</b>",
+            "<b>" + maintenanceText.latest + "</b>",
             "🛠️ <b>" + escapeHtml(latestService.service_name || "") + "</b>"
           ];
-          if (latestService.service_date) serviceLines.push("🗓️ " + escapeHtml((locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата") + ": " + latestService.service_date));
-          if (latestService.mileage !== null && latestService.mileage !== undefined) serviceLines.push("🧭 " + escapeHtml((locale === "kk" ? "Жүріс" : locale === "en" ? "Mileage" : "Пробег") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км")));
-          if (latestService.cost !== null && latestService.cost !== undefined) serviceLines.push("💳 " + escapeHtml((locale === "kk" ? "Құны" : locale === "en" ? "Cost" : "Стоимость") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг"));
+          if (latestService.service_date) serviceLines.push("🗓️ " + maintenanceText.date + ": " + escapeHtml(latestService.service_date));
+          if (latestService.mileage !== null && latestService.mileage !== undefined) {
+            serviceLines.push("🧭 " + maintenanceText.recordMileage + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км"));
+          }
+          if (latestService.cost !== null && latestService.cost !== undefined) {
+            serviceLines.push("💳 " + maintenanceText.cost + ": <b>" + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг</b>");
+          }
           details.push(serviceLines.join("\n"));
         } else {
-          details.push(divider, "✨ " + escapeHtml(maintenanceText.empty));
+          details.push(divider, "✨ " + maintenanceText.empty);
         }
         reply = details.join("\n\n");
         replyParseMode = "HTML";
-        replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
+        replyPhoto = "https://images.unsplash.com/photo-1792793178803-455e5a544867?auto=format&fit=crop&fm=jpg&w=1600&q=80";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
         await saveState("service_name", {});
+        replyPhoto = "https://images.pexels.com/photos/4315574/pexels-photo-4315574.jpeg?auto=compress&dpr=1&h=750&w=1260";
         reply = "\u2795 \u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438.\n\n\u041D\u0430\u043F\u0438\u0448\u0438, \u043A\u0430\u043A\u0443\u044E \u0440\u0430\u0431\u043E\u0442\u0443 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u043B\u0438.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430 \u0438 \u043C\u0430\u0441\u043B\u044F\u043D\u043E\u0433\u043E \u0444\u0438\u043B\u044C\u0442\u0440\u0430.\n\n\u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
       } else if (text === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
@@ -541,56 +552,127 @@ var worker_default = {
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-        const result = await env.DB.prepare(
-          "SELECT id, brand, model FROM vehicles WHERE telegram_id = ? ORDER BY id"
-        ).bind(userId).all();
+        const result = await env.DB.prepare("SELECT id, brand, model FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all();
         const cars = result.results || [];
-        if (cars.length < 2) {
-          reply = cars.length === 0 ? "\u0423 \u0442\u0435\u0431\u044F \u043F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435\u0439. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB." : "\u0423 \u0442\u0435\u0431\u044F \u043F\u043E\u043A\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0434\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u2014 " + (cars[0].brand || "") + " " + (cars[0].model || "") + ".";
+        const switchCopy = locale === "kk" ? {
+          title: "АВТОКӨЛІКТІ ТАҢДАУ", subtitle: "Белсенді көлікті таңдаңыз.",
+          empty: "Әзірге тіркелген көлігіңіз жоқ.", one: "Сізде әзірге бір ғана көлік бар:",
+          oneHint: "Тағы бір көлік қосу үшін төмендегі батырманы пайдаланыңыз.",
+          noMake: "Маркасы көрсетілмеген", selected: "ҚАЗІР ТАҢДАЛҒАН",
+          instruction: "Қажетті көліктің нөмірін жіберіңіз.", add: "➕ Жаңа көлік қосу үшін батырманы басыңыз."
+        } : locale === "en" ? {
+          title: "SELECT A VEHICLE", subtitle: "Choose which vehicle you want to make active.",
+          empty: "You have not added any vehicles yet.", one: "You currently have only one vehicle:",
+          oneHint: "Use the button below to add another vehicle.", noMake: "Make not specified",
+          selected: "CURRENTLY ACTIVE", instruction: "Send the number of the vehicle you want to select.",
+          add: "➕ Tap the button below to add another vehicle."
+        } : {
+          title: "ВЫБОР АВТОМОБИЛЯ", subtitle: "Выберите автомобиль, который хотите сделать активным.",
+          empty: "Вы пока не добавили ни одного автомобиля.", one: "У вас пока только один автомобиль:",
+          oneHint: "Чтобы переключаться между автомобилями, добавьте ещё один.",
+          noMake: "Марка не указана", selected: "СЕЙЧАС ВЫБРАН",
+          instruction: "Отправьте номер автомобиля, который хотите выбрать.",
+          add: "➕ Нажмите кнопку ниже, чтобы добавить ещё один автомобиль."
+        };
+        const escapeSwitchHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const switchLines = ["<b>🔄 " + switchCopy.title + "</b>", "<i>" + switchCopy.subtitle + "</i>", "━━━━━━━━━━━━━━━━━━━━"];
+        if (cars.length === 0) {
+          switchLines.push("🚘 " + switchCopy.empty, "", switchCopy.add);
+        } else if (cars.length === 1) {
+          const onlyCar = [cars[0].brand || switchCopy.noMake, cars[0].model || ""].filter(Boolean).join(" ");
+          switchLines.push("🚘 <b>" + switchCopy.one + "</b>", "<code>" + escapeSwitchHtml(onlyCar) + "</code>", "", switchCopy.oneHint);
         } else {
           await saveState("vehicle_switch_select", { vehicle_ids: cars.map((car) => car.id) });
-          reply = "\u{1F504} \u0412\u044B\u0431\u0435\u0440\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0441\u0434\u0435\u043B\u0430\u0442\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u043C:\n\n" + cars.map((car, index) => index + 1 + ". " + (car.brand || "\u0411\u0435\u0437 \u043C\u0430\u0440\u043A\u0438") + " " + (car.model || "") + (Number(car.id) === activeVehicleId ? " \u2014 \u0441\u0435\u0439\u0447\u0430\u0441 \u0432\u044B\u0431\u0440\u0430\u043D" : "")).join("\n") + "\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043D\u043E\u043C\u0435\u0440 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
+          switchLines.push(...cars.map((car, index) => {
+            const carName = [car.brand || switchCopy.noMake, car.model || ""].filter(Boolean).join(" ");
+            const isActive = Number(car.id) === activeVehicleId;
+            return "<b>" + (index + 1) + ".</b> 🚘 <b>" + escapeSwitchHtml(carName) + "</b>" +
+              (isActive ? "\n   <i>✓ " + switchCopy.selected + "</i>" : "");
+          }));
+          switchLines.push("", "━━━━━━━━━━━━━━━━━━━━", "👇 " + switchCopy.instruction);
         }
+        reply = switchLines.join("\n\n");
+        replyParseMode = "HTML";
+        replyPhoto = "https://images.unsplash.com/photo-1594066123332-4077420a1555?auto=format&fit=crop&fm=jpg&w=1600&q=80";
         keyboard = vehiclesKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await saveState("brand", { mode: "add" });
-        reply = "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u043C \u0435\u0449\u0451 \u043E\u0434\u0438\u043D \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, Mitsubishi). \u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
+        const addVehicleCopy = locale === "kk" ? {
+          title: "ЖАҢА КӨЛІК ҚОСУ", subtitle: "Көлігіңіз туралы ақпаратты тіркейік.",
+          step: "1-ҚАДАМ · КӨЛІК МАРКАСЫ", prompt: "Көліктің маркасын жазыңыз.",
+          example: "Мысалы: Toyota, Hyundai, Mitsubishi", cancel: "Болдырмау үшін /cancel жіберіңіз."
+        } : locale === "en" ? {
+          title: "ADD A NEW VEHICLE", subtitle: "Let's add your vehicle details.",
+          step: "STEP 1 · VEHICLE MAKE", prompt: "Enter the make of your vehicle.",
+          example: "Example: Toyota, Hyundai, Mitsubishi", cancel: "Send /cancel to cancel."
+        } : {
+          title: "ДОБАВЛЕНИЕ АВТОМОБИЛЯ", subtitle: "Давайте зарегистрируем ваш автомобиль.",
+          step: "ШАГ 1 · МАРКА АВТОМОБИЛЯ", prompt: "Напишите марку вашего автомобиля.",
+          example: "Например: Toyota, Hyundai, Mitsubishi", cancel: "Для отмены отправьте /cancel."
+        };
+        reply = [
+          "<b>➕ " + addVehicleCopy.title + "</b>", "<i>" + addVehicleCopy.subtitle + "</i>",
+          "━━━━━━━━━━━━━━━━━━━━", "<b>" + addVehicleCopy.step + "</b>",
+          "📝 " + addVehicleCopy.prompt, "💡 " + addVehicleCopy.example, "", "↩️ " + addVehicleCopy.cancel
+        ].join("\n\n");
+        replyParseMode = "HTML";
         keyboard = vehiclesKeyboard;
+        replyPhoto = "https://images.unsplash.com/photo-1724282199962-13001cc8a74c?auto=format&fit=crop&fm=jpg&w=1600&q=80";
       } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const car = await env.DB.prepare(
           "SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE id = ? AND telegram_id = ?"
         ).bind(activeVehicleId, userId).first();
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
-          const vehicleHtml = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-          const vehicleText = locale === "kk"
-            ? { title: "🚘 СІЗДІҢ КӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы ақпарат", brand: "Маркасы мен моделі", year: "Шыққан жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "Ағымдағы жүріс", edit: "Деректерді өзгерту үшін төмендегі батырманы басыңыз." }
+          const vehicleCardText = locale === "kk"
+            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
             : locale === "en"
-            ? { title: "🚘 YOUR VEHICLE", subtitle: "Details of your active vehicle", brand: "Make and model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "Current mileage", edit: "To update these details, use the button below." }
-            : { title: "🚘 ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка и модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "Текущий пробег", edit: "Чтобы изменить данные, нажмите кнопку ниже." };
-          const mileageValue = car.mileage === null || car.mileage === undefined
+            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "MILEAGE", edit: "To update the details, tap “✏️ Edit vehicle” below." }
+            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "ПРОБЕГ", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
+          const vehicleHtml = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const mileageText = car.mileage === null || car.mileage === undefined
             ? "—"
             : Number(car.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км");
           reply = [
-            "<b>" + vehicleText.title + "</b>",
-            "<i>" + vehicleText.subtitle + "</i>",
-            "━━━━━━━━━━━━━━━━━━",
-            "🚗 <b>" + vehicleHtml(vehicleText.brand) + "</b>",
-            "<b>" + vehicleHtml((car.brand || "—") + " " + (car.model || "")).trim() + "</b>",
-            "📅 " + vehicleHtml(vehicleText.year) + ": <b>" + vehicleHtml(car.year) + "</b>",
-            "⚙️ " + vehicleHtml(vehicleText.engine) + ": <b>" + vehicleHtml(car.engine) + "</b>",
-            "🧰 " + vehicleHtml(vehicleText.volume) + ": <b>" + vehicleHtml(car.engine_volume === null || car.engine_volume === undefined ? "—" : car.engine_volume) + "</b>",
-            "━━━━━━━━━━━━━━━━━━",
-            "🛣️ <b>" + vehicleHtml(vehicleText.mileage) + "</b>",
-            "<b>" + vehicleHtml(mileageValue) + "</b>",
+            "<b>🚘 " + vehicleCardText.title + "</b>",
+            "<i>" + vehicleCardText.subtitle + "</i>",
+            "━━━━━━━━━━━━━━━━",
+            "🏷️ <b>" + vehicleCardText.brand + ":</b> " + vehicleHtml(car.brand),
+            "🚗 <b>" + vehicleCardText.model + ":</b> " + vehicleHtml(car.model),
+            "📅 <b>" + vehicleCardText.year + ":</b> " + vehicleHtml(car.year),
+            "⚙️ <b>" + vehicleCardText.engine + ":</b> " + vehicleHtml(car.engine),
+            "🧰 <b>" + vehicleCardText.volume + ":</b> " + vehicleHtml(car.engine_volume),
+            "━━━━━━━━━━━━━━━━",
+            "🧭 <b>" + vehicleCardText.mileage + "</b>",
+            "<b>" + vehicleHtml(mileageText) + "</b>",
             "",
-            "<i>" + vehicleHtml(vehicleText.edit) + "</i>"
+            vehicleCardText.edit
           ].join("\n");
           replyParseMode = "HTML";
-          replyPhoto = null; // Temporarily disable photo while restoring reliable text replies.
+          replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else if (car) {
           await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
-          reply = "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u044F\u0435\u043C \u0434\u0430\u043D\u043D\u044B\u0435 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
+          const editVehicleText = locale === "kk"
+            ? { title: "КӨЛІК ДЕРЕКТЕРІН ӨЗГЕРТУ", subtitle: "Автокөлік туралы ақпаратты жаңарту", step: "1-ҚАДАМ · КӨЛІК МАРКАСЫ", prompt: "Көлігіңіздің маркасын жазыңыз.", example: "Мысалы: Toyota, Hyundai, Mitsubishi", note: "Келесі қадамдарда модель, жыл және басқа деректерді өзгерте аласыз.", cancel: "Болдырмау үшін /cancel жіберіңіз." }
+            : locale === "en"
+            ? { title: "EDIT VEHICLE DETAILS", subtitle: "Update your vehicle information", step: "STEP 1 · VEHICLE MAKE", prompt: "Enter your vehicle make.", example: "Example: Toyota, Hyundai, Mitsubishi", note: "Next, you can update the model, year and other details.", cancel: "Send /cancel to stop editing." }
+            : { title: "ИЗМЕНЕНИЕ АВТОМОБИЛЯ", subtitle: "Обновление информации о вашем автомобиле", step: "ШАГ 1 · МАРКА АВТОМОБИЛЯ", prompt: "Напишите марку вашего автомобиля.", example: "Например: Toyota, Hyundai, Mitsubishi", note: "Далее можно будет изменить модель, год выпуска и остальные данные.", cancel: "Чтобы отменить изменение, отправьте /cancel." };
+          reply = [
+            "<b>✏️ " + editVehicleText.title + "</b>",
+            "<i>" + editVehicleText.subtitle + "</i>",
+            "━━━━━━━━━━━━━━━━━━━━",
+            "",
+            "<b>🚘 " + editVehicleText.step + "</b>",
+            "",
+            editVehicleText.prompt,
+            "<i>" + editVehicleText.example + "</i>",
+            "",
+            "📝 " + editVehicleText.note,
+            "",
+            "↩️ " + editVehicleText.cancel
+          ].join("\n");
+          replyParseMode = "HTML";
+          replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else {
           reply = "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         }
