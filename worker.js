@@ -1135,8 +1135,10 @@ var worker_default = {
           } else if (state.step === "support_admin_select") {
             const selected = (data.tickets || []).find(ticket => ticket.label === text);
             if (selected) {
+              const history = await env.DB.prepare("SELECT sender_type, message_text FROM support_messages WHERE ticket_id = ? ORDER BY id DESC LIMIT 12").bind(Number(selected.id)).all();
+              const transcript = (history.results || []).reverse().map(item => (item.sender_type === "admin" ? "👨‍🔧 Разработчик: " : "👤 Пользователь: ") + item.message_text).join("\n\n");
               await saveState("support_admin_reply", { ticket_id: Number(selected.id) });
-              reply = "✍️ Ответ на обращение #" + selected.id + ". Напиши сообщение. /close — закрыть, /cancel — выйти.";
+              reply = "📨 Обращение #" + selected.id + "\n\n" + (transcript || "История пока пуста.") + "\n\n✍️ Напиши ответ. /close — закрыть, /cancel — выйти.";
               keyboard = { keyboard: [[{ text: "/close" }], [{ text: "/cancel" }]], resize_keyboard: true };
             } else {
               reply = "Выбери обращение из списка или отправь /cancel.";
