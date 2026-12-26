@@ -1962,7 +1962,7 @@ var worker_default = {
                 "\n" + (locale === "kk" ? "Қозғалтқыш: " : locale === "en" ? "Engine: " : "Двигатель: ") + data.engine +
                 "\n" + (locale === "kk" ? "Көлемі: " : locale === "en" ? "Capacity: " : "Объём: ") + (data.engine_volume === null ? "—" : data.engine_volume + " L") +
                 "\n" + (locale === "kk" ? "Жүріс: " : locale === "en" ? "Mileage: " : "Пробег: ") + data.mileage + (locale === "en" ? " km" : " км") +
-                "\nVIN: " + (data.vin || "—");
+                "\n" + (locale === "kk" ? "VIN / рама нөмірі: " : locale === "en" ? "VIN / frame number: " : "VIN / номер рамы: ") + (data.vin || "—");
               keyboard = vehiclesKeyboard;
             }
           } else if (state.step === "service_name") {
