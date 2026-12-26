@@ -1628,6 +1628,159 @@ var worker_default = {
                 keyboard = remindersKeyboard;
               }
             }
+          } else if (state.step === "document_select") {
+            const selectedNumber = Number(text);
+            const ids = Array.isArray(data.document_ids) ? data.document_ids : [];
+            if (!Number.isInteger(selectedNumber) || selectedNumber < 1 || selectedNumber > ids.length) {
+              reply = locale === "kk" ? "Құжат нөмірін тізімнен таңдаңыз." : locale === "en" ? "Choose a document number from the list." : "Укажи номер документа из списка.";
+              keyboard = documentsKeyboard;
+            } else {
+              const document = await env.DB.prepare(
+                "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+              ).bind(Number(ids[selectedNumber - 1]), userId, activeVehicleId).first();
+              if (!document) {
+                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                reply = locale === "kk" ? "Құжат табылмады. Тізімді қайта ашыңыз." : locale === "en" ? "Document not found. Please reopen the list." : "Документ не найден. Открой список ещё раз.";
+                keyboard = documentsKeyboard;
+              } else {
+                await saveState("document_detail", { document_id: Number(document.id) });
+                const expiry = document.expiry_date ? document.expiry_date.split("-").reverse().join(".") : (locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания");
+                let status = "📌";
+                if (document.expiry_date) {
+                  const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
+                  const daysLeft = Math.ceil((Date.parse(document.expiry_date + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 864e5);
+                  status = daysLeft < 0
+                    ? (locale === "kk" ? "🔴 МЕРЗІМІ ӨТКЕН" : locale === "en" ? "🔴 EXPIRED" : "🔴 СРОК ИСТЁК")
+                    : daysLeft <= 30
+                      ? (locale === "kk" ? "🟡 ЖАҚЫНДА АЯҚТАЛАДЫ" : locale === "en" ? "🟡 EXPIRING SOON" : "🟡 СКОРО ЗАКОНЧИТСЯ")
+                      : (locale === "kk" ? "🟢 ЖАРАМДЫ" : locale === "en" ? "🟢 VALID" : "🟢 ДЕЙСТВУЕТ");
+                }
+                reply = (locale === "kk" ? "📄 ҚҰЖАТ КАРТОЧКАСЫ" : locale === "en" ? "📄 DOCUMENT CARD" : "📄 КАРТОЧКА ДОКУМЕНТА") +
+                  "\n\n" + document.document_type + "\n" + status +
+                  "\n" + (locale === "kk" ? "Жарамдылық мерзімі: " : locale === "en" ? "Expiry date: " : "Срок действия: ") + expiry +
+                  (document.notes ? "\n" + (locale === "kk" ? "Ескерту: " : locale === "en" ? "Note: " : "Примечание: ") + document.notes : "");
+                keyboard = documentActionsKeyboard;
+              }
+            }
+          } else if (state.step === "document_detail") {
+            const document = await env.DB.prepare(
+              "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+            ).bind(Number(data.document_id), userId, activeVehicleId).first();
+            if (!document) {
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = locale === "kk" ? "Құжат табылмады." : locale === "en" ? "Document not found." : "Документ не найден.";
+              keyboard = documentsKeyboard;
+            } else if (text === canonicalByAction.document_edit) {
+              await saveState("document_edit_date", { document_id: Number(document.id) });
+              reply = locale === "kk"
+                ? "Жаңа аяқталу күнін КК.АА.ЖЖЖЖ форматында жазыңыз немесе «мерзімсіз» деп жазыңыз."
+                : locale === "en"
+                  ? "Enter the new expiry date as DD.MM.YYYY, or write “no expiry”."
+                  : "Укажи новую дату окончания в формате ДД.ММ.ГГГГ или напиши «без срока».";
+              keyboard = documentsKeyboard;
+            } else if (text === canonicalByAction.document_delete) {
+              await saveState("document_delete_confirm", { document_id: Number(document.id) });
+              reply = locale === "kk"
+                ? "⚠️ Осы құжатты ғана жою керек пе?\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+                : locale === "en"
+                  ? "⚠️ Delete this document only?\n\nReply “Yes” to confirm or “No” to cancel."
+                  : "⚠️ Удалить только этот документ?\n\nНапиши «Да, удалить» для подтверждения или «Нет» для отмены.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }, { text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }], [{ text: label("back") }]], resize_keyboard: true };
+            } else if (text === canonicalByAction.document_history) {
+              const history = await env.DB.prepare(
+                "SELECT document_type, expiry_date, notes, action, changed_at FROM document_history WHERE document_id = ? AND telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
+              ).bind(Number(document.id), userId, activeVehicleId).all();
+              const rows = history.results || [];
+              reply = (locale === "kk" ? "📜 ҚҰЖАТ ТАРИХЫ" : locale === "en" ? "📜 DOCUMENT HISTORY" : "📜 ИСТОРИЯ ДОКУМЕНТА") + "\n\n";
+              if (!rows.length) {
+                reply += locale === "kk" ? "Әзірге өзгерістер жоқ." : locale === "en" ? "No changes recorded yet." : "Изменений пока не было.";
+              } else {
+                rows.forEach((entry, index) => {
+                  const oldExpiry = entry.expiry_date ? entry.expiry_date.split("-").reverse().join(".") : (locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания");
+                  reply += (index + 1) + ". " + (entry.document_type || document.document_type) +
+                    "\n" + (locale === "kk" ? "Мерзімі: " : locale === "en" ? "Expiry: " : "Срок: ") + oldExpiry +
+                    (entry.notes ? "\n" + (locale === "kk" ? "Ескерту: " : locale === "en" ? "Note: " : "Примечание: ") + entry.notes : "") +
+                    "\n" + (entry.action === "deleted" ? (locale === "kk" ? "Жойылды" : locale === "en" ? "Deleted" : "Удалён") : (locale === "kk" ? "Өзгертілді" : locale === "en" ? "Updated" : "Изменён")) +
+                    "\n" + entry.changed_at + "\n\n";
+                });
+              }
+              keyboard = documentActionsKeyboard;
+            } else if (text === canonicalByAction.document_list) {
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = locale === "kk" ? "Құжаттар тізімін ашу үшін төмендегі батырманы басыңыз." : locale === "en" ? "Tap the button below to open the document list." : "Нажми кнопку ниже, чтобы открыть список документов.";
+              keyboard = documentsKeyboard;
+            } else {
+              reply = locale === "kk" ? "Құжатпен әрекетті таңдаңыз." : locale === "en" ? "Choose an action for this document." : "Выбери действие с документом.";
+              keyboard = documentActionsKeyboard;
+            }
+          } else if (state.step === "document_edit_date") {
+            if (text.toLowerCase() === "без срока") {
+              data.expiry_date = null;
+              await saveState("document_edit_notes", data);
+              reply = locale === "kk" ? "Ескертуді енгізіңіз немесе «жоқ» деп жазыңыз." : locale === "en" ? "Enter a note or write “no”." : "Введи примечание или напиши «нет».";
+            } else {
+              const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
+              if (!match) {
+                reply = locale === "kk" ? "Күнді КК.АА.ЖЖЖЖ форматында енгізіңіз немесе «мерзімсіз» деп жазыңыз." : locale === "en" ? "Enter DD.MM.YYYY or write “no expiry”." : "Укажи дату в формате ДД.ММ.ГГГГ или напиши «без срока».";
+              } else {
+                const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
+                const date = new Date(Date.UTC(year, month - 1, day));
+                const isoDate = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+                const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
+                if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || isoDate < today) {
+                  reply = locale === "kk" ? "Күн дұрыс емес немесе өтіп кеткен. Қайта енгізіңіз." : locale === "en" ? "The date is invalid or in the past. Please try again." : "Дата неверная или уже прошла. Попробуй ещё раз.";
+                } else {
+                  data.expiry_date = isoDate;
+                  await saveState("document_edit_notes", data);
+                  reply = locale === "kk" ? "Ескертуді енгізіңіз немесе «жоқ» деп жазыңыз." : locale === "en" ? "Enter a note or write “no”." : "Введи примечание или напиши «нет».";
+                }
+              }
+            }
+            keyboard = documentsKeyboard;
+          } else if (state.step === "document_edit_notes") {
+            data.notes = text.toLowerCase() === "нет" ? "" : text;
+            const current = await env.DB.prepare(
+              "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+            ).bind(Number(data.document_id), userId, activeVehicleId).first();
+            if (!current) {
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = locale === "kk" ? "Құжат табылмады. Өзгерістер сақталмады." : locale === "en" ? "Document not found. Changes were not saved." : "Документ не найден. Изменения не сохранены.";
+              keyboard = documentsKeyboard;
+            } else {
+              await env.DB.batch([
+                env.DB.prepare("INSERT INTO document_history (document_id, telegram_id, vehicle_id, document_type, expiry_date, notes, action) VALUES (?, ?, ?, ?, ?, ?, 'updated')").bind(current.id, userId, activeVehicleId, current.document_type, current.expiry_date, current.notes),
+                env.DB.prepare("UPDATE documents SET expiry_date = ?, notes = ?, notified_14_days = 0, notified_before = 0, notified_on_day = 0 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?").bind(data.expiry_date, data.notes, current.id, userId, activeVehicleId)
+              ]);
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              const newExpiry = data.expiry_date ? data.expiry_date.split("-").reverse().join(".") : (locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания");
+              reply = (locale === "kk" ? "✅ Құжат жаңартылды. Бұрынғы нұсқасы тарихта сақталды.\n\nЖаңа мерзім: " : locale === "en" ? "✅ Document updated. The previous version is saved in history.\n\nNew expiry: " : "✅ Документ обновлён. Предыдущая версия сохранена в истории.\n\nНовый срок: ") + newExpiry;
+              if (data.expiry_date) reply += locale === "kk" ? "\n\n🔔 Еске салу: 14 күн бұрын, 3 күн бұрын және аяқталатын күні." : locale === "en" ? "\n\n🔔 Reminders: 14 days before, 3 days before, and on the expiry date." : "\n\n🔔 Напоминания: за 14 дней, за 3 дня и в день окончания.";
+              keyboard = documentsKeyboard;
+            }
+          } else if (state.step === "document_delete_confirm") {
+            if (text.toLowerCase() === "да") {
+              const current = await env.DB.prepare(
+                "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+              ).bind(Number(data.document_id), userId, activeVehicleId).first();
+              if (current) {
+                await env.DB.batch([
+                  env.DB.prepare("INSERT INTO document_history (document_id, telegram_id, vehicle_id, document_type, expiry_date, notes, action) VALUES (?, ?, ?, ?, ?, ?, 'deleted')").bind(current.id, userId, activeVehicleId, current.document_type, current.expiry_date, current.notes),
+                  env.DB.prepare("DELETE FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?").bind(current.id, userId, activeVehicleId)
+                ]);
+                reply = locale === "kk" ? "🗑 Құжат жойылды. Оның тарихы сақталды." : locale === "en" ? "🗑 Document deleted. Its history has been preserved." : "🗑 Документ удалён. Его история сохранена.";
+              } else {
+                reply = locale === "kk" ? "Құжат табылмады немесе бұрын жойылған." : locale === "en" ? "Document not found or already deleted." : "Документ не найден или уже удалён.";
+              }
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              keyboard = documentsKeyboard;
+            } else if (text.toLowerCase() === "нет" || text === canonicalByAction.back) {
+              await saveState("document_detail", { document_id: Number(data.document_id) });
+              reply = locale === "kk" ? "Жою тоқтатылды. Құжат сақталды." : locale === "en" ? "Deletion cancelled. The document was kept." : "Удаление отменено. Документ сохранён.";
+              keyboard = documentActionsKeyboard;
+            } else {
+              reply = locale === "kk" ? "Жою үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз." : locale === "en" ? "Reply “Yes” to delete or “No” to cancel." : "Напиши «Да» для удаления или «Нет» для отмены.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }, { text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }], [{ text: label("back") }]], resize_keyboard: true };
+            }
           } else if (state.step === "document_type") {
             const documentTypes = [
               "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430",
