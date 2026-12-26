@@ -621,7 +621,7 @@ var worker_default = {
       } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const car = await env.DB.prepare(
-          "SELECT brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE id = ? AND telegram_id = ?" 
+          "SELECT brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE id = ? AND telegram_id = ?"
         ).bind(activeVehicleId, userId).first();
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
           const vehicleCardText = locale === "kk"
@@ -1298,10 +1298,10 @@ var worker_default = {
               await env.DB.prepare("UPDATE vehicles SET vin = ? WHERE id = ? AND telegram_id = ?").bind(data.vin, vehicleIdToUpdate, userId).run();
               await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
               reply = locale === "kk"
-                ? "✅ Көлік деректері сақталды.\\nVIN: " + (data.vin || "—")
+                ? "✅ Көлік деректері сақталды.\nVIN: " + (data.vin || "—")
                 : locale === "en"
-                ? "✅ Vehicle details saved.\\nVIN: " + (data.vin || "—")
-                : "✅ Данные автомобиля сохранены.\\nVIN: " + (data.vin || "—");
+                ? "✅ Vehicle details saved.\nVIN: " + (data.vin || "—")
+                : "✅ Данные автомобиля сохранены.\nVIN: " + (data.vin || "—");
               keyboard = vehiclesKeyboard;
             }
           } else if (state.step === "service_name") {
