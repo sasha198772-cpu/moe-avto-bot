@@ -787,7 +787,8 @@ var worker_default = {
         await env.DB.prepare(
           "DELETE FROM user_states WHERE telegram_id = ?"
         ).bind(userId).run();
-        reply = "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u043F\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044E.\n\n\u042F \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0443 \u0442\u0435\u0431\u044F \u0437\u0430 3 \u0434\u043D\u044F \u0434\u043E \u0441\u043E\u0431\u044B\u0442\u0438\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044E \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0432 \u0441\u0430\u043C \u0434\u0435\u043D\u044C.";
+        reply = "\u23f0 \u041d\u0410\u041f\u041e\u041c\u0418\u041d\u0410\u041d\u0418\u042f \u041f\u041e \u0410\u0412\u0422\u041e\u041c\u041e\u0411\u0418\u041b\u042e\n\n\u041d\u0435 \u0434\u0435\u0440\u0436\u0438 \u0432\u0430\u0436\u043d\u044b\u0435 \u0434\u0430\u0442\u044b \u0432 \u0433\u043e\u043b\u043e\u0432\u0435 \u2014 \u044f \u043f\u043e\u043c\u043e\u0433\u0443 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0437\u0430\u0431\u044b\u0442\u044c.\n\n\ud83d\udee0\ufe0f \u0417\u0430\u043c\u0435\u043d\u0430 \u043c\u0430\u0441\u043b\u0430, \u043e\u0431\u0441\u043b\u0443\u0436\u0438\u0432\u0430\u043d\u0438\u0435, \u0441\u0442\u0440\u0430\u0445\u043e\u0432\u043a\u0430, \u0442\u0435\u0445\u043e\u0441\u043c\u043e\u0442\u0440 \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0436\u043d\u044b\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u044f.\n\n\ud83d\udd14 \u042f \u043d\u0430\u043f\u043e\u043c\u043d\u044e \u0437\u0430 3 \u0434\u043d\u044f \u0434\u043e \u0434\u0430\u0442\u044b \u0438 \u043f\u043e\u0432\u0442\u043e\u0440\u044e \u0443\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435 \u0432 \u0441\u0430\u043c \u0434\u0435\u043d\u044c.\n\n\ud83d\udcc5 \u041d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442\u0441\u044f \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e \u0434\u043b\u044f \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u0433\u043e \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u044f.";
+        replyPhoto = "https://images.pexels.com/photos/30708512/pexels-photo-30708512.jpeg?auto=compress&cs=tinysrgb&w=1200";
         keyboard = remindersKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435") {
         await saveState("reminder_title", {});
@@ -801,16 +802,23 @@ var worker_default = {
           "SELECT title, reminder_date FROM reminders WHERE telegram_id = ? AND vehicle_id = ? AND reminder_date >= date('now', '+5 hours') ORDER BY reminder_date ASC LIMIT 30"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const listTitle = locale === "kk" ? "📅 АЛДАҒЫ ЕСКЕ САЛҒЫШТАР" : locale === "en" ? "📅 UPCOMING REMINDERS" : "📅 СПИСОК НАПОМИНАНИЙ";
+        const dateLabel = locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата";
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435\xBB, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u043E\u0435.";
+          reply = locale === "kk"
+            ? "📭 Әзірге белсенді еске салғыштар жоқ.\n\n➕ «Еске салғыш қосу» батырмасын басып, біріншісін жасаңыз."
+            : locale === "en"
+              ? "📭 You don’t have any active reminders yet.\n\n➕ Tap “Add reminder” to create your first one."
+              : "📭 Пока активных напоминаний нет.\n\n➕ Нажми «Добавить напоминание», чтобы создать первое.";
         } else {
-          reply = "\u{1F4D6} \u0422\u0432\u043E\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F:\n\n";
+          reply = listTitle + "\n\n";
           records.forEach((item, index) => {
             const parts = item.reminder_date.split("-");
             const displayDate = parts[2] + "." + parts[1] + "." + parts[0];
-            reply += index + 1 + ". " + item.title + "\n\u0414\u0430\u0442\u0430: " + displayDate + "\n\n";
+            reply += "🔔 " + (index + 1) + ". " + item.title + "\n📆 " + dateLabel + ": " + displayDate + "\n\n";
           });
         }
+        replyPhoto = "https://lhbgmigqpvlrqwrhlnwh.supabase.co/storage/v1/object/public/blog-images/evergreen/ultimate-timeline-finding-summer-sublet.png";
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B") {
         await env.DB.prepare(
