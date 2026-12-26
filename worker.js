@@ -587,7 +587,7 @@ var worker_default = {
             "<i>" + vehicleHtml(vehicleText.edit) + "</i>"
           ].join("\n");
           replyParseMode = "HTML";
-          replyPhoto = "https://motor.compare/assets/hero-cars-C2iqEVCD.jpg";
+          replyPhoto = null; // Temporarily disable photo while restoring reliable text replies.
         } else if (car) {
           await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
           reply = "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u044F\u0435\u043C \u0434\u0430\u043D\u043D\u044B\u0435 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
