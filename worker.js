@@ -123,7 +123,10 @@ var worker_default = {
         "insurance": ["\u{1F6E1}\uFE0F \u0421\u0430\u049B\u0442\u0430\u043D\u0434\u044B\u0440\u0443", "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430", "\u{1F6E1}\uFE0F Insurance"],
         "inspection": ["\u{1F50D} \u0422\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u0431\u0430\u0439\u049B\u0430\u0443", "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440", "\u{1F50D} Inspection"],
         "registration": ["\u{1F4C4} \u041A\u04E9\u043B\u0456\u043A \u0442\u0456\u0440\u043A\u0435\u0443 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F", "\u{1F4C4} Vehicle registration"],
-        "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"]
+        "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"],
+        "support": ["📩 Әзірлеушімен байланысу", "📩 Связаться с разработчиком", "📩 Contact developer"],
+        "my_support": ["📂 Менің өтініштерім", "📂 Мои обращения", "📂 My tickets"],
+        "admin_support": ["🛠 Өтініштер (әкімші)", "🛠 Обращения", "🛠 Support inbox"],
       };
       const label = /* @__PURE__ */ __name2((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
       const actionByLabel = /* @__PURE__ */ new Map();
@@ -165,7 +168,10 @@ var worker_default = {
         insurance: "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430",
         inspection: "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440",
         registration: "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F",
-        license: "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435"
+        license: "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435",
+        support: "📩 Связаться с разработчиком",
+        my_support: "📂 Мои обращения",
+        admin_support: "🛠 Обращения"
       };
       let text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
       const answerAliases = /* @__PURE__ */ new Map([
@@ -227,6 +233,9 @@ var worker_default = {
           [{ text: label("profile") }],
           [{ text: label("delete_account") }],
           [{ text: label("delete_vehicle") }],
+          [{ text: label("support") }],
+          [{ text: label("my_support") }],
+          ...(String(userId) === String(env.ADMIN_TELEGRAM_ID || "") ? [[{ text: label("admin_support") }]] : []),
           [{ text: label("back") }]
         ],
         resize_keyboard: true
@@ -501,7 +510,43 @@ var worker_default = {
           reply = locale === "kk" ? "\u049A\u0430\u0439 \u043A\u04E9\u043B\u0456\u043A\u0442\u0456 \u0436\u043E\u044E \u043A\u0435\u0440\u0435\u043A? \u0422\u04D9\u043D\u0434\u0430\u043B\u0493\u0430\u043D \u043A\u04E9\u043B\u0456\u043A \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0430\u0434\u044B." : locale === "en" ? "Which vehicle do you want to delete? The selected vehicle and all its related records will be permanently deleted." : "Какой автомобиль удалить? Выбранный автомобиль и все связанные с ним записи будут удалены безвозвратно.";
           keyboard = { keyboard: choices.map(choice => [{ text: choice.label }]).concat([[{ text: label("back") }]]), resize_keyboard: true };
         }
-      } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433", "\u0434\u0430", "\u043D\u0435\u0442"].includes(text) && !(await env.DB.prepare("SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage')").bind(userId).first())) {
+      } else if (text === canonicalByAction.support) {
+        await saveState("support_user_new", {});
+        reply = locale === "kk" ? "📩 Әзірлеушіге хабарламаңызды жазыңыз. Мәселе немесе ұсынысты толық сипаттаңыз. Болдырмау үшін /cancel жіберіңіз." : locale === "en" ? "📩 Write your message to the developer. Describe the issue or suggestion. Send /cancel to cancel." : "📩 Напиши сообщение разработчику. Подробно опиши проблему или предложение. Для отмены отправь /cancel.";
+        keyboard = { keyboard: [[{ text: "/cancel" }]], resize_keyboard: true };
+      } else if (text === canonicalByAction.my_support) {
+        const ownTickets = await env.DB.prepare("SELECT id, created_at FROM support_tickets WHERE user_telegram_id = ? AND status = 'open' ORDER BY updated_at DESC LIMIT 25").bind(userId).all();
+        const ticketChoices = (ownTickets.results || []).map(ticket => ({ id: Number(ticket.id), label: "#" + ticket.id + " — " + String(ticket.created_at || "").slice(0, 16) }));
+        if (!ticketChoices.length) {
+          await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+          reply = locale === "kk" ? "📭 Ашық өтініштеріңіз жоқ. Жаңа өтініш жіберу үшін әзірлеушімен байланысу батырмасын басыңыз." : locale === "en" ? "📭 You have no open tickets. Use Contact developer to create one." : "📭 У тебя нет открытых обращений. Чтобы создать новое, нажми «Связаться с разработчиком».";
+          keyboard = mainKeyboard;
+        } else {
+          await saveState("support_user_select", { tickets: ticketChoices });
+          reply = locale === "kk" ? "📂 Жалғастыру үшін өтінішті таңдаңыз:" : locale === "en" ? "📂 Choose a ticket to continue:" : "📂 Выбери обращение, которое хочешь продолжить:";
+          keyboard = { keyboard: ticketChoices.map(ticket => [{ text: ticket.label }]).concat([[{ text: "/cancel" }]]), resize_keyboard: true };
+        }
+      } else if (text === "/support" || text === "🛠 Обращения") {
+        if (!env.ADMIN_TELEGRAM_ID || String(userId) !== String(env.ADMIN_TELEGRAM_ID)) {
+          reply = locale === "kk" ? "⛔ Бұл бөлім тек әкімшіге арналған." : locale === "en" ? "⛔ This section is for the administrator only." : "⛔ Этот раздел доступен только администратору.";
+          keyboard = mainKeyboard;
+        } else {
+          const openTickets = await env.DB.prepare("SELECT id, user_first_name, username FROM support_tickets WHERE status = 'open' ORDER BY updated_at DESC LIMIT 25").all();
+          const ticketChoices = (openTickets.results || []).map(ticket => {
+            const person = ticket.user_first_name || (ticket.username ? "@" + ticket.username : "Пользователь");
+            return { id: Number(ticket.id), label: "#" + ticket.id + " — " + person };
+          });
+          if (!ticketChoices.length) {
+            await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+            reply = locale === "kk" ? "📭 Ашық өтініштер жоқ." : locale === "en" ? "📭 There are no open support tickets." : "📭 Открытых обращений нет.";
+            keyboard = mainKeyboard;
+          } else {
+            await saveState("support_admin_select", { tickets: ticketChoices });
+            reply = locale === "kk" ? "📨 Жауап беру үшін өтінішті таңдаңыз:" : locale === "en" ? "📨 Choose a ticket to reply:" : "📨 Выбери обращение, на которое нужно ответить:";
+            keyboard = { keyboard: ticketChoices.map(ticket => [{ text: ticket.label }]).concat([[{ text: "/cancel" }]]), resize_keyboard: true };
+          }
+        }
+      } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433", "\u0434\u0430", "\u043D\u0435\u0442"].includes(text) && !(await env.DB.prepare("SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage', 'support_user_new', 'support_user_select', 'support_user_reply', 'support_admin_select', 'support_admin_reply')").bind(userId).first())) {
         reply = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0434\u043E\u0431\u0430\u0432\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         keyboard = vehiclesKeyboard;
       } else if (text === "/start") {
@@ -1022,7 +1067,121 @@ var worker_default = {
         ).bind(userId).first();
         if (state) {
           const data = JSON.parse(state.data || "{}");
-          if (state.step === "vehicle_delete_select") {
+          if (state.step === "support_user_new") {
+            if (!text || text.length > 3500) {
+              reply = locale === "kk" ? "Хабарлама бос болмауы және 3500 таңбадан аспауы керек." : locale === "en" ? "Your message must not be empty or exceed 3500 characters." : "Сообщение не должно быть пустым и не должно превышать 3500 символов.";
+              keyboard = { keyboard: [[{ text: "/cancel" }]], resize_keyboard: true };
+            } else {
+              const created = await env.DB.prepare("INSERT INTO support_tickets (user_telegram_id, user_first_name, username, status) VALUES (?, ?, ?, 'open')").bind(userId, message.from.first_name || null, message.from.username || null).run();
+              const ticketId = Number(created.meta?.last_row_id);
+              if (!Number.isInteger(ticketId) || ticketId <= 0) throw new Error("Не удалось получить ID обращения");
+              await env.DB.prepare("INSERT INTO support_messages (ticket_id, sender_type, message_text) VALUES (?, 'user', ?)").bind(ticketId, text).run();
+              await env.DB.prepare("UPDATE support_tickets SET updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(ticketId).run();
+              await saveState("support_user_reply", { ticket_id: ticketId });
+              if (env.ADMIN_TELEGRAM_ID) {
+                try {
+                  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.ADMIN_TELEGRAM_ID, text: "📩 Новое обращение #" + ticketId + "\nОт: " + (message.from.first_name || "Пользователь") + (message.from.username ? " (@" + message.from.username + ")" : "") + "\n\n" + text }) });
+                  const result = await response.json(); if (!response.ok || !result.ok) console.error("Ошибка уведомления администратора:", result.description || response.status);
+                } catch (error) { console.error("Ошибка уведомления администратора:", error); }
+              }
+              reply = locale === "kk" ? "✅ Өтінішіңіз #" + ticketId + " қабылданды. Осы чатта қосымша хабарлама жібере аласыз." : locale === "en" ? "✅ Your ticket #" + ticketId + " has been received. You can send follow-up messages here." : "✅ Обращение #" + ticketId + " принято. Можешь отправлять дополнительные сообщения в этом чате.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "❌ Өтінішті жабу" : locale === "en" ? "❌ Close ticket" : "❌ Закрыть обращение" }], [{ text: "/cancel" }]], resize_keyboard: true };
+            }
+          } else if (state.step === "support_user_select") {
+            const selected = (data.tickets || []).find(ticket => ticket.label === text);
+            if (!selected) {
+              reply = locale === "kk" ? "Тізімнен өтінішті таңдаңыз немесе /cancel жіберіңіз." : locale === "en" ? "Choose a ticket from the list or send /cancel." : "Выбери обращение из списка или отправь /cancel.";
+              keyboard = { keyboard: (data.tickets || []).map(ticket => [{ text: ticket.label }]).concat([[{ text: "/cancel" }]]), resize_keyboard: true };
+            } else {
+              const ticket = await env.DB.prepare("SELECT id FROM support_tickets WHERE id = ? AND user_telegram_id = ? AND status = 'open'").bind(Number(selected.id), userId).first();
+              if (!ticket) {
+                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                reply = locale === "kk" ? "Өтініш табылмады немесе жабылған." : locale === "en" ? "Ticket not found or already closed." : "Обращение не найдено или уже закрыто.";
+                keyboard = mainKeyboard;
+              } else {
+                const history = await env.DB.prepare("SELECT sender_type, message_text FROM support_messages WHERE ticket_id = ? ORDER BY id DESC LIMIT 8").bind(ticket.id).all();
+                const transcript = (history.results || []).reverse().map(item => (item.sender_type === "admin" ? "👨‍🔧 Разработчик: " : "👤 Ты: ") + item.message_text).join("\n\n");
+                await saveState("support_user_reply", { ticket_id: Number(ticket.id) });
+                reply = "📨 Обращение #" + ticket.id + "\n\n" + (transcript || "История пока пуста.") + "\n\nМожешь написать сообщение или закрыть обращение.";
+                keyboard = { keyboard: [[{ text: locale === "kk" ? "❌ Өтінішті жабу" : locale === "en" ? "❌ Close ticket" : "❌ Закрыть обращение" }], [{ text: "/cancel" }]], resize_keyboard: true };
+              }
+            }
+          } else if (state.step === "support_user_reply") {
+            const closeText = locale === "kk" ? "❌ Өтінішті жабу" : locale === "en" ? "❌ Close ticket" : "❌ Закрыть обращение";
+            if (text === closeText || text === "/close") {
+              await env.DB.prepare("UPDATE support_tickets SET status = 'closed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_telegram_id = ?").bind(Number(data.ticket_id), userId).run();
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = locale === "kk" ? "✅ Өтініш жабылды." : locale === "en" ? "✅ Your ticket has been closed." : "✅ Обращение закрыто.";
+              keyboard = mainKeyboard;
+            } else if (!text || text.length > 3500) {
+              reply = locale === "kk" ? "Хабарлама бос болмауы және 3500 таңбадан аспауы керек." : locale === "en" ? "Your message must not be empty or exceed 3500 characters." : "Сообщение не должно быть пустым и не должно превышать 3500 символов.";
+              keyboard = { keyboard: [[{ text: closeText }], [{ text: "/cancel" }]], resize_keyboard: true };
+            } else {
+              const ticket = await env.DB.prepare("SELECT id FROM support_tickets WHERE id = ? AND user_telegram_id = ? AND status = 'open'").bind(Number(data.ticket_id), userId).first();
+              if (!ticket) {
+                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                reply = locale === "kk" ? "Өтініш табылмады немесе жабылған." : locale === "en" ? "Ticket not found or already closed." : "Обращение не найдено или уже закрыто.";
+                keyboard = mainKeyboard;
+              } else {
+                await env.DB.prepare("INSERT INTO support_messages (ticket_id, sender_type, message_text) VALUES (?, 'user', ?)").bind(ticket.id, text).run();
+                await env.DB.prepare("UPDATE support_tickets SET updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(ticket.id).run();
+                try {
+                  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.ADMIN_TELEGRAM_ID, text: "💬 Новое сообщение по обращению #" + ticket.id + "\nОт: " + (message.from.first_name || "Пользователь") + "\n\n" + text }) });
+                  const result = await response.json(); if (!response.ok || !result.ok) console.error("Ошибка уведомления администратора:", result.description || response.status);
+                } catch (error) { console.error("Ошибка уведомления администратора:", error); }
+                reply = locale === "kk" ? "✅ Хабарлама өтінішке қосылды." : locale === "en" ? "✅ Your message was added to the ticket." : "✅ Сообщение добавлено к обращению.";
+                keyboard = { keyboard: [[{ text: closeText }], [{ text: "/cancel" }]], resize_keyboard: true };
+              }
+            }
+          } else if (state.step === "support_admin_select" && (!env.ADMIN_TELEGRAM_ID || String(userId) !== String(env.ADMIN_TELEGRAM_ID))) {
+            await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+            reply = "⛔ Доступ запрещён.";
+            keyboard = mainKeyboard;
+          } else if (state.step === "support_admin_select") {
+            const selected = (data.tickets || []).find(ticket => ticket.label === text);
+            if (selected) {
+              const history = await env.DB.prepare("SELECT sender_type, message_text FROM support_messages WHERE ticket_id = ? ORDER BY id DESC LIMIT 12").bind(Number(selected.id)).all();
+              const transcript = (history.results || []).reverse().map(item => (item.sender_type === "admin" ? "👨‍🔧 Разработчик: " : "👤 Пользователь: ") + item.message_text).join("\n\n");
+              await saveState("support_admin_reply", { ticket_id: Number(selected.id) });
+              reply = "📨 Обращение #" + selected.id + "\n\n" + (transcript || "История пока пуста.") + "\n\n✍️ Напиши ответ. /close — закрыть, /cancel — выйти.";
+              keyboard = { keyboard: [[{ text: "/close" }], [{ text: "/cancel" }]], resize_keyboard: true };
+            } else {
+              reply = "Выбери обращение из списка или отправь /cancel.";
+              keyboard = { keyboard: (data.tickets || []).map(ticket => [{ text: ticket.label }]).concat([[{ text: "/cancel" }]]), resize_keyboard: true };
+            }
+          } else if (state.step === "support_admin_reply") {
+            if (!env.ADMIN_TELEGRAM_ID || String(userId) !== String(env.ADMIN_TELEGRAM_ID)) {
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = "⛔ Доступ запрещён.";
+              keyboard = mainKeyboard;
+            } else if (text === "/close") {
+              await env.DB.prepare("UPDATE support_tickets SET status = 'closed', updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(Number(data.ticket_id)).run();
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = "✅ Обращение #" + data.ticket_id + " закрыто.";
+              keyboard = mainKeyboard;
+            } else if (!text || text.length > 3500) {
+              reply = "Сообщение не должно быть пустым и не должно превышать 3500 символов.";
+              keyboard = { keyboard: [[{ text: "/close" }], [{ text: "/cancel" }]], resize_keyboard: true };
+            } else {
+              const ticket = await env.DB.prepare("SELECT user_telegram_id, status FROM support_tickets WHERE id = ?").bind(Number(data.ticket_id)).first();
+              if (!ticket || ticket.status !== "open") {
+                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                reply = "Обращение не найдено или уже закрыто.";
+                keyboard = mainKeyboard;
+              } else {
+                await env.DB.prepare("INSERT INTO support_messages (ticket_id, sender_type, message_text) VALUES (?, 'admin', ?)").bind(Number(data.ticket_id), text).run();
+                await env.DB.prepare("UPDATE support_tickets SET updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(Number(data.ticket_id)).run();
+                let delivered = false;
+                try {
+                  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: ticket.user_telegram_id, text: "💬 Ответ разработчика по обращению #" + data.ticket_id + ":\n\n" + text }) });
+                  const result = await response.json(); delivered = Boolean(response.ok && result.ok);
+                  if (!delivered) console.error("Не удалось доставить ответ пользователю:", result.description || response.status);
+                } catch (error) { console.error("Ошибка доставки ответа:", error); }
+                reply = delivered ? "✅ Ответ по обращению #" + data.ticket_id + " отправлен." : "⚠️ Ответ сохранён, но Telegram не подтвердил доставку.";
+                keyboard = { keyboard: [[{ text: "/close" }], [{ text: "/cancel" }]], resize_keyboard: true };
+              }
+            }
+          } else if (state.step === "vehicle_delete_select") {
             const choice = (data.vehicles || []).find(item => item.label === text);
             if (text === "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E" || text.toLowerCase() === "\u043D\u0435\u0442") {
               await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
