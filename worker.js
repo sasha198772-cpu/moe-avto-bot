@@ -1822,7 +1822,7 @@ var worker_default = {
                 } else {
                   data.expiry_date = isoDate;
                   await saveState("document_notes", data);
-                  reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u043D\u043E\u043C\u0435\u0440 \u043F\u043E\u043B\u0438\u0441\u0430 \u0438\u043B\u0438 \u0441\u0435\u0440\u0438\u044F \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430.\n\n\u0415\u0441\u043B\u0438 \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0439 \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
+                  reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: полис нөмірі немесе құжат сериясы.\n\nЕскерту болмаса, «жоқ» деп жазыңыз." : locale === "en" ? "Would you like to add a note? For example, a policy number or document series.\n\nIf not, write “no”." : "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечаний нет, напиши «нет».";
                 }
                 keyboard = documentsKeyboard;
               }
