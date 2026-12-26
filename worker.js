@@ -313,18 +313,31 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
+        const textPayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
+        if (parseMode2) textPayload.parse_mode = parseMode2;
         if (photoUrl2 && reply2.length > 950) {
-          await sendTelegram("sendPhoto", { chat_id: chatId, photo: photoUrl2 });
-          const messagePayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
-          if (parseMode2) messagePayload.parse_mode = parseMode2;
-          await sendTelegram("sendMessage", messagePayload);
+          try {
+            await sendTelegram("sendPhoto", { chat_id: chatId, photo: photoUrl2 });
+          } catch (photoError) {
+            console.error("Telegram photo failed; sending text fallback:", photoError.message);
+            await sendTelegram("sendMessage", textPayload);
+            return;
+          }
+          await sendTelegram("sendMessage", textPayload);
           return;
         }
-        const payload = photoUrl2
-          ? { chat_id: chatId, photo: photoUrl2, caption: reply2, reply_markup: keyboard2 }
-          : { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
-        if (parseMode2) payload.parse_mode = parseMode2;
-        await sendTelegram(photoUrl2 ? "sendPhoto" : "sendMessage", payload);
+        if (photoUrl2) {
+          try {
+            const photoPayload = { chat_id: chatId, photo: photoUrl2, caption: reply2, reply_markup: keyboard2 };
+            if (parseMode2) photoPayload.parse_mode = parseMode2;
+            await sendTelegram("sendPhoto", photoPayload);
+          } catch (photoError) {
+            console.error("Telegram photo failed; sending text fallback:", photoError.message);
+            await sendTelegram("sendMessage", textPayload);
+          }
+          return;
+        }
+        await sendTelegram("sendMessage", textPayload);
       }, "sendReply");
       const saveState = /* @__PURE__ */ __name2(async (step, data) => {
         await env.DB.prepare(
@@ -421,63 +434,63 @@ var worker_default = {
         const vehicleName = activeVehicle ? [activeVehicle.brand, activeVehicle.model].filter(Boolean).join(" ") : "";
         const vehicleYear = activeVehicle && activeVehicle.year ? " (" + activeVehicle.year + ")" : "";
         const currentMileage = activeVehicle && activeVehicle.mileage !== null && activeVehicle.mileage !== undefined
-          ? Number(activeVehicle.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + (locale === "en" ? "km" : "\u043A\u043C")
-          : (locale === "kk" ? "\u041A\u04E9\u0440\u0441\u0435\u0442\u0456\u043B\u043C\u0435\u0433\u0435\u043D" : locale === "en" ? "Not set" : "\u041D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D");
+          ? Number(activeVehicle.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + (locale === "en" ? "km" : "км")
+          : (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not set" : "Не указан");
         const maintenanceText = locale === "kk" ? {
-          title: "\u{1F527} \u049A\u042B\u0417\u041C\u0415\u0422 \u041A\u04E8\u0420\u0421\u0415\u0422\u0423",
-          subtitle: "\u041A\u04E9\u043B\u0456\u0433\u0456\u04A3\u0456\u0437\u0434\u0456\u04A3 \u0442\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u049B\u044B\u0437\u043C\u0435\u0442\u0456 \u043C\u0435\u043D \u0436\u04E9\u043D\u0434\u0435\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B.",
-          vehicle: "\u{1F697} \u041A\u04E9\u043B\u0456\u043A",
-          mileage: "\u{1F4CF} \u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441",
-          latest: "\u{1F4CB} \u0421\u043E\u04A3\u0493\u044B \u049B\u043E\u0441\u044B\u043B\u0493\u0430\u043D \u0436\u0430\u0437\u0431\u0430",
-          empty: "\u04D8\u0437\u0456\u0440\u0433\u0435 \u049B\u044B\u0437\u043C\u0435\u0442 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B \u0436\u043E\u049B. \u0411\u0456\u0440\u0456\u043D\u0448\u0456 \u0436\u0430\u0437\u0431\u0430\u043D\u044B \u049B\u043E\u0441\u0443\u0493\u0430 \u0431\u043E\u043B\u0430\u0434\u044B."
+          title: "🔧 ҚЫЗМЕТ КӨРСЕТУ",
+          subtitle: "Көлігіңіздің техникалық күтімі мен жөндеу тарихы.",
+          vehicle: "🚘 АВТОКӨЛІК",
+          mileage: "📍 АҒЫМДАҒЫ ЖҮРІС",
+          latest: "🧰 СОҢҒЫ ҚЫЗМЕТ КӨРСЕТУ",
+          empty: "Әзірге қызмет көрсету жазбалары жоқ. Алғашқы жазбаны қосуға болады.",
+          date: "Күні", recordMileage: "Жүріс", cost: "Құны"
         } : locale === "en" ? {
-          title: "\u{1F527} MAINTENANCE",
-          subtitle: "Service and repair records for your vehicle.",
-          vehicle: "\u{1F697} Vehicle",
-          mileage: "\u{1F4CF} Current mileage",
-          latest: "\u{1F4CB} Latest added record",
-          empty: "There are no service records yet. You can add the first one."
+          title: "🔧 VEHICLE MAINTENANCE",
+          subtitle: "Keep track of your vehicle's service and repair history.",
+          vehicle: "🚘 VEHICLE",
+          mileage: "📍 CURRENT MILEAGE",
+          latest: "🧰 LATEST SERVICE",
+          empty: "There are no service records yet. You can add the first one.",
+          date: "Date", recordMileage: "Mileage", cost: "Cost"
         } : {
-          title: "\u{1F527} ОБСЛУЖИВАНИЕ",
+          title: "🔧 ОБСЛУЖИВАНИЕ АВТОМОБИЛЯ",
           subtitle: "История технического обслуживания и ремонта вашего автомобиля.",
-          vehicle: "\u{1F697} Автомобиль",
-          mileage: "\u{1F4CF} Текущий пробег",
-          latest: "\u{1F4CB} Последняя добавленная запись",
-          empty: "Записей об обслуживании пока нет. Можно добавить первую."
+          vehicle: "🚘 АВТОМОБИЛЬ",
+          mileage: "📍 ТЕКУЩИЙ ПРОБЕГ",
+          latest: "🧰 ПОСЛЕДНЕЕ ОБСЛУЖИВАНИЕ",
+          empty: "Записей об обслуживании пока нет. Можно добавить первую.",
+          date: "Дата", recordMileage: "Пробег", cost: "Стоимость"
         };
-        const escapeHtml = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const escapeHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const divider = "━━━━━━━━━━━━━━━━━━━━";
         const details = [
-          "<b>" + escapeHtml(maintenanceText.title) + "</b>",
-          "<i>" + escapeHtml(maintenanceText.subtitle) + "</i>",
-          divider
+          "<b>" + maintenanceText.title + "</b>",
+          "<i>" + maintenanceText.subtitle + "</i>",
+          divider,
+          "<b>" + maintenanceText.vehicle + "</b>\n🚗 <code>" +
+            escapeHtml((vehicleName || (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not specified" : "Не указан")) + vehicleYear) + "</code>",
+          "<b>" + maintenanceText.mileage + "</b>\n<b>" + escapeHtml(currentMileage) + "</b>"
         ];
-        if (vehicleName) {
-          details.push(
-            "<b>" + escapeHtml(maintenanceText.vehicle) + "</b>\n🚘 <code>" +
-            escapeHtml(vehicleName + vehicleYear) + "</code>"
-          );
-        }
-        details.push(
-          "<b>" + escapeHtml(maintenanceText.mileage) + "</b>\n📍 <b>" +
-          escapeHtml(currentMileage) + "</b>"
-        );
         if (latestService) {
           const serviceLines = [
             divider,
-            "<b>" + escapeHtml(maintenanceText.latest) + "</b>",
+            "<b>" + maintenanceText.latest + "</b>",
             "🛠️ <b>" + escapeHtml(latestService.service_name || "") + "</b>"
           ];
-          if (latestService.service_date) serviceLines.push("🗓️ " + escapeHtml((locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата") + ": " + latestService.service_date));
-          if (latestService.mileage !== null && latestService.mileage !== undefined) serviceLines.push("🧭 " + escapeHtml((locale === "kk" ? "Жүріс" : locale === "en" ? "Mileage" : "Пробег") + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км")));
-          if (latestService.cost !== null && latestService.cost !== undefined) serviceLines.push("💳 " + escapeHtml((locale === "kk" ? "Құны" : locale === "en" ? "Cost" : "Стоимость") + ": " + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг"));
+          if (latestService.service_date) serviceLines.push("🗓️ " + maintenanceText.date + ": " + escapeHtml(latestService.service_date));
+          if (latestService.mileage !== null && latestService.mileage !== undefined) {
+            serviceLines.push("🧭 " + maintenanceText.recordMileage + ": " + Number(latestService.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км"));
+          }
+          if (latestService.cost !== null && latestService.cost !== undefined) {
+            serviceLines.push("💳 " + maintenanceText.cost + ": <b>" + Number(latestService.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг</b>");
+          }
           details.push(serviceLines.join("\n"));
         } else {
-          details.push(divider, "✨ " + escapeHtml(maintenanceText.empty));
+          details.push(divider, "✨ " + maintenanceText.empty);
         }
         reply = details.join("\n\n");
         replyParseMode = "HTML";
-        replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
+        replyPhoto = "https://images.unsplash.com/photo-1792793178803-455e5a544867?auto=format&fit=crop&fm=jpg&w=1600&q=80";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
         await saveState("service_name", {});
