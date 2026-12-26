@@ -802,16 +802,23 @@ var worker_default = {
           "SELECT title, reminder_date FROM reminders WHERE telegram_id = ? AND vehicle_id = ? AND reminder_date >= date('now', '+5 hours') ORDER BY reminder_date ASC LIMIT 30"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
+        const listTitle = locale === "kk" ? "📅 АЛДАҒЫ ЕСКЕ САЛҒЫШТАР" : locale === "en" ? "📅 UPCOMING REMINDERS" : "📅 СПИСОК НАПОМИНАНИЙ";
+        const dateLabel = locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата";
         if (records.length === 0) {
-          reply = "\u{1F4D6} \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.\n\n\u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435\xBB, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043F\u0435\u0440\u0432\u043E\u0435.";
+          reply = locale === "kk"
+            ? "📭 Әзірге белсенді еске салғыштар жоқ.\n\n➕ «Еске салғыш қосу» батырмасын басып, біріншісін жасаңыз."
+            : locale === "en"
+              ? "📭 You don’t have any active reminders yet.\n\n➕ Tap “Add reminder” to create your first one."
+              : "📭 Пока активных напоминаний нет.\n\n➕ Нажми «Добавить напоминание», чтобы создать первое.";
         } else {
-          reply = "\u{1F4D6} \u0422\u0432\u043E\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F:\n\n";
+          reply = listTitle + "\n\n";
           records.forEach((item, index) => {
             const parts = item.reminder_date.split("-");
             const displayDate = parts[2] + "." + parts[1] + "." + parts[0];
-            reply += index + 1 + ". " + item.title + "\n\u0414\u0430\u0442\u0430: " + displayDate + "\n\n";
+            reply += "🔔 " + (index + 1) + ". " + item.title + "\n📆 " + dateLabel + ": " + displayDate + "\n\n";
           });
         }
+        replyPhoto = "https://healthcarapp.com/_astro/Features%20-%20Calendar.D-0kh9Kw_Z1QP927.webp";
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B") {
         await env.DB.prepare(
