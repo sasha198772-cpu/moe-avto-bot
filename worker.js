@@ -344,6 +344,13 @@ var worker_default = {
           "INSERT INTO user_states (telegram_id, step, data) VALUES (?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET step = excluded.step, data = excluded.data"
         ).bind(userId, step, JSON.stringify(data)).run();
       }, "saveState");
+      const parseMileage = (value) => {
+        const input = String(value ?? "").trim();
+        const valid = /^\d+$/.test(input) || /^\d{1,3}(?:\s\d{3})+$/.test(input) || /^\d{1,3}(?:\.\d{3})+$/.test(input);
+        if (!valid) return NaN;
+        const mileage = Number(input.replace(/[\s.]/g, ""));
+        return Number.isSafeInteger(mileage) ? mileage : NaN;
+      };
       let reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B \u0432 \u043C\u0435\u043D\u044E.";
       let keyboard = mainKeyboard;
       let replyParseMode = null;
@@ -869,7 +876,7 @@ var worker_default = {
               reply = "\u041E\u0442\u043F\u0440\u0430\u0432\u044C 1, 2 \u0438\u043B\u0438 3.";
             }
           } else if (state.step === "mileage_current") {
-            const mileage = Number(text.replace(/\s/g, ""));
+            const mileage = parseMileage(text);
             if (!Number.isInteger(mileage) || mileage < 0) {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 312600.";
             } else {
@@ -889,7 +896,7 @@ var worker_default = {
               }
             }
           } else if (state.step === "oil_last_change") {
-            const mileage = Number(text.replace(/\s/g, ""));
+            const mileage = parseMileage(text);
             if (!Number.isInteger(mileage) || mileage < 0 || activeVehicle && activeVehicle.mileage !== null && mileage > Number(activeVehicle.mileage)) {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0446\u0435\u043B\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430, \u043D\u0435 \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u044E\u0449\u0438\u0439 \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
             } else {
@@ -1212,35 +1219,36 @@ var worker_default = {
           } else if (state.step === "year") {
             const year = Number(text);
             if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-              reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0446\u0438\u0444\u0440\u0430\u043C\u0438, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.";
+              reply = locale === "kk" ? "Шығарылған жылын санмен жазыңыз. Мысалы: 2012." : locale === "en" ? "Enter the vehicle year using digits. Example: 2012." : "Напишите год выпуска цифрами, например 2012.";
             } else {
               data.year = year;
               await saveState("engine", data);
-              reply = "\u041A\u0430\u043A\u043E\u0439 \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0431\u0435\u043D\u0437\u0438\u043D 2.4 \u0438\u043B\u0438 \u0434\u0438\u0437\u0435\u043B\u044C 3.2.";
+              reply = locale === "kk" ? "Қозғалтқыш түрін жазыңыз: бензин, дизель, электр немесе гибрид." : locale === "en" ? "Enter the engine type: petrol, diesel, electric, or hybrid." : "Укажите тип двигателя: бензин, дизель, электрический или гибридный.";
             }
           } else if (state.step === "engine") {
             data.engine = text;
             await saveState("engine_volume", data);
-            reply = "\u0423\u043A\u0430\u0436\u0438 \u043E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F \u0432 \u043B\u0438\u0442\u0440\u0430\u0445, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4. \u0415\u0441\u043B\u0438 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
+            reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Білмесеңіз, «жоқ» деп жазыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, type “no”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, напиши «нет».";
           } else if (state.step === "engine_volume") {
-            if (text.toLowerCase() === "\u043D\u0435\u0442") {
+            if (["нет", "жоқ", "no"].includes(text.trim().toLowerCase())) {
               data.engine_volume = null;
               await saveState("mileage", data);
-              reply = "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.";
+              reply = locale === "kk" ? "Көліктің қазіргі жүрісін километрмен жазыңыз." : locale === "en" ? "Enter the vehicle’s current mileage in kilometres." : "Какой сейчас пробег автомобиля? Напиши число в километрах.";
             } else {
               const volume = Number(text.replace(",", "."));
               if (!Number.isFinite(volume) || volume < 0 || volume > 20) {
-                reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043E\u0431\u044A\u0451\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4, \u0438\u043B\u0438 \u0441\u043B\u043E\u0432\u043E \xAB\u043D\u0435\u0442\xBB.";
+                reply = locale === "kk" ? "Көлемді санмен жазыңыз, мысалы 2.4. Белгісіз болса, «жоқ» деп жазыңыз." : locale === "en" ? "Enter the capacity as a number, e.g. 2.4. If unknown, type “no”." : "Напишите объём числом, например 2.4, или слово «нет».";
               } else {
                 data.engine_volume = volume;
                 await saveState("mileage", data);
                 reply = "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.";
               }
             }
+
           } else if (state.step === "mileage") {
-            const mileage = Number(text.replace(/\s/g, ""));
+            const mileage = parseMileage(text);
             if (!Number.isInteger(mileage) || mileage < 0) {
-              reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u043E\u0432, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 185000.";
+              reply = locale === "kk" ? "Жүрісті километрмен бүтін сан түрінде жазыңыз. Мысалы: 185000." : locale === "en" ? "Enter mileage as a whole number in kilometres. Example: 185000." : "Напишите пробег целым числом километров, например 185000.";
             } else {
               data.mileage = mileage;
               if (data.mode === "add") {
@@ -1326,7 +1334,7 @@ var worker_default = {
               }
             }
           } else if (state.step === "service_mileage") {
-            const mileage = Number(text.replace(/\s/g, ""));
+            const mileage = parseMileage(text);
             if (!Number.isInteger(mileage) || mileage < 0) {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 185000.";
             } else {
