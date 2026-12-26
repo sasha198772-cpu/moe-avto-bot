@@ -1475,7 +1475,7 @@ var worker_default = {
                 const year = Number(match[3]);
                 const date = new Date(Date.UTC(year, month - 1, day));
                 if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-                  reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043D\u043E\u0432\u0430.";
+                  reply = locale === "kk" ? "Мұндай күн жоқ. Күнді тексеріп, қайта енгізіңіз." : locale === "en" ? "That date does not exist. Please check it and try again." : "Такой даты не существует. Проверь её и напиши снова.";
                 } else {
                   data.expense_date = text;
                   await saveState("expense_edit_amount", data);
@@ -1789,24 +1789,24 @@ var worker_default = {
               "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435"
             ];
             if (!documentTypes.includes(text)) {
-              reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442 \u043E\u0434\u043D\u043E\u0439 \u0438\u0437 \u043A\u043D\u043E\u043F\u043E\u043A.";
+              reply = locale === "kk" ? "Төмендегі батырмалардың бірінен құжат түрін таңдаңыз." : locale === "en" ? "Choose a document type using one of the buttons below." : "Выбери тип документа одной из кнопок ниже.";
               keyboard = documentTypeKeyboard;
             } else {
               data.document_type = text;
               await saveState("document_date", data);
-              reply = "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413.\n\n\u0415\u0441\u043B\u0438 \u0443 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430 \u043D\u0435\u0442 \u0441\u0440\u043E\u043A\u0430 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \u0442\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442), \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430\xBB.";
+              reply = locale === "kk" ? "Құжаттың аяқталу күнін КК.АА.ЖЖЖЖ форматында енгізіңіз.\n\nМерзімі болмаса, «мерзімсіз» деп жазыңыз." : locale === "en" ? "Enter the document expiry date as DD.MM.YYYY.\n\nIf it has no expiry date, write “no expiry”." : "Укажи дату окончания действия документа в формате ДД.ММ.ГГГГ.\n\nЕсли у документа нет срока окончания, напиши «без срока».";
               keyboard = documentsKeyboard;
             }
           } else if (state.step === "document_date") {
             if (text.toLowerCase() === "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430") {
               data.expiry_date = null;
               await saveState("document_notes", data);
-              reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u043D\u043E\u043C\u0435\u0440 \u043F\u043E\u043B\u0438\u0441\u0430 \u0438\u043B\u0438 \u0441\u0435\u0440\u0438\u044F \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430.\n\n\u0415\u0441\u043B\u0438 \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0439 \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
+              reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: полис нөмірі немесе құжат сериясы.\n\nЕскерту болмаса, «жоқ» деп жазыңыз." : locale === "en" ? "Would you like to add a note? For example, a policy number or document series.\n\nIf not, write “no”." : "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечаний нет, напиши «нет».";
               keyboard = documentsKeyboard;
             } else {
               const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
               if (!match) {
-                reply = "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413 \u0438\u043B\u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430\xBB.";
+                reply = locale === "kk" ? "Күнді КК.АА.ЖЖЖЖ форматында енгізіңіз немесе «мерзімсіз» деп жазыңыз." : locale === "en" ? "Enter the date as DD.MM.YYYY or write “no expiry”." : "Укажи дату в формате ДД.ММ.ГГГГ или напиши «без срока».";
                 keyboard = documentsKeyboard;
               } else {
                 const day = Number(match[1]);
@@ -1818,7 +1818,7 @@ var worker_default = {
                 if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
                   reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043D\u043E\u0432\u0430.";
                 } else if (isoDate < today) {
-                  reply = "\u0421\u0440\u043E\u043A \u0443\u0436\u0435 \u043F\u0440\u043E\u0448\u0451\u043B. \u0423\u043A\u0430\u0436\u0438 \u0441\u0435\u0433\u043E\u0434\u043D\u044F\u0448\u043D\u044E\u044E \u0438\u043B\u0438 \u0431\u0443\u0434\u0443\u0449\u0443\u044E \u0434\u0430\u0442\u0443.";
+                  reply = locale === "kk" ? "Бұл мерзім өтіп кеткен. Бүгінгі немесе болашақ күнді енгізіңіз." : locale === "en" ? "That date has already passed. Enter today’s or a future date." : "Срок уже прошёл. Укажи сегодняшнюю или будущую дату.";
                 } else {
                   data.expiry_date = isoDate;
                   await saveState("document_notes", data);
