@@ -1681,11 +1681,11 @@ var worker_default = {
             } else if (text === canonicalByAction.document_delete) {
               await saveState("document_delete_confirm", { document_id: Number(document.id) });
               reply = locale === "kk"
-                ? "⚠️ Осы құжатты ғана жою керек пе?\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+                ? "⚠️ Тек осы құжатты жою керек пе?\n\n«Иә, жою» батырмасын басып растаңыз немесе «Болдырмау» батырмасын таңдаңыз."
                 : locale === "en"
-                  ? "⚠️ Delete this document only?\n\nReply “Yes” to confirm or “No” to cancel."
-                  : "⚠️ Удалить только этот документ?\n\nНапиши «Да, удалить» для подтверждения или «Нет» для отмены.";
-              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }, { text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }], [{ text: label("back") }]], resize_keyboard: true };
+                  ? "⚠️ Delete this document only?\n\nChoose “Yes, delete” to confirm or “Cancel” to keep it."
+                  : "⚠️ Удалить только этот документ?\n\nНажми «Да, удалить» для подтверждения или «Отмена», чтобы сохранить его.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә, жою" : locale === "en" ? "Yes, delete" : "Да, удалить" }], [{ text: locale === "kk" ? "Болдырмау" : locale === "en" ? "Cancel" : "Отмена" }]], resize_keyboard: true };
             } else if (text === canonicalByAction.document_history) {
               const history = await env.DB.prepare(
                 "SELECT document_type, expiry_date, notes, action, changed_at FROM document_history WHERE document_id = ? AND telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
@@ -1758,7 +1758,7 @@ var worker_default = {
               keyboard = documentsKeyboard;
             }
           } else if (state.step === "document_delete_confirm") {
-            if (text.toLowerCase() === "да") {
+            if (["да", "да, удалить", "yes, delete", "иә, жою"].includes(text.toLowerCase())) {
               const current = await env.DB.prepare(
                 "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
               ).bind(Number(data.document_id), userId, activeVehicleId).first();
@@ -1773,13 +1773,13 @@ var worker_default = {
               }
               await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
               keyboard = documentsKeyboard;
-            } else if (text.toLowerCase() === "нет" || text === canonicalByAction.back) {
+            } else if (["нет", "отмена", "cancel", "болдырмау", "жоқ"].includes(text.toLowerCase()) || text === canonicalByAction.back) {
               await saveState("document_detail", { document_id: Number(data.document_id) });
               reply = locale === "kk" ? "Жою тоқтатылды. Құжат сақталды." : locale === "en" ? "Deletion cancelled. The document was kept." : "Удаление отменено. Документ сохранён.";
               keyboard = documentActionsKeyboard;
             } else {
-              reply = locale === "kk" ? "Жою үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз." : locale === "en" ? "Reply “Yes” to delete or “No” to cancel." : "Напиши «Да» для удаления или «Нет» для отмены.";
-              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }, { text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }], [{ text: label("back") }]], resize_keyboard: true };
+              reply = locale === "kk" ? "«Иә, жою» немесе «Болдырмау» батырмасын таңдаңыз." : locale === "en" ? "Choose “Yes, delete” or “Cancel”." : "Выбери «Да, удалить» или «Отмена».";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә, жою" : locale === "en" ? "Yes, delete" : "Да, удалить" }], [{ text: locale === "kk" ? "Болдырмау" : locale === "en" ? "Cancel" : "Отмена" }]], resize_keyboard: true };
             }
           } else if (state.step === "document_type") {
             const documentTypes = [
