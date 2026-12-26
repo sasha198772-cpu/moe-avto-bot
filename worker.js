@@ -628,14 +628,14 @@ var worker_default = {
       } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const car = await env.DB.prepare(
-          "SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE id = ? AND telegram_id = ?"
+          "SELECT brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE id = ? AND telegram_id = ?"
         ).bind(activeVehicleId, userId).first();
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
           const vehicleCardText = locale === "kk"
-            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
+            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", vin: "VIN нөмірі", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
             : locale === "en"
-            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "MILEAGE", edit: "To update the details, tap “✏️ Edit vehicle” below." }
-            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "ПРОБЕГ", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
+            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "MILEAGE", vin: "VIN", edit: "To update the details, tap “✏️ Edit vehicle” below." }
+            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "ПРОБЕГ", vin: "VIN", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
           const vehicleHtml = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
           const mileageText = car.mileage === null || car.mileage === undefined
             ? "—"
@@ -649,6 +649,7 @@ var worker_default = {
             "📅 <b>" + vehicleCardText.year + ":</b> " + vehicleHtml(car.year),
             "⚙️ <b>" + vehicleCardText.engine + ":</b> " + vehicleHtml(car.engine),
             "🧰 <b>" + vehicleCardText.volume + ":</b> " + vehicleHtml(car.engine_volume),
+            "🔎 <b>" + vehicleCardText.vin + ":</b> " + vehicleHtml(car.vin),
             "━━━━━━━━━━━━━━━━",
             "🧭 <b>" + vehicleCardText.mileage + "</b>",
             "<b>" + vehicleHtml(mileageText) + "</b>",
@@ -1210,11 +1211,11 @@ var worker_default = {
           } else if (state.step === "brand") {
             data.brand = text;
             await saveState("model", data);
-            reply = "\u0417\u0430\u043F\u0438\u0441\u0430\u043B \u043C\u0430\u0440\u043A\u0443: " + text + ".\n\u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u043C\u043E\u0434\u0435\u043B\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
+            reply = (locale === "kk" ? "Маркасы жазылды: " : locale === "en" ? "Make saved: " : "Записал марку: ") + text + (locale === "kk" ? ". Енді көлік моделін жазыңыз." : locale === "en" ? ". Now enter the vehicle model." : ". Теперь напиши модель автомобиля.");
           } else if (state.step === "model") {
             data.model = text;
             await saveState("year", data);
-            reply = "\u0425\u043E\u0440\u043E\u0448\u043E. \u0422\u0435\u043F\u0435\u0440\u044C \u043D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.";
+            reply = locale === "kk" ? "Жақсы. Көліктің шығарылған жылын жазыңыз. Мысалы: 2012." : locale === "en" ? "Great. Enter the vehicle year, for example 2012." : "Хорошо. Теперь напиши год выпуска автомобиля, например 2012.";
           } else if (state.step === "year") {
             const year = Number(text);
             if (!Number.isInteger(year) || year < 1900 || year > 2100) {
@@ -1222,12 +1223,12 @@ var worker_default = {
             } else {
               data.year = year;
               await saveState("engine", data);
-              reply = "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0442\u0438\u043F \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F: \u0431\u0435\u043D\u0437\u0438\u043D, \u0434\u0438\u0437\u0435\u043B\u044C, \u044D\u043B\u0435\u043A\u0442\u0440\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0438\u043B\u0438 \u0433\u0438\u0431\u0440\u0438\u0434\u043D\u044B\u0439.";
+              reply = locale === "kk" ? "Қозғалтқыш түрін жазыңыз: бензин, дизель, электр немесе гибрид." : locale === "en" ? "Enter the engine type: petrol, diesel, electric, or hybrid." : "Укажите тип двигателя: бензин, дизель, электрический или гибридный.";
             }
           } else if (state.step === "engine") {
             data.engine = text;
             await saveState("engine_volume", data);
-            reply = "\u0423\u043A\u0430\u0436\u0438 \u043E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F \u0432 \u043B\u0438\u0442\u0440\u0430\u0445, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4. \u0415\u0441\u043B\u0438 \u043D\u0435 \u0437\u043D\u0430\u0435\u0448\u044C, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
+            reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Білмесеңіз, «жоқ» деп жазыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, type “no”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, напиши «нет».";
           } else if (state.step === "engine_volume") {
             if (text.toLowerCase() === "\u043D\u0435\u0442") {
               data.engine_volume = null;
@@ -1243,16 +1244,37 @@ var worker_default = {
                 reply = "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.";
               }
             }
+
           } else if (state.step === "mileage") {
             const mileage = parseMileage(text);
             if (!Number.isInteger(mileage) || mileage < 0) {
-              reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u043E\u0432, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 185000.";
+              reply = locale === "kk" ? "Жүрісті километрмен бүтін сан түрінде жазыңыз. Мысалы: 185000." : locale === "en" ? "Enter mileage as a whole number in kilometres. Example: 185000." : "Напишите пробег целым числом километров, например 185000.";
             } else {
               data.mileage = mileage;
+              await saveState("vin", data);
+              reply = locale === "kk"
+                ? "🚘 VIN нөмірін енгізіңіз (17 таңба). Мысалы: 1HGCM82633A004352. Егер VIN жоқ болса, «⏭️ Өткізу» батырмасын басыңыз."
+                : locale === "en"
+                ? "🚘 Enter the 17-character VIN. Example: 1HGCM82633A004352. If you don't have it, tap “⏭️ Skip”."
+                : "🚘 Введите VIN из 17 символов. Например: 1HGCM82633A004352. Если VIN нет, нажмите «⏭️ Пропустить».";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "⏭️ Өткізу" : locale === "en" ? "⏭️ Skip" : "⏭️ Пропустить" }]], resize_keyboard: true };
+            }
+          } else if (state.step === "vin") {
+            const skipVin = text === "⏭️ Өткізу" || text === "⏭️ Skip" || text === "⏭️ Пропустить";
+            const vin = skipVin ? null : text.trim().replace(/[\s-]/g, "").toUpperCase();
+            if (!skipVin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+              reply = locale === "kk"
+                ? "VIN қате. 17 таңбадан тұратын кодты енгізіңіз (I, O, Q әріптерін қолданбаңыз) немесе «⏭️ Өткізу» батырмасын басыңыз."
+                : locale === "en"
+                ? "Invalid VIN. Enter exactly 17 characters (I, O and Q are not allowed), or tap “⏭️ Skip”."
+                : "Неверный VIN. Введите ровно 17 символов (буквы I, O и Q не допускаются) или нажмите «⏭️ Пропустить».";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "⏭️ Өткізу" : locale === "en" ? "⏭️ Skip" : "⏭️ Пропустить" }]], resize_keyboard: true };
+            } else {
+              data.vin = vin;
               if (data.mode === "add") {
                 const inserted = await env.DB.prepare(
-                  "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage) VALUES (?, ?, ?, ?, ?, ?, ?)"
-                ).bind(userId, data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage).run();
+                  "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage, vin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                ).bind(userId, data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, data.vin).run();
                 const newVehicleId = inserted.meta && inserted.meta.last_row_id;
                 if (!newVehicleId) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C ID \u043D\u043E\u0432\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.");
                 await env.DB.prepare(
@@ -1261,8 +1283,8 @@ var worker_default = {
               } else {
                 const vehicleIdToUpdate = data.vehicle_id || activeVehicleId;
                 const updated = await env.DB.prepare(
-                  "UPDATE vehicles SET brand = ?, model = ?, year = ?, engine = ?, engine_volume = ?, mileage = ? WHERE id = ? AND telegram_id = ?"
-                ).bind(data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, vehicleIdToUpdate, userId).run();
+                  "UPDATE vehicles SET brand = ?, model = ?, year = ?, engine = ?, engine_volume = ?, mileage = ?, vin = ? WHERE id = ? AND telegram_id = ?"
+                ).bind(data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, data.vin, vehicleIdToUpdate, userId).run();
                 if (!updated.meta || updated.meta.changes === 0) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430.");
                 const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).first();
                 if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km && data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 && Number(oil.oil_change_notified) === 0) {
@@ -1282,6 +1304,15 @@ var worker_default = {
                 "DELETE FROM user_states WHERE telegram_id = ?"
               ).bind(userId).run();
               reply = "\u0413\u043E\u0442\u043E\u0432\u043E! \u{1F699} \u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D.\n\n" + data.brand + " " + data.model + "\n\u0413\u043E\u0434: " + data.year + "\n\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: " + data.engine + "\n\u041E\u0431\u044A\u0451\u043C: " + (data.engine_volume === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : data.engine_volume + " \u043B") + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + data.mileage + " \u043A\u043C";
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = (locale === "kk" ? "Дайын! 🚘 Көлік сақталды." : locale === "en" ? "Done! 🚘 Vehicle saved." : "Готово! 🚘 Автомобиль сохранён.") +
+                "\n\n" + data.brand + " " + data.model +
+                "\n" + (locale === "kk" ? "Жылы: " : locale === "en" ? "Year: " : "Год: ") + data.year +
+                "\n" + (locale === "kk" ? "Қозғалтқыш: " : locale === "en" ? "Engine: " : "Двигатель: ") + data.engine +
+                "\n" + (locale === "kk" ? "Көлемі: " : locale === "en" ? "Capacity: " : "Объём: ") + (data.engine_volume === null ? "—" : data.engine_volume + " L") +
+                "\n" + (locale === "kk" ? "Жүріс: " : locale === "en" ? "Mileage: " : "Пробег: ") + data.mileage + (locale === "en" ? " km" : " км") +
+                "\nVIN: " + (data.vin || "—");
+              keyboard = vehiclesKeyboard;
             }
           } else if (state.step === "service_name") {
             data.service_name = text;
