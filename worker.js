@@ -380,7 +380,13 @@ var worker_default = {
         keyboard = mainKeyboard;
       } else if (text === "\u{1F310} \u042F\u0437\u044B\u043A") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
-        reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
+        const languageName = locale === "kk" ? "Қазақша" : locale === "en" ? "English" : "Русский";
+        reply = locale === "kk"
+          ? "🌐 ТІЛДІ ТАҢДАУ\n\nҚолданба тілін өзіңізге ыңғайлы етіп өзгертіңіз.\n\n✓ Қазіргі тіл: " + languageName + "\n\nТөмендегі тізімнен қажетті тілді таңдаңыз. Таңдауыңыз автоматты түрде сақталады."
+          : locale === "en"
+          ? "🌐 CHOOSE YOUR LANGUAGE\n\nSet the app language to the one you prefer.\n\n✓ Current language: " + languageName + "\n\nSelect your preferred language below. Your choice will be saved automatically."
+          : "🌐 ВЫБОР ЯЗЫКА\n\nВыберите язык, на котором вам удобнее пользоваться помощником.\n\n✓ Текущий язык: " + languageName + "\n\nНажмите на нужный язык ниже. Выбор сохранится автоматически.";
+        replyPhoto = "https://www.e-kern.com/fileadmin/user_upload/Images_Allgemein/Kacheln/Uebersetzungsprozesse_900x755px.jpg";
         keyboard = languageKeyboard;
       } else if (text === "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
