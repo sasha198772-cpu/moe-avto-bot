@@ -562,7 +562,32 @@ var worker_default = {
           "SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE id = ? AND telegram_id = ?"
         ).bind(activeVehicleId, userId).first();
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
-          reply = "\u{1F697} \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C:\n\n\u041C\u0430\u0440\u043A\u0430: " + (car.brand || "\u2014") + "\n\u041C\u043E\u0434\u0435\u043B\u044C: " + (car.model || "\u2014") + "\n\u0413\u043E\u0434: " + (car.year || "\u2014") + "\n\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: " + (car.engine || "\u2014") + "\n\u041E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F: " + (car.engine_volume === null ? "\u2014" : car.engine_volume) + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + (car.mileage === null ? "\u2014" : car.mileage + " \u043A\u043C") + "\n\n\u0427\u0442\u043E\u0431\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435, \u043D\u0430\u0436\u043C\u0438 \xAB\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
+          const vehicleHtml = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const vehicleText = locale === "kk"
+            ? { title: "🚘 СІЗДІҢ КӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы ақпарат", brand: "Маркасы мен моделі", year: "Шыққан жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "Ағымдағы жүріс", edit: "Деректерді өзгерту үшін төмендегі батырманы басыңыз." }
+            : locale === "en"
+            ? { title: "🚘 YOUR VEHICLE", subtitle: "Details of your active vehicle", brand: "Make and model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "Current mileage", edit: "To update these details, use the button below." }
+            : { title: "🚘 ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка и модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "Текущий пробег", edit: "Чтобы изменить данные, нажмите кнопку ниже." };
+          const mileageValue = car.mileage === null || car.mileage === undefined
+            ? "—"
+            : Number(car.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км");
+          reply = [
+            "<b>" + vehicleText.title + "</b>",
+            "<i>" + vehicleText.subtitle + "</i>",
+            "━━━━━━━━━━━━━━━━━━",
+            "🚗 <b>" + vehicleHtml(vehicleText.brand) + "</b>",
+            "<b>" + vehicleHtml((car.brand || "—") + " " + (car.model || "")).trim() + "</b>",
+            "📅 " + vehicleHtml(vehicleText.year) + ": <b>" + vehicleHtml(car.year) + "</b>",
+            "⚙️ " + vehicleHtml(vehicleText.engine) + ": <b>" + vehicleHtml(car.engine) + "</b>",
+            "🧰 " + vehicleHtml(vehicleText.volume) + ": <b>" + vehicleHtml(car.engine_volume === null || car.engine_volume === undefined ? "—" : car.engine_volume) + "</b>",
+            "━━━━━━━━━━━━━━━━━━",
+            "🛣️ <b>" + vehicleHtml(vehicleText.mileage) + "</b>",
+            "<b>" + vehicleHtml(mileageValue) + "</b>",
+            "",
+            "<i>" + vehicleHtml(vehicleText.edit) + "</i>"
+          ].join("\n");
+          replyParseMode = "HTML";
+          replyPhoto = "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1600&q=80";
         } else if (car) {
           await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
           reply = "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u044F\u0435\u043C \u0434\u0430\u043D\u043D\u044B\u0435 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
