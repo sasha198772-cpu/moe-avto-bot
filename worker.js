@@ -430,7 +430,7 @@ var worker_default = {
           "💳 " + profileText.expenses + ": " + Number(expenseCount?.total || 0) + "\n" +
           "🔧 " + profileText.maintenance + ": " + Number(maintenanceCount?.total || 0) + "\n" +
           "📄 " + profileText.documents + ": " + Number(documentCount?.total || 0);
-        replyPhoto = "https://africacapitalwatch.com/assets/uploads/journalists/8f84d805-5ba5-4ea5-a59e-5a38ac9cd0fd.jpg?v=3038d85d";
+        replyPhoto = "https://images.unsplash.com/photo-1706493339271-87137fe71300?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDM3fHx8ZW58MHx8fHx8&ixlib=rb-4.1.0&q=60&w=1600";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043C\u043E\u0438 \u0434\u0430\u043D\u043D\u044B\u0435") {
         await saveState("account_delete_confirm", {});
