@@ -828,7 +828,8 @@ var worker_default = {
             ? "📁 VEHICLE DOCUMENTS\n\nKeep your important vehicle paperwork neatly organized in one place.\n\n🛡️ Insurance policy\n📄 Registration certificate\n🔍 Inspection certificate\n🪪 Driving licence\n\n⏳ Keep an eye on every expiry date."
             : "📁 ДОКУМЕНТЫ АВТОМОБИЛЯ\n\nВсе важные документы автомобиля — в одном удобном месте.\n\n🛡️ Страховой полис\n📄 Свидетельство о регистрации\n🔍 Техосмотр\n🪪 Водительское удостоверение\n\n⏳ Следи за сроками действия и ничего не упускай.";
         replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
-        keyboard = documentsKeyboard;      } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442") {
+        keyboard = documentsKeyboard;
+      } else if (text === "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442") {
         await saveState("document_type", {});
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.";
         keyboard = documentTypeKeyboard;
@@ -873,7 +874,8 @@ var worker_default = {
               : "━━━━━━━━━━━━━━\n📂 Здесь показаны документы выбранного автомобиля.";
         }
         replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
-        keyboard = documentsKeyboard;      } else {
+        keyboard = documentsKeyboard;
+      } else {
         const state = await env.DB.prepare(
           "SELECT step, data FROM user_states WHERE telegram_id = ?"
         ).bind(userId).first();
