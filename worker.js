@@ -125,7 +125,8 @@ var worker_default = {
         "registration": ["\u{1F4C4} \u041A\u04E9\u043B\u0456\u043A \u0442\u0456\u0440\u043A\u0435\u0443 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F", "\u{1F4C4} Vehicle registration"],
         "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"],
         "support": ["📩 Әзірлеушімен байланысу", "📩 Связаться с разработчиком", "📩 Contact developer"],
-        "my_support": ["📂 Менің өтініштерім", "📂 Мои обращения", "📂 My tickets"]
+        "my_support": ["📂 Менің өтініштерім", "📂 Мои обращения", "📂 My tickets"],
+        "admin_support": ["🛠 Өтініштер (әкімші)", "🛠 Обращения", "🛠 Support inbox"]
       };
       const label = /* @__PURE__ */ __name2((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
       const actionByLabel = /* @__PURE__ */ new Map();
@@ -169,7 +170,8 @@ var worker_default = {
         registration: "\u{1F4C4} \u0422\u0435\u0445\u043F\u0430\u0441\u043F\u043E\u0440\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F",
         license: "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435",
         support: "📩 Связаться с разработчиком",
-        my_support: "📂 Мои обращения"
+        my_support: "📂 Мои обращения",
+        admin_support: "🛠 Обращения"
       };
       let text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
       const answerAliases = /* @__PURE__ */ new Map([
@@ -221,22 +223,23 @@ var worker_default = {
           [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
           [{ text: label("maintenance") }, { text: label("expenses") }],
           [{ text: label("reminders") }, { text: label("documents") }],
-          [{ text: label("mileage") }, { text: label("settings") }],
-          [{ text: label("support") }, { text: label("my_support") }]
+          [{ text: label("mileage") }, { text: label("settings") }]
         ],
         resize_keyboard: true
       };
-      if (String(userId) === String(env.ADMIN_TELEGRAM_ID || "")) mainKeyboard.keyboard.push([{ text: "🛠 Обращения" }]);
       const settingsKeyboard = {
         keyboard: [
           [{ text: label("language") }],
           [{ text: label("profile") }],
           [{ text: label("delete_account") }],
           [{ text: label("delete_vehicle") }],
-          [{ text: label("back") }]
+          [{ text: label("support") }],
+          [{ text: label("my_support") }]
         ],
         resize_keyboard: true
       };
+      if (String(userId) === String(env.ADMIN_TELEGRAM_ID || "")) settingsKeyboard.keyboard.push([{ text: label("admin_support") }]);
+      settingsKeyboard.keyboard.push([{ text: label("back") }]);
       const languageKeyboard = {
         keyboard: [
           [{ text: "\u{1F1F0}\u{1F1FF} \u049A\u0430\u0437\u0430\u049B\u0448\u0430" }],
@@ -430,11 +433,9 @@ var worker_default = {
           [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
           [{ text: label("maintenance") }, { text: label("expenses") }],
           [{ text: label("reminders") }, { text: label("documents") }],
-          [{ text: label("mileage") }, { text: label("settings") }],
-          [{ text: label("support") }, { text: label("my_support") }]
+          [{ text: label("mileage") }, { text: label("settings") }]
         ];
-        if (String(userId) === String(env.ADMIN_TELEGRAM_ID || "")) mainKeyboard.keyboard.push([{ text: "🛠 Обращения" }]);
-        await env.DB.prepare(
+          await env.DB.prepare(
           "INSERT INTO user_preferences (telegram_id, language, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET language = excluded.language, updated_at = CURRENT_TIMESTAMP"
         ).bind(userId, language).run();
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
