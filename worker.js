@@ -102,6 +102,7 @@ var worker_default = {
         "settings": ["\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440", "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", "\u2699\uFE0F Settings"],
         "profile": ["\u{1F464} \u041C\u0435\u043D\u0456\u04A3 \u043F\u0440\u043E\u0444\u0438\u043B\u0456\u043C", "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C", "\u{1F464} My profile"],
         "delete_account": ["\u{1F5D1} \u0414\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0456\u043C\u0434\u0456 \u0436\u043E\u044E", "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043C\u043E\u0438 \u0434\u0430\u043D\u043D\u044B\u0435", "\u{1F5D1} Delete my data"],
+        "delete_vehicle": ["\u{1F697} \u041A\u04E9\u043B\u0456\u043A\u0442\u0456 \u0436\u043E\u044E", "\u{1F697} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F697} Delete vehicle"],
         "back": ["\u2B05\uFE0F \u0411\u0430\u0441\u0442\u044B \u043C\u04D9\u0437\u0456\u0440", "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E", "\u2B05\uFE0F Main menu"],
         "add_service": ["\u2795 \u049A\u044B\u0437\u043C\u0435\u0442 \u049B\u043E\u0441\u0443", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435", "\u2795 Add service"],
         "service_history": ["\u{1F4D6} \u049A\u044B\u0437\u043C\u0435\u0442 \u0442\u0430\u0440\u0438\u0445\u044B", "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F", "\u{1F4D6} Service history"],
@@ -143,6 +144,7 @@ var worker_default = {
         settings: "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
         profile: "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C",
         delete_account: "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043C\u043E\u0438 \u0434\u0430\u043D\u043D\u044B\u0435",
+        delete_vehicle: "\u{1F697} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C",
         back: "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E",
         add_service: "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435",
         service_history: "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F",
@@ -224,6 +226,7 @@ var worker_default = {
           [{ text: label("language") }],
           [{ text: label("profile") }],
           [{ text: label("delete_account") }],
+          [{ text: label("delete_vehicle") }],
           [{ text: label("back") }]
         ],
         resize_keyboard: true
@@ -402,6 +405,17 @@ var worker_default = {
         await saveState("account_delete_confirm", {});
         reply = locale === "kk" ? "\u26A0\uFE0F \u0422\u0430\u043D\u0434\u0430\u0493\u0430\u043D \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u044B\u04A3\u044B\u0437\u0434\u044B \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0434\u0456 \u0436\u043E\u044E\u0493\u0430 \u0448\u044B\u043D\u0434\u0430\u043F \u0442\u04B1\u0440\u0441\u044B\u0437 \u0431\u0430? \u0411\u04B1\u043B \u04D9\u0440\u0435\u043A\u0435\u0442\u0442\u0456 \u043A\u0435\u0439\u0456\u043D \u049B\u0430\u0439\u0442\u0430\u0440\u0443 \u043C\u04AF\u043C\u043A\u0456\u043D \u0435\u043C\u0435\u0441. \u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB, \u0431\u0430\u0441 \u0442\u0430\u0440\u0442\u0443 \u04AF\u0448\u0456\u043D \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? "\u26A0\uFE0F Are you sure you want to delete your account and all associated data? This cannot be undone. Reply \"yes\" to confirm or \"no\" to cancel." : "\u26A0\uFE0F Ты действительно хочешь удалить свой аккаунт и все связанные с ним данные? Это действие нельзя отменить. Напиши «да» для подтверждения или «нет» для отмены.";
         keyboard = settingsKeyboard;
+      } else if (text === "\u{1F697} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
+        const ownedVehicles = await env.DB.prepare("SELECT id, brand, model, year FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all();
+        const choices = (ownedVehicles.results || []).map((vehicle, index) => ({ id: Number(vehicle.id), label: (index + 1) + ". " + [vehicle.brand, vehicle.model].filter(Boolean).join(" ") + (vehicle.year ? " (" + vehicle.year + ")" : "") }));
+        if (choices.length === 0) {
+          reply = locale === "kk" ? "\u0416\u043E\u044E \u04AF\u0448\u0456\u043D \u043A\u04E9\u043B\u0456\u043A \u0436\u043E\u049B." : locale === "en" ? "There are no vehicles to delete." : "У тебя нет автомобилей для удаления.";
+          keyboard = settingsKeyboard;
+        } else {
+          await saveState("vehicle_delete_select", { vehicles: choices });
+          reply = locale === "kk" ? "\u049A\u0430\u0439 \u043A\u04E9\u043B\u0456\u043A\u0442\u0456 \u0436\u043E\u044E \u043A\u0435\u0440\u0435\u043A? \u0422\u04D9\u043D\u0434\u0430\u043B\u0493\u0430\u043D \u043A\u04E9\u043B\u0456\u043A \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0430\u0434\u044B." : locale === "en" ? "Which vehicle do you want to delete? The selected vehicle and all its related records will be permanently deleted." : "Какой автомобиль удалить? Выбранный автомобиль и все связанные с ним записи будут удалены безвозвратно.";
+          keyboard = { keyboard: choices.map(choice => [{ text: choice.label }]).concat([[{ text: label("back") }]]), resize_keyboard: true };
+        }
       } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433", "\u0434\u0430", "\u043D\u0435\u0442"].includes(text) && !(await env.DB.prepare("SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage')").bind(userId).first())) {
         reply = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0434\u043E\u0431\u0430\u0432\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         keyboard = vehiclesKeyboard;
@@ -838,7 +852,61 @@ var worker_default = {
         ).bind(userId).first();
         if (state) {
           const data = JSON.parse(state.data || "{}");
-          if (state.step === "account_delete_confirm") {
+          if (state.step === "vehicle_delete_select") {
+            const choice = (data.vehicles || []).find(item => item.label === text);
+            if (text === "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E" || text.toLowerCase() === "\u043D\u0435\u0442") {
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = locale === "kk" ? "\u0416\u043E\u044E \u0431\u043E\u043B\u0434\u044B\u0440\u044B\u043B\u0434\u044B." : locale === "en" ? "Vehicle deletion cancelled." : "Удаление автомобиля отменено.";
+              keyboard = settingsKeyboard;
+            } else if (choice) {
+              const owned = await env.DB.prepare("SELECT id, brand, model, year FROM vehicles WHERE id = ? AND telegram_id = ?").bind(choice.id, userId).first();
+              if (!owned) {
+                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                reply = locale === "kk" ? "\u041A\u04E9\u043B\u0456\u043A \u0442\u0430\u0431\u044B\u043B\u043C\u0430\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u04A3\u044B\u0437." : locale === "en" ? "Vehicle not found. Please start again." : "Автомобиль не найден. Начни заново.";
+                keyboard = settingsKeyboard;
+              } else {
+                await saveState("vehicle_delete_confirm", { vehicle_id: Number(owned.id) });
+                reply = locale === "kk" ? "\u26A0\uFE0F " + [owned.brand, owned.model, owned.year].filter(Boolean).join(" ") + " \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0430\u0434\u044B. \u0411\u04B1\u043B \u04D9\u0440\u0435\u043A\u0435\u0442\u0442\u0456 \u043A\u0435\u0439\u0456\u043D \u049B\u0430\u0439\u0442\u0430\u0440\u0443 \u043C\u04AF\u043C\u043A\u0456\u043D \u0435\u043C\u0435\u0441. \u0420\u0430\u0441\u0442\u0430\u0439\u0441\u044B\u0437 \u0431\u0430?" : locale === "en" ? "\u26A0\uFE0F Delete " + [owned.brand, owned.model, owned.year].filter(Boolean).join(" ") + " and all its related records permanently? This cannot be undone. Reply yes to confirm or no to cancel." : "\u26A0\uFE0F Удалить " + [owned.brand, owned.model, owned.year].filter(Boolean).join(" ") + " и все связанные с ним записи безвозвратно? Это действие нельзя отменить. Напиши «да» для подтверждения или «нет» для отмены.";
+                keyboard = { keyboard: [[{ text: locale === "kk" ? "\u0418\u04D9" : locale === "en" ? "Yes" : "Да" }, { text: locale === "kk" ? "\u0416\u043E\u049B" : locale === "en" ? "No" : "Нет" }], [{ text: label("back") }]], resize_keyboard: true };
+              }
+            } else {
+              reply = locale === "kk" ? "\u0422\u0456\u0437\u0456\u043C\u0434\u0435\u0433\u0456 \u043A\u04E9\u043B\u0456\u043A \u043D\u04E9\u043C\u0456\u0440\u0456\u043D \u0436\u0456\u0431\u0435\u0440\u0456\u04A3\u0456\u0437." : locale === "en" ? "Choose a vehicle from the list or cancel." : "Выбери автомобиль из списка или отмени удаление.";
+              keyboard = { keyboard: (data.vehicles || []).map(item => [{ text: item.label }]).concat([[{ text: label("back") }]]), resize_keyboard: true };
+            }
+          } else if (state.step === "vehicle_delete_confirm") {
+            if (text.toLowerCase() === "\u0434\u0430") {
+              const vehicleId = Number(data.vehicle_id);
+              const target = await env.DB.prepare("SELECT id FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleId, userId).first();
+              if (!target) {
+                reply = locale === "kk" ? "\u041A\u04E9\u043B\u0456\u043A \u0431\u04B1\u0440\u044B\u043D \u0436\u043E\u0439\u044B\u043B\u0493\u0430\u043D." : locale === "en" ? "This vehicle has already been deleted." : "Этот автомобиль уже удалён.";
+              } else {
+                const activeLink = await env.DB.prepare("SELECT vehicle_id FROM user_active_vehicle WHERE telegram_id = ?").bind(userId).first();
+                const wasActive = activeLink && Number(activeLink.vehicle_id) === vehicleId;
+                await env.DB.batch([
+                  env.DB.prepare("DELETE FROM expenses WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
+                  env.DB.prepare("DELETE FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
+                  env.DB.prepare("DELETE FROM reminders WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
+                  env.DB.prepare("DELETE FROM documents WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
+                  env.DB.prepare("DELETE FROM user_active_vehicle WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
+                  env.DB.prepare("DELETE FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleId, userId)
+                ]);
+                if (wasActive) {
+                  const nextVehicle = await env.DB.prepare("SELECT id FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1").bind(userId).first();
+                  if (nextVehicle) await env.DB.prepare("INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id").bind(userId, nextVehicle.id).run();
+                }
+                reply = locale === "kk" ? "\u2705 \u041A\u04E9\u043B\u0456\u043A \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B." : locale === "en" ? "\u2705 Vehicle and all related records have been permanently deleted." : "\u2705 Автомобиль и все связанные с ним записи удалены.";
+              }
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              keyboard = settingsKeyboard;
+            } else if (text.toLowerCase() === "\u043D\u0435\u0442" || text === "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E") {
+              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              reply = locale === "kk" ? "\u0416\u043E\u044E \u0431\u043E\u043B\u0434\u044B\u0440\u044B\u043B\u0434\u044B. \u0414\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0441\u0430\u049B\u0442\u0430\u043B\u0434\u044B." : locale === "en" ? "Deletion cancelled. No data was changed." : "Удаление отменено. Данные сохранены.";
+              keyboard = settingsKeyboard;
+            } else {
+              reply = locale === "kk" ? "\u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \u00AB\u0418\u04D9\u00BB \u043D\u0435\u043C\u0435\u0441\u0435 \u00AB\u0416\u043E\u049B\u00BB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? "Reply yes to confirm or no to cancel." : "Напиши «да» для подтверждения или «нет» для отмены.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "\u0418\u04D9" : locale === "en" ? "Yes" : "Да" }, { text: locale === "kk" ? "\u0416\u043E\u049B" : locale === "en" ? "No" : "Нет" }], [{ text: label("back") }]], resize_keyboard: true };
+            }
+          } else if (state.step === "account_delete_confirm") {
             if (text.toLowerCase() === "\u0434\u0430") {
               await env.DB.batch([
                 env.DB.prepare("DELETE FROM expenses WHERE telegram_id = ?").bind(userId),
