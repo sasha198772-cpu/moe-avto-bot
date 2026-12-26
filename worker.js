@@ -854,7 +854,7 @@ var worker_default = {
               ]);
               reply = locale === "kk" ? "\u2705 \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D /start \u0436\u0456\u0431\u0435\u0440\u0456\u04A3\u0456\u0437." : locale === "en" ? "\u2705 Your account and all associated data have been deleted. Send /start to use the bot again." : "\u2705 Твой аккаунт и все связанные данные удалены. Чтобы начать заново, отправь /start.";
               keyboard = languageKeyboard;
-            } else if (text.toLowerCase() === "\u043D\u0435\u0442") {
+            } else if (["нет", "жоқ", "no"].includes(text.trim().toLowerCase())) {
               await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
               reply = locale === "kk" ? "\u0416\u043E\u044E \u0442\u043E\u049B\u0442\u0430\u0442\u044B\u043B\u0434\u044B. \u0414\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0456\u04A3\u0456\u0437 \u0441\u0430\u049B\u0442\u0430\u043B\u0434\u044B." : locale === "en" ? "Deletion cancelled. Your data is unchanged." : "Удаление отменено. Данные сохранены.";
               keyboard = settingsKeyboard;
@@ -1219,7 +1219,7 @@ var worker_default = {
           } else if (state.step === "year") {
             const year = Number(text);
             if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-              reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u0433\u043E\u0434 \u0432\u044B\u043F\u0443\u0441\u043A\u0430 \u0446\u0438\u0444\u0440\u0430\u043C\u0438, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2012.";
+              reply = locale === "kk" ? "Шығарылған жылын санмен жазыңыз. Мысалы: 2012." : locale === "en" ? "Enter the vehicle year using digits. Example: 2012." : "Напишите год выпуска цифрами, например 2012.";
             } else {
               data.year = year;
               await saveState("engine", data);
@@ -1233,11 +1233,11 @@ var worker_default = {
             if (text.toLowerCase() === "\u043D\u0435\u0442") {
               data.engine_volume = null;
               await saveState("mileage", data);
-              reply = "\u041A\u0430\u043A\u043E\u0439 \u0441\u0435\u0439\u0447\u0430\u0441 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F? \u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0438\u0441\u043B\u043E \u0432 \u043A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0445.";
+              reply = locale === "kk" ? "Көліктің қазіргі жүрісін километрмен жазыңыз." : locale === "en" ? "Enter the vehicle’s current mileage in kilometres." : "Какой сейчас пробег автомобиля? Напиши число в километрах.";
             } else {
               const volume = Number(text.replace(",", "."));
               if (!Number.isFinite(volume) || volume < 0 || volume > 20) {
-                reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043E\u0431\u044A\u0451\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 2.4, \u0438\u043B\u0438 \u0441\u043B\u043E\u0432\u043E \xAB\u043D\u0435\u0442\xBB.";
+                reply = locale === "kk" ? "Көлемді санмен жазыңыз, мысалы 2.4. Белгісіз болса, «жоқ» деп жазыңыз." : locale === "en" ? "Enter the capacity as a number, e.g. 2.4. If unknown, type “no”." : "Напишите объём числом, например 2.4, или слово «нет».";
               } else {
                 data.engine_volume = volume;
                 await saveState("mileage", data);
