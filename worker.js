@@ -93,6 +93,9 @@ var worker_default = {
         "switch_vehicle": ["\u{1F504} \u041A\u04E9\u043B\u0456\u043A\u0442\u0456 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} Switch vehicle"],
         "add_vehicle": ["\u2795 \u041A\u04E9\u043B\u0456\u043A \u049B\u043E\u0441\u0443", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 Add vehicle"],
         "edit_vehicle": ["\u270F\uFE0F \u041A\u04E9\u043B\u0456\u043A\u0442\u0456 \u04E9\u0437\u0433\u0435\u0440\u0442\u0443", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F Edit vehicle"],
+        "vehicle_photo": ["📸 Көлік фотосы", "📸 Фото автомобиля", "📸 Vehicle photo"],
+        "vehicle_photo_upload": ["📤 Фото жүктеу/өзгерту", "📤 Загрузить/заменить фото", "📤 Upload/change photo"],
+        "vehicle_photo_delete": ["🗑 Фотоны өшіру", "🗑 Удалить фото", "🗑 Delete photo"],
         "maintenance": ["\u{1F527} \u049A\u044B\u0437\u043C\u0435\u0442 \u043A\u04E9\u0440\u0441\u0435\u0442\u0443", "\u{1F527} \u041E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435", "\u{1F527} Maintenance"],
         "expenses": ["\u{1F4B0} \u0428\u044B\u0493\u044B\u043D\u0434\u0430\u0440", "\u{1F4B0} \u0420\u0430\u0441\u0445\u043E\u0434\u044B", "\u{1F4B0} Expenses"],
         "reminders": ["\u23F0 \u0415\u0441\u043A\u0435 \u0441\u0430\u043B\u0493\u044B\u0448\u0442\u0430\u0440", "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F", "\u23F0 Reminders"],
@@ -138,6 +141,9 @@ var worker_default = {
         switch_vehicle: "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C",
         add_vehicle: "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C",
         edit_vehicle: "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C",
+        vehicle_photo: "📸 Фото автомобиля",
+        vehicle_photo_upload: "📤 Загрузить/заменить фото",
+        vehicle_photo_delete: "🗑 Удалить фото",
         maintenance: "\u{1F527} \u041E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435",
         expenses: "\u{1F4B0} \u0420\u0430\u0441\u0445\u043E\u0434\u044B",
         reminders: "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F",
@@ -219,11 +225,11 @@ var worker_default = {
       const activeVehicleId = activeVehicle ? Number(activeVehicle.id) : null;
       const mainKeyboard = {
         keyboard: [
-          [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
-          [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+          [{ text: label("my_vehicle") }],
           [{ text: label("maintenance") }, { text: label("expenses") }],
           [{ text: label("reminders") }, { text: label("documents") }],
-          [{ text: label("mileage") }, { text: label("settings") }]
+          [{ text: label("mileage") }],
+          [{ text: label("settings") }]
         ],
         resize_keyboard: true
       };
@@ -251,8 +257,17 @@ var worker_default = {
       };
       const vehiclesKeyboard = {
         keyboard: [
-          [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
-          [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+          [{ text: label("switch_vehicle") }, { text: label("add_vehicle") }],
+          [{ text: label("edit_vehicle") }],
+          [{ text: label("vehicle_photo") }],
+          [{ text: label("back") }]
+        ],
+        resize_keyboard: true
+      };
+      const vehiclePhotoKeyboard = {
+        keyboard: [
+          [{ text: label("vehicle_photo_upload") }],
+          [{ text: label("vehicle_photo_delete") }],
           [{ text: label("back") }]
         ],
         resize_keyboard: true
@@ -421,7 +436,26 @@ var worker_default = {
       let keyboard = mainKeyboard;
       let replyParseMode = null;
       let replyPhoto = null;
-      if (!language && text === "/start") {
+      if (message.photo && message.photo.length) {
+        const uploadState = await env.DB.prepare("SELECT step, data FROM user_states WHERE telegram_id = ?").bind(userId).first();
+        if (uploadState && uploadState.step === "vehicle_photo_upload") {
+          const uploadData = JSON.parse(uploadState.data || "{}");
+          const targetVehicleId = Number(uploadData.vehicle_id);
+          const ownedVehicle = await env.DB.prepare("SELECT id FROM vehicles WHERE id = ? AND telegram_id = ?").bind(targetVehicleId, userId).first();
+          if (!ownedVehicle) {
+            reply = locale === "kk" ? "Белсенді көлік табылмады. Қайтадан бастаңыз." : locale === "en" ? "Vehicle not found. Please try again." : "Автомобиль не найден. Попробуй начать заново.";
+          } else {
+            const largestPhoto = message.photo[message.photo.length - 1];
+            await env.DB.prepare("INSERT INTO vehicle_photos (vehicle_id, telegram_id, file_id) VALUES (?, ?, ?) ON CONFLICT(vehicle_id) DO UPDATE SET telegram_id = excluded.telegram_id, file_id = excluded.file_id, updated_at = CURRENT_TIMESTAMP").bind(targetVehicleId, userId, largestPhoto.file_id).run();
+            reply = locale === "kk" ? "✅ Көлік фотосы сақталды!" : locale === "en" ? "✅ Vehicle photo saved!" : "✅ Фотография автомобиля сохранена!";
+          }
+          await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+          keyboard = vehiclesKeyboard;
+        } else {
+          reply = locale === "kk" ? "Алдымен «📸 Көлік фотосы» бөлімін ашыңыз." : locale === "en" ? "First open the “📸 Vehicle photo” section." : "Сначала открой раздел «📸 Фото автомобиля».";
+          keyboard = vehiclesKeyboard;
+        }
+      } else if (!language && text === "/start") {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
         keyboard = languageKeyboard;
@@ -429,11 +463,11 @@ var worker_default = {
         language = text === "\u{1F1F0}\u{1F1FF} \u049A\u0430\u0437\u0430\u049B\u0448\u0430" ? "kk" : text === "\u{1F1EC}\u{1F1E7} English" ? "en" : "ru";
         locale = language;
         mainKeyboard.keyboard = [
-          [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
-          [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+          [{ text: label("my_vehicle") }],
           [{ text: label("maintenance") }, { text: label("expenses") }],
           [{ text: label("reminders") }, { text: label("documents") }],
-          [{ text: label("mileage") }, { text: label("settings") }]
+          [{ text: label("mileage") }],
+          [{ text: label("settings") }]
         ];
         await env.DB.prepare(
           "INSERT INTO user_preferences (telegram_id, language, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET language = excluded.language, updated_at = CURRENT_TIMESTAMP"
@@ -825,7 +859,38 @@ var worker_default = {
         replyParseMode = "HTML";
         keyboard = vehiclesKeyboard;
         replyPhoto = "https://images.unsplash.com/photo-1724282199962-13001cc8a74c?auto=format&fit=crop&fm=jpg&w=1600&q=80";
-      } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
+      } else if (text === canonicalByAction.vehicle_photo) {
+        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        if (!activeVehicleId) {
+          reply = locale === "kk" ? "Алдымен көлік қосыңыз." : locale === "en" ? "Add a vehicle first." : "Сначала добавь автомобиль.";
+        } else {
+          const savedPhoto = await env.DB.prepare("SELECT file_id FROM vehicle_photos WHERE vehicle_id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+          reply = savedPhoto
+            ? (locale === "kk" ? "📸 Көлік фотосы сақталған. Оны ауыстыруға немесе өшіруге болады." : locale === "en" ? "📸 A vehicle photo is saved. You can replace or delete it." : "📸 Фотография автомобиля уже загружена. Её можно заменить или удалить.")
+            : (locale === "kk" ? "📸 Бұл көлікке фото әлі жүктелмеген." : locale === "en" ? "📸 No photo has been uploaded for this vehicle yet." : "📸 Для этого автомобиля фотография ещё не загружена.");
+          if (savedPhoto) replyPhoto = savedPhoto.file_id;
+        }
+        keyboard = vehiclePhotoKeyboard;
+      } else if (text === canonicalByAction.vehicle_photo_upload) {
+        if (!activeVehicleId) {
+          reply = locale === "kk" ? "Алдымен көлік қосыңыз." : locale === "en" ? "Add a vehicle first." : "Сначала добавь автомобиль.";
+          keyboard = vehiclesKeyboard;
+        } else {
+          await saveState("vehicle_photo_upload", { vehicle_id: activeVehicleId });
+          reply = locale === "kk" ? "📸 Көлігіңіздің фотосын жіберіңіз. Галереядан таңдауға немесе камерамен түсіруге болады. Болдырмау үшін /cancel жіберіңіз." : locale === "en" ? "📸 Send a photo of your vehicle. Choose it from your gallery or take a new one. Send /cancel to stop." : "📸 Отправь фотографию своего автомобиля. Можно выбрать из галереи или сделать снимок камерой. Для отмены отправь /cancel.";
+          keyboard = { keyboard: [[{ text: "/cancel" }]], resize_keyboard: true };
+        }
+      } else if (text === canonicalByAction.vehicle_photo_delete) {
+        if (!activeVehicleId) {
+          reply = locale === "kk" ? "Алдымен көлік қосыңыз." : locale === "en" ? "Add a vehicle first." : "Сначала добавь автомобиль.";
+        } else {
+          const removed = await env.DB.prepare("DELETE FROM vehicle_photos WHERE vehicle_id = ? AND telegram_id = ?").bind(activeVehicleId, userId).run();
+          reply = removed.meta && removed.meta.changes > 0
+            ? (locale === "kk" ? "🗑 Көлік фотосы өшірілді." : locale === "en" ? "🗑 Vehicle photo deleted." : "🗑 Фотография автомобиля удалена.")
+            : (locale === "kk" ? "Бұл көлікте сақталған фото жоқ." : locale === "en" ? "This vehicle has no saved photo." : "У этого автомобиля нет сохранённой фотографии.");
+        }
+        keyboard = vehiclePhotoKeyboard;
+      } else if (text === canonicalByAction.my_vehicle || text === canonicalByAction.edit_vehicle) {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const car = await env.DB.prepare(
           "SELECT brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE id = ? AND telegram_id = ?"
@@ -857,7 +922,8 @@ var worker_default = {
             vehicleCardText.edit
           ].join("\n");
           replyParseMode = "HTML";
-          replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
+          const savedVehiclePhoto = await env.DB.prepare("SELECT file_id FROM vehicle_photos WHERE vehicle_id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+          replyPhoto = savedVehiclePhoto?.file_id || "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else if (car) {
           await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
           const editVehicleText = locale === "kk"
@@ -880,7 +946,8 @@ var worker_default = {
             "↩️ " + editVehicleText.cancel
           ].join("\n");
           replyParseMode = "HTML";
-          replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
+          const savedVehiclePhoto = await env.DB.prepare("SELECT file_id FROM vehicle_photos WHERE vehicle_id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+          replyPhoto = savedVehiclePhoto?.file_id || "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else {
           reply = "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         }
@@ -1216,6 +1283,7 @@ var worker_default = {
                   env.DB.prepare("DELETE FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
                   env.DB.prepare("DELETE FROM reminders WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
                   env.DB.prepare("DELETE FROM documents WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
+                  env.DB.prepare("DELETE FROM vehicle_photos WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
                   env.DB.prepare("DELETE FROM user_active_vehicle WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
                   env.DB.prepare("DELETE FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleId, userId)
                 ]);
@@ -1242,6 +1310,7 @@ var worker_default = {
                 env.DB.prepare("DELETE FROM maintenance WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM documents WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM reminders WHERE telegram_id = ?").bind(userId),
+                env.DB.prepare("DELETE FROM vehicle_photos WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM user_active_vehicle WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM vehicles WHERE telegram_id = ?").bind(userId),
                 env.DB.prepare("DELETE FROM vehicles_old WHERE telegram_id = ?").bind(userId),
