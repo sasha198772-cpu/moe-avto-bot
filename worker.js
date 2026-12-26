@@ -342,6 +342,60 @@ var worker_default = {
         }
         await sendTelegram("sendMessage", textPayload);
       }, "sendReply");
+      const updatePinnedUserStats = async () => {
+        if (!isPrivateMessage) return;
+        try {
+          const countRow = await env.DB.prepare(
+            "SELECT COUNT(DISTINCT telegram_id) AS total FROM vehicles WHERE telegram_id IS NOT NULL"
+          ).first();
+          const total = Number(countRow?.total || 0);
+          const statsText = locale === "kk"
+            ? "🚗 АВТО КӨМЕКШІ\n\n👥 Біздің қауымдастық\n" + total.toLocaleString("ru-RU") + " пайдаланушы\n\nКөлігіңізге күтім жасауға көмектесеміз."
+            : locale === "en"
+            ? "🚗 AUTO ASSISTANT\n\n👥 Our community\n" + total.toLocaleString("en-US") + " users\n\nHelping you take care of your vehicle."
+            : "🚗 АВТО ПОМОЩНИК\n\n👥 Наше сообщество\n" + total.toLocaleString("ru-RU") + " пользователей\n\nПомогаем следить за твоим автомобилем.";
+          const saved = await env.DB.prepare(
+            "SELECT message_id FROM pinned_stats_messages WHERE telegram_id = ?"
+          ).bind(String(userId)).first();
+          const callTelegram = async (method, payload) => {
+            const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            const result = await response.json();
+            return { response, result };
+          };
+          if (saved?.message_id) {
+            const edited = await callTelegram("editMessageText", {
+              chat_id: String(chatId),
+              message_id: Number(saved.message_id),
+              text: statsText
+            });
+            if (edited.response.ok && edited.result.ok) return;
+            if (String(edited.result?.description || "").toLowerCase().includes("message is not modified")) return;
+            console.warn("Pinned stats message could not be edited; creating a replacement:", edited.result?.description || edited.response.status);
+          }
+          const sent = await callTelegram("sendMessage", { chat_id: String(chatId), text: statsText });
+          if (!sent.response.ok || !sent.result.ok || !sent.result.result?.message_id) {
+            throw new Error("Не удалось отправить статистику: " + (sent.result?.description || sent.response.status));
+          }
+          const messageId = Number(sent.result.result.message_id);
+          await env.DB.prepare(
+            "INSERT INTO pinned_stats_messages (telegram_id, chat_id, message_id, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET chat_id = excluded.chat_id, message_id = excluded.message_id, updated_at = CURRENT_TIMESTAMP"
+          ).bind(String(userId), String(chatId), messageId).run();
+          const pinned = await callTelegram("pinChatMessage", {
+            chat_id: String(chatId),
+            message_id: messageId,
+            disable_notification: true
+          });
+          if (!pinned.response.ok || !pinned.result.ok) {
+            console.warn("Не удалось закрепить статистику:", pinned.result?.description || pinned.response.status);
+          }
+        } catch (statsError) {
+          console.error("Не удалось обновить закреплённую статистику пользователей:", statsError.message);
+        }
+      };
       const saveState = /* @__PURE__ */ __name2(async (step, data) => {
         await env.DB.prepare(
           "INSERT INTO user_states (telegram_id, step, data) VALUES (?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET step = excluded.step, data = excluded.data"
@@ -1922,6 +1976,7 @@ var worker_default = {
       }
       updateHandled = true;
       await sendReply(reply, keyboard, replyParseMode, replyPhoto);
+      await updatePinnedUserStats();
       return new Response("OK");
     } catch (error) {
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
