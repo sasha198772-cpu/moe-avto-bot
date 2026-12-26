@@ -438,10 +438,66 @@ var worker_default = {
         await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
         const car = await env.DB.prepare("SELECT brand, model, mileage, oil_change_mileage, oil_change_interval_km FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
         if (!car) {
-          reply = "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D.";
+          reply = locale === "kk" ? "Белсенді көлік табылмады." : locale === "en" ? "The active vehicle was not found." : "Активный автомобиль не найден.";
         } else {
           const next = car.oil_change_mileage !== null && car.oil_change_interval_km ? Number(car.oil_change_mileage) + Number(car.oil_change_interval_km) : null;
-          reply = "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433 \u2014 " + (car.brand || "") + " " + (car.model || "") + "\n\n\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433: " + (car.mileage === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : Number(car.mileage).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430: " + (car.oil_change_mileage === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u0430" : Number(car.oil_change_mileage).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\u0418\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0437\u0430\u043C\u0435\u043D\u044B: " + (car.oil_change_interval_km === null ? "\u043D\u0435 \u0437\u0430\u0434\u0430\u043D" : Number(car.oil_change_interval_km).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: " + (next === null ? "\u043D\u0435 \u0440\u0430\u0441\u0441\u0447\u0438\u0442\u0430\u043D\u0430" : next.toLocaleString("ru-RU") + " \u043A\u043C") + (next === null ? "" : "\n\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0437\u0430 500 \u043A\u043C: " + (next - 500).toLocaleString("ru-RU") + " \u043A\u043C") + "\n\n\u041E\u0442\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u0443 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F:\n1 \u2014 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433\n2 \u2014 \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u043F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430\n3 \u2014 \u0437\u0430\u0434\u0430\u0442\u044C \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430";
+          const numberLocale = locale === "en" ? "en-US" : "ru-RU";
+          const formatKm = (value) => value === null || value === undefined
+            ? (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not set" : "Не указано")
+            : Number(value).toLocaleString(numberLocale) + " " + (locale === "en" ? "km" : "км");
+          const mileageText = locale === "kk" ? {
+            title: "📏 ЖҮРІС ЖӘНЕ МАЙ АУЫСТЫРУ",
+            subtitle: "Көлігіңіздің жүрісін және келесі май ауыстыру уақытын бақылаңыз.",
+            vehicle: "🚘 АВТОКӨЛІК",
+            current: "🧭 АҒЫМДАҒЫ ЖҮРІС",
+            last: "🛢️ МАЙ СОҢҒЫ РЕТ АУЫСТЫРЫЛҒАНДА",
+            interval: "🔁 АУЫСТЫРУ АРАЛЫҒЫ",
+            next: "🎯 КЕЛЕСІ АУЫСТЫРУ",
+            alert: "⚠️ ЕСКЕРТУ ШЕГІ (500 КМ ҚАЛҒАНДА)",
+            actions: "ӘРЕКЕТТІ ТАҢДАҢЫЗ",
+            options: "1 — Ағымдағы жүрісті өзгерту\n2 — Май ауыстырылған жүрісті енгізу\n3 — Май ауыстыру аралығын орнату"
+          } : locale === "en" ? {
+            title: "📏 MILEAGE & OIL CHANGE",
+            subtitle: "Keep track of your vehicle mileage and the next oil change.",
+            vehicle: "🚘 VEHICLE",
+            current: "🧭 CURRENT MILEAGE",
+            last: "🛢️ LAST OIL CHANGE",
+            interval: "🔁 CHANGE INTERVAL",
+            next: "🎯 NEXT OIL CHANGE",
+            alert: "⚠️ REMINDER THRESHOLD (500 KM BEFORE)",
+            actions: "CHOOSE AN ACTION",
+            options: "1 — Update current mileage\n2 — Enter mileage at last oil change\n3 — Set oil change interval"
+          } : {
+            title: "📏 ПРОБЕГ И ЗАМЕНА МАСЛА",
+            subtitle: "Следите за пробегом автомобиля и планируйте следующую замену масла.",
+            vehicle: "🚘 АВТОМОБИЛЬ",
+            current: "🧭 ТЕКУЩИЙ ПРОБЕГ",
+            last: "🛢️ ПОСЛЕДНЯЯ ЗАМЕНА МАСЛА",
+            interval: "🔁 ИНТЕРВАЛ ЗАМЕНЫ",
+            next: "🎯 СЛЕДУЮЩАЯ ЗАМЕНА",
+            alert: "⚠️ ПОРОГ НАПОМИНАНИЯ (ЗА 500 КМ)",
+            actions: "ВЫБЕРИТЕ ДЕЙСТВИЕ",
+            options: "1 — Изменить текущий пробег\n2 — Указать пробег последней замены масла\n3 — Задать интервал замены масла"
+          };
+          const escapeMileageHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const vehicle = [car.brand, car.model].filter(Boolean).join(" ") || (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not specified" : "Не указан");
+          const lines = [
+            "<b>" + mileageText.title + "</b>",
+            "<i>" + mileageText.subtitle + "</i>",
+            "━━━━━━━━━━━━━━━━━━",
+            "<b>" + mileageText.vehicle + "</b>\n🚗 <code>" + escapeMileageHtml(vehicle) + "</code>",
+            "━━━━━━━━━━━━━━━━━━",
+            "<b>" + mileageText.current + "</b>\n<b>" + formatKm(car.mileage) + "</b>",
+            "",
+            "<b>" + mileageText.last + "</b>\n" + formatKm(car.oil_change_mileage),
+            "<b>" + mileageText.interval + "</b>\n" + formatKm(car.oil_change_interval_km),
+            "<b>" + mileageText.next + "</b>\n" + formatKm(next)
+          ];
+          if (next !== null) lines.push("<b>" + mileageText.alert + "</b>\n" + formatKm(next - 500));
+          lines.push("━━━━━━━━━━━━━━━━━━", "<b>" + mileageText.actions + "</b>", mileageText.options);
+          reply = lines.join("\n\n");
+          replyParseMode = "HTML";
+          replyPhoto = "https://images.unsplash.com/photo-1767177375224-c46fc0b50dcf?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=1600";
           await saveState("mileage_menu", {});
         }
         keyboard = mainKeyboard;
