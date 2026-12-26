@@ -403,10 +403,34 @@ var worker_default = {
         ]);
         const profileName = [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || "—";
         const profileVehicles = vehicleResult.results || [];
-        const languageName = locale === "kk" ? "\u049A\u0430\u0437\u0430\u049B\u0448\u0430" : locale === "en" ? "English" : "\u0420\u0443\u0441\u0441\u043A\u0438\u0439";
-        const profileText = locale === "kk" ? {title:"\u{1F464} \u041C\u0435\u043D\u0456\u04A3 \u043F\u0440\u043E\u0444\u0438\u043B\u0456\u043C",name:"\u0410\u0442\u044B",language:"\u0422\u0456\u043B",vehicles:"\u041A\u04E9\u043B\u0456\u043A\u0442\u0435\u0440",expenses:"\u0428\u044B\u0493\u044B\u043D\u0434\u0430\u0440",maintenance:"\u049A\u044B\u0437\u043C\u0435\u0442 \u043A\u04E9\u0440\u0441\u0435\u0442\u0443 \u0436\u0430\u0437\u0431\u0430\u043B\u0430\u0440\u044B",documents:"\u049A\u04B1\u0436\u0430\u0442\u0442\u0430\u0440",none:"\u041A\u04E9\u043B\u0456\u043A \u0436\u043E\u049B"} : locale === "en" ? {title:"\u{1F464} My profile",name:"Name",language:"Language",vehicles:"Vehicles",expenses:"Expenses",maintenance:"Maintenance records",documents:"Documents",none:"No vehicles"} : {title:"\u{1F464} Мой профиль",name:"Имя",language:"Язык",vehicles:"Автомобили",expenses:"Расходы",maintenance:"Записи обслуживания",documents:"Документы",none:"Автомобилей пока нет"};
-        const vehicleLines = profileVehicles.length ? profileVehicles.map((v, i) => (i + 1) + ". " + [v.brand, v.model].filter(Boolean).join(" ") + (v.year ? ", " + v.year : "") + (v.engine ? "\n   " + v.engine : "") + (v.engine_volume !== null && v.engine_volume !== undefined ? " " + v.engine_volume + " л" : "") + (v.mileage !== null && v.mileage !== undefined ? "\n   " + v.mileage.toLocaleString("ru-RU") + " км" : "")).join("\n") : profileText.none;
-        reply = profileText.title + "\n\n" + profileText.name + ": " + profileName + "\n" + profileText.language + ": " + languageName + "\n\n" + profileText.vehicles + " (" + profileVehicles.length + "):\n" + vehicleLines + "\n\n" + profileText.expenses + ": " + Number(expenseCount?.total || 0) + "\n" + profileText.maintenance + ": " + Number(maintenanceCount?.total || 0) + "\n" + profileText.documents + ": " + Number(documentCount?.total || 0);
+        const languageName = locale === "kk" ? "Қазақша" : locale === "en" ? "English" : "Русский";
+        const profileText = locale === "kk"
+          ? {title:"👤 ЖЕКЕ ПРОФИЛЬ",intro:"Автокөлік көмекшісіндегі аккаунтыңыз туралы ақпарат",name:"Аты",language:"Тіл",vehicles:"🚘 АВТОКӨЛІКТЕР",expenses:"Шығындар",maintenance:"Қызмет көрсету жазбалары",documents:"Құжаттар",none:"Әзірге автокөлік қосылмаған",stats:"📊 ЖАЗБАЛАР МЕН ДЕРЕКТЕР",year:"Жылы",engine:"Қозғалтқыш",mileage:"Жүріс",volume:"л",km:"км"}
+          : locale === "en"
+          ? {title:"👤 MY PROFILE",intro:"Your account overview in Auto Assistant",name:"Name",language:"Language",vehicles:"🚘 YOUR VEHICLES",expenses:"Expenses",maintenance:"Maintenance records",documents:"Documents",none:"No vehicles added yet",stats:"📊 YOUR RECORDS",year:"Year",engine:"Engine",mileage:"Mileage",volume:"L",km:"km"}
+          : {title:"👤 МОЙ ПРОФИЛЬ",intro:"Информация о вашем аккаунте в Авто Помощнике",name:"Имя",language:"Язык",vehicles:"🚘 ВАШИ АВТОМОБИЛИ",expenses:"Расходы",maintenance:"Записи обслуживания",documents:"Документы",none:"Автомобили пока не добавлены",stats:"📊 ВАШИ ЗАПИСИ",year:"Год",engine:"Двигатель",mileage:"Пробег",volume:"л",km:"км"};
+        const vehicleLines = profileVehicles.length
+          ? profileVehicles.map((v, i) => {
+              const title = [v.brand, v.model].filter(Boolean).join(" ") || profileText.none;
+              const details = [];
+              if (v.year) details.push(profileText.year + ": " + v.year);
+              if (v.engine) details.push(profileText.engine + ": " + v.engine + (v.engine_volume !== null && v.engine_volume !== undefined ? " " + v.engine_volume + " " + profileText.volume : ""));
+              if (v.mileage !== null && v.mileage !== undefined) details.push(profileText.mileage + ": " + Number(v.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + profileText.km);
+              return (i + 1) + ". " + title + (details.length ? "\n   " + details.join("\n   ") : "");
+            }).join("\n\n")
+          : profileText.none;
+        reply = profileText.title + "\n" + profileText.intro + "\n\n" +
+          "━━━━━━━━━━━━━━\n" +
+          "👤 " + profileText.name + ": " + profileName + "\n" +
+          "🌐 " + profileText.language + ": " + languageName + "\n\n" +
+          profileText.vehicles + " (" + profileVehicles.length + ")\n" +
+          vehicleLines + "\n\n" +
+          "━━━━━━━━━━━━━━\n" +
+          profileText.stats + "\n" +
+          "💳 " + profileText.expenses + ": " + Number(expenseCount?.total || 0) + "\n" +
+          "🔧 " + profileText.maintenance + ": " + Number(maintenanceCount?.total || 0) + "\n" +
+          "📄 " + profileText.documents + ": " + Number(documentCount?.total || 0);
+        replyPhoto = "https://africacapitalwatch.com/assets/uploads/journalists/8f84d805-5ba5-4ea5-a59e-5a38ac9cd0fd.jpg?v=3038d85d";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043C\u043E\u0438 \u0434\u0430\u043D\u043D\u044B\u0435") {
         await saveState("account_delete_confirm", {});
