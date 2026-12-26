@@ -225,11 +225,11 @@ var worker_default = {
       const activeVehicleId = activeVehicle ? Number(activeVehicle.id) : null;
       const mainKeyboard = {
         keyboard: [
-          [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
-          [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+          [{ text: label("my_vehicle") }],
           [{ text: label("maintenance") }, { text: label("expenses") }],
           [{ text: label("reminders") }, { text: label("documents") }],
-          [{ text: label("mileage") }, { text: label("settings") }]
+          [{ text: label("mileage") }],
+          [{ text: label("settings") }]
         ],
         resize_keyboard: true
       };
@@ -257,8 +257,8 @@ var worker_default = {
       };
       const vehiclesKeyboard = {
         keyboard: [
-          [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
-          [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+          [{ text: label("switch_vehicle") }, { text: label("add_vehicle") }],
+          [{ text: label("edit_vehicle") }],
           [{ text: label("vehicle_photo") }],
           [{ text: label("back") }]
         ],
@@ -463,11 +463,11 @@ var worker_default = {
         language = text === "\u{1F1F0}\u{1F1FF} \u049A\u0430\u0437\u0430\u049B\u0448\u0430" ? "kk" : text === "\u{1F1EC}\u{1F1E7} English" ? "en" : "ru";
         locale = language;
         mainKeyboard.keyboard = [
-          [{ text: label("my_vehicle") }, { text: label("switch_vehicle") }],
-          [{ text: label("add_vehicle") }, { text: label("edit_vehicle") }],
+          [{ text: label("my_vehicle") }],
           [{ text: label("maintenance") }, { text: label("expenses") }],
           [{ text: label("reminders") }, { text: label("documents") }],
-          [{ text: label("mileage") }, { text: label("settings") }]
+          [{ text: label("mileage") }],
+          [{ text: label("settings") }]
         ];
           await env.DB.prepare(
           "INSERT INTO user_preferences (telegram_id, language, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET language = excluded.language, updated_at = CURRENT_TIMESTAMP"
