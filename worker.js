@@ -913,10 +913,10 @@ var worker_default = {
         ).bind(activeVehicleId, userId).first();
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
           const vehicleCardText = locale === "kk"
-            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", vin: "VIN нөмірі", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
+            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", vin: "VIN / рама нөмірі", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
             : locale === "en"
-            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "MILEAGE", vin: "VIN", edit: "To update the details, tap “✏️ Edit vehicle” below." }
-            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "ПРОБЕГ", vin: "VIN", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
+            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "MILEAGE", vin: "VIN / frame number", edit: "To update the details, tap “✏️ Edit vehicle” below." }
+            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "ПРОБЕГ", vin: "VIN / номер рамы", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
           const vehicleHtml = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
           const mileageText = car.mileage === null || car.mileage === undefined
             ? "—"
@@ -1906,24 +1906,27 @@ var worker_default = {
               data.mileage = mileage;
               await saveState("vin", data);
               reply = locale === "kk"
-                ? "🚘 VIN нөмірін енгізіңіз (17 таңба). Мысалы: 1HGCM82633A004352. Егер VIN жоқ болса, «⏭️ Өткізу» батырмасын басыңыз."
+                ? "🚘 VIN немесе рама нөмірін енгізіңіз. Мысалы, VIN: 1HGCM82633A004352 немесе рама: V46-4304945. Егер нөмір жоқ болса, «⏭️ Өткізу» батырмасын басыңыз."
                 : locale === "en"
-                ? "🚘 Enter the 17-character VIN. Example: 1HGCM82633A004352. If you don't have it, tap “⏭️ Skip”."
-                : "🚘 Введите VIN из 17 символов. Например: 1HGCM82633A004352. Если VIN нет, нажмите «⏭️ Пропустить».";
+                ? "🚘 Enter the VIN (17 characters) or frame number. Examples: 1HGCM82633A004352 or V46-4304945. If you don't have one, tap “⏭️ Skip”."
+                : "🚘 Введите VIN (17 символов) или номер рамы. Например: 1HGCM82633A004352 или V46-4304945. Если номера нет, нажмите «⏭️ Пропустить».";
               keyboard = { keyboard: [[{ text: locale === "kk" ? "⏭️ Өткізу" : locale === "en" ? "⏭️ Skip" : "⏭️ Пропустить" }]], resize_keyboard: true };
             }
           } else if (state.step === "vin") {
             const skipVin = text === "⏭️ Өткізу" || text === "⏭️ Skip" || text === "⏭️ Пропустить";
-            const vin = skipVin ? null : text.trim().replace(/[\s-]/g, "").toUpperCase();
-            if (!skipVin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+            const vinInput = skipVin ? null : text.trim().replace(/\s+/g, "").toUpperCase();
+            const normalizedVin = vinInput ? vinInput.replace(/-/g, "") : null;
+            const isStandardVin = normalizedVin ? /^[A-HJ-NPR-Z0-9]{17}$/.test(normalizedVin) : false;
+            const isFrameNumber = vinInput ? /^[A-Z0-9]{1,8}-[A-Z0-9]{1,12}$/.test(vinInput) : false;
+            if (!skipVin && !isStandardVin && !isFrameNumber) {
               reply = locale === "kk"
-                ? "VIN қате. 17 таңбадан тұратын кодты енгізіңіз (I, O, Q әріптерін қолданбаңыз) немесе «⏭️ Өткізу» батырмасын басыңыз."
+                ? "Нөмір қате. 17 таңбалы VIN немесе V46-4304945 сияқты рама нөмірін енгізіңіз немесе «⏭️ Өткізу» батырмасын басыңыз."
                 : locale === "en"
-                ? "Invalid VIN. Enter exactly 17 characters (I, O and Q are not allowed), or tap “⏭️ Skip”."
-                : "Неверный VIN. Введите ровно 17 символов (буквы I, O и Q не допускаются) или нажмите «⏭️ Пропустить».";
+                ? "Invalid number. Enter a 17-character VIN or a frame number such as V46-4304945, or tap “⏭️ Skip”."
+                : "Неверный номер. Введите 17-значный VIN или номер рамы, например V46-4304945, либо нажмите «⏭️ Пропустить».";
               keyboard = { keyboard: [[{ text: locale === "kk" ? "⏭️ Өткізу" : locale === "en" ? "⏭️ Skip" : "⏭️ Пропустить" }]], resize_keyboard: true };
             } else {
-              data.vin = vin;
+              data.vin = isStandardVin ? normalizedVin : vinInput;
               if (data.mode === "add") {
                 const inserted = await env.DB.prepare(
                   "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage, vin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -1964,7 +1967,7 @@ var worker_default = {
                 "\n" + (locale === "kk" ? "Қозғалтқыш: " : locale === "en" ? "Engine: " : "Двигатель: ") + data.engine +
                 "\n" + (locale === "kk" ? "Көлемі: " : locale === "en" ? "Capacity: " : "Объём: ") + (data.engine_volume === null ? "—" : data.engine_volume + " L") +
                 "\n" + (locale === "kk" ? "Жүріс: " : locale === "en" ? "Mileage: " : "Пробег: ") + data.mileage + (locale === "en" ? " km" : " км") +
-                "\nVIN: " + (data.vin || "—");
+                "\n" + (locale === "kk" ? "VIN / рама нөмірі: " : locale === "en" ? "VIN / frame number: " : "VIN / номер рамы: ") + (data.vin || "—");
               keyboard = vehiclesKeyboard;
             }
           } else if (state.step === "service_name") {
