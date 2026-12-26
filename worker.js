@@ -559,7 +559,32 @@ var worker_default = {
           "SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE id = ? AND telegram_id = ?"
         ).bind(activeVehicleId, userId).first();
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
-          reply = "\u{1F697} \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C:\n\n\u041C\u0430\u0440\u043A\u0430: " + (car.brand || "\u2014") + "\n\u041C\u043E\u0434\u0435\u043B\u044C: " + (car.model || "\u2014") + "\n\u0413\u043E\u0434: " + (car.year || "\u2014") + "\n\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: " + (car.engine || "\u2014") + "\n\u041E\u0431\u044A\u0451\u043C \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F: " + (car.engine_volume === null ? "\u2014" : car.engine_volume) + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + (car.mileage === null ? "\u2014" : car.mileage + " \u043A\u043C") + "\n\n\u0427\u0442\u043E\u0431\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435, \u043D\u0430\u0436\u043C\u0438 \xAB\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
+          const vehicleCardText = locale === "kk"
+            ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
+            : locale === "en"
+            ? { title: "YOUR VEHICLE", subtitle: "Active vehicle details", brand: "Make", model: "Model", year: "Year", engine: "Engine", volume: "Engine capacity", mileage: "MILEAGE", edit: "To update the details, tap “✏️ Edit vehicle” below." }
+            : { title: "ВАШ АВТОМОБИЛЬ", subtitle: "Информация об активном автомобиле", brand: "Марка", model: "Модель", year: "Год выпуска", engine: "Двигатель", volume: "Объём двигателя", mileage: "ПРОБЕГ", edit: "Чтобы изменить данные, нажмите «✏️ Изменить автомобиль» ниже." };
+          const vehicleHtml = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const mileageText = car.mileage === null || car.mileage === undefined
+            ? "—"
+            : Number(car.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км");
+          reply = [
+            "<b>🚘 " + vehicleCardText.title + "</b>",
+            "<i>" + vehicleCardText.subtitle + "</i>",
+            "━━━━━━━━━━━━━━━━",
+            "🏷️ <b>" + vehicleCardText.brand + ":</b> " + vehicleHtml(car.brand),
+            "🚗 <b>" + vehicleCardText.model + ":</b> " + vehicleHtml(car.model),
+            "📅 <b>" + vehicleCardText.year + ":</b> " + vehicleHtml(car.year),
+            "⚙️ <b>" + vehicleCardText.engine + ":</b> " + vehicleHtml(car.engine),
+            "🧰 <b>" + vehicleCardText.volume + ":</b> " + vehicleHtml(car.engine_volume),
+            "━━━━━━━━━━━━━━━━",
+            "🧭 <b>" + vehicleCardText.mileage + "</b>",
+            "<b>" + vehicleHtml(mileageText) + "</b>",
+            "",
+            vehicleCardText.edit
+          ].join("\n");
+          replyParseMode = "HTML";
+          replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else if (car) {
           await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
           reply = "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u044F\u0435\u043C \u0434\u0430\u043D\u043D\u044B\u0435 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.\n\n\u041D\u0430\u043F\u0438\u0448\u0438 \u043C\u0430\u0440\u043A\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
