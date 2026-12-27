@@ -180,6 +180,7 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 ### Extracted modules
 
 - src/domain/parse-mileage.js: legacy mileage parser.
+- src/domain/dates.js: strict DD.MM.YYYY validation, Kazakhstan UTC+5 date, and expiry-day calculations.
 - src/telegram/escape-html.js: shared HTML escaping behavior.
 - src/telegram/api.js: low-level Telegram Bot API transport; response parsing and caller-specific failure policy remain at call sites.
 - src/data/user-states.js: user state read/write/clear and the existing workflow guard query.
@@ -215,7 +216,7 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 - Both webhook and scheduler use the same Telegram transport adapter.
 - SQL statements and owner/vehicle predicates have been moved without schema changes.
 - Vehicle and account deletion batches preserve the existing operation order and retention behavior.
-- The test harness uses only Node's built-in test runner; no third-party dependency was added.
+- The test harness uses only Node's built-in test runner; no third-party dependency was added. The current CI run reports 75 passing tests and 0 failures.
 
 ### Explicitly not completed / future work
 
