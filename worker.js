@@ -1,6 +1,7 @@
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState } from "./src/data/user-states.js";
+import { getUserState, clearUserState } from "./src/data/user-states.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -445,7 +446,7 @@ var worker_default = {
       let replyParseMode = null;
       let replyPhoto = null;
       if (message.photo && message.photo.length) {
-        const uploadState = await env.DB.prepare("SELECT step, data FROM user_states WHERE telegram_id = ?").bind(userId).first();
+        const uploadState = await getUserState(env.DB, userId);
         if (uploadState && uploadState.step === "vehicle_photo_upload") {
           const uploadData = JSON.parse(uploadState.data || "{}");
           const targetVehicleId = Number(uploadData.vehicle_id);
@@ -457,14 +458,14 @@ var worker_default = {
             await env.DB.prepare("INSERT INTO vehicle_photos (vehicle_id, telegram_id, file_id) VALUES (?, ?, ?) ON CONFLICT(vehicle_id) DO UPDATE SET telegram_id = excluded.telegram_id, file_id = excluded.file_id, updated_at = CURRENT_TIMESTAMP").bind(targetVehicleId, userId, largestPhoto.file_id).run();
             reply = locale === "kk" ? "✅ Көлік фотосы сақталды!" : locale === "en" ? "✅ Vehicle photo saved!" : "✅ Фотография автомобиля сохранена!";
           }
-          await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+          await clearUserState(env.DB, userId);
           keyboard = vehiclesKeyboard;
         } else {
           reply = locale === "kk" ? "Алдымен «📸 Көлік фотосы» бөлімін ашыңыз." : locale === "en" ? "First open the “📸 Vehicle photo” section." : "Сначала открой раздел «📸 Фото автомобиля».";
           keyboard = vehiclesKeyboard;
         }
       } else if (!language && text === "/start") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u044F\u0437\u044B\u043A / \u0422\u0456\u043B\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437 / Choose your language:";
         keyboard = languageKeyboard;
       } else if (text === "\u{1F1F0}\u{1F1FF} \u049A\u0430\u0437\u0430\u049B\u0448\u0430" || text === "\u{1F1F7}\u{1F1FA} \u0420\u0443\u0441\u0441\u043A\u0438\u0439" || text === "\u{1F1EC}\u{1F1E7} English") {
@@ -480,11 +481,11 @@ var worker_default = {
           await env.DB.prepare(
           "INSERT INTO user_preferences (telegram_id, language, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET language = excluded.language, updated_at = CURRENT_TIMESTAMP"
         ).bind(userId, language).run();
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = language === "kk" ? "\u0422\u0456\u043B \u049B\u0430\u0437\u0430\u049B\u0448\u0430\u0493\u0430 \u04E9\u0437\u0433\u0435\u0440\u0442\u0456\u043B\u0434\u0456. \u{1F1F0}\u{1F1FF}" : language === "en" ? "Language changed to English. \u{1F1EC}\u{1F1E7}" : "\u042F\u0437\u044B\u043A \u0438\u0437\u043C\u0435\u043D\u0451\u043D \u043D\u0430 \u0440\u0443\u0441\u0441\u043A\u0438\u0439. \u{1F1F7}\u{1F1FA}";
         keyboard = mainKeyboard;
       } else if (text === "\u{1F310} \u042F\u0437\u044B\u043A") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const languageName = locale === "kk" ? "Қазақша" : locale === "en" ? "English" : "Русский";
         reply = locale === "kk"
           ? "🌐 ТІЛДІ ТАҢДАУ\n\nҚолданба тілін өзіңізге ыңғайлы етіп өзгертіңіз.\n\n✓ Қазіргі тіл: " + languageName + "\n\nТөмендегі тізімнен қажетті тілді таңдаңыз. Таңдауыңыз автоматты түрде сақталады."
@@ -494,12 +495,12 @@ var worker_default = {
         replyPhoto = "https://www.e-kern.com/fileadmin/user_upload/Images_Allgemein/Kacheln/Uebersetzungsprozesse_900x755px.jpg";
         keyboard = languageKeyboard;
       } else if (text === "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = locale === "kk" ? "\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440. \u049A\u0430\u0436\u0435\u0442\u0442\u0456 \u0431\u04E9\u043B\u0456\u043C\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437." : locale === "en" ? "\u2699\uFE0F Settings. Choose an option." : "\u2699\uFE0F Настройки. Выбери нужный раздел.";
         replyPhoto = "https://images.unsplash.com/photo-1706493339271-87137fe71300?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDM3fHx8ZW58MHx8fHx8&ixlib=rb-4.1.0&q=60&w=1600";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const [vehicleResult, expenseCount, maintenanceCount, documentCount] = await Promise.all([
           env.DB.prepare("SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM expenses WHERE telegram_id = ?").bind(userId).first(),
@@ -560,7 +561,7 @@ var worker_default = {
         const ownTickets = await env.DB.prepare("SELECT id, created_at FROM support_tickets WHERE user_telegram_id = ? AND status = 'open' ORDER BY updated_at DESC LIMIT 25").bind(userId).all();
         const ticketChoices = (ownTickets.results || []).map(ticket => ({ id: Number(ticket.id), label: "#" + ticket.id + " — " + String(ticket.created_at || "").slice(0, 16) }));
         if (!ticketChoices.length) {
-          await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+          await clearUserState(env.DB, userId);
           reply = locale === "kk" ? "📭 Ашық өтініштеріңіз жоқ. Жаңа өтініш жіберу үшін әзірлеушімен байланысу батырмасын басыңыз." : locale === "en" ? "📭 You have no open tickets. Use Contact developer to create one." : "📭 У тебя нет открытых обращений. Чтобы создать новое, нажми «Связаться с разработчиком».";
           keyboard = mainKeyboard;
         } else {
@@ -579,7 +580,7 @@ var worker_default = {
             return { id: Number(ticket.id), label: "#" + ticket.id + " — " + person };
           });
           if (!ticketChoices.length) {
-            await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+            await clearUserState(env.DB, userId);
             reply = locale === "kk" ? "📭 Ашық өтініштер жоқ." : locale === "en" ? "📭 There are no open support tickets." : "📭 Открытых обращений нет.";
             keyboard = mainKeyboard;
           } else {
@@ -592,22 +593,16 @@ var worker_default = {
         reply = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0434\u043E\u0431\u0430\u0432\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         keyboard = vehiclesKeyboard;
       } else if (text === "/start") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = "\u041F\u0440\u0438\u0432\u0435\u0442! \u042F \u0442\u0432\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A. \u{1F699}\n\n\u042F \u043F\u043E\u043C\u043E\u0433\u0443 \u0441\u043B\u0435\u0434\u0438\u0442\u044C \u0437\u0430 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435\u043C \u043C\u0430\u0448\u0438\u043D\u044B, \u0440\u0430\u0441\u0445\u043E\u0434\u0430\u043C\u0438 \u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430\u043C\u0438.";
       } else if (text === "/cancel") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = "\u0422\u0435\u043A\u0443\u0449\u0430\u044F \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430. \u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B.";
       } else if (text === "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = "\u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E. \u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B.";
       } else if (text === "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const car = await env.DB.prepare("SELECT brand, model, mileage, oil_change_mileage, oil_change_interval_km FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
         if (!car) {
           reply = locale === "kk" ? "Белсенді көлік табылмады." : locale === "en" ? "The active vehicle was not found." : "Активный автомобиль не найден.";
@@ -674,9 +669,7 @@ var worker_default = {
         }
         keyboard = mainKeyboard;
       } else if (text === "\u{1F527} \u041E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         const latestService = activeVehicleId ? await env.DB.prepare(
           "SELECT service_name, service_date, mileage, cost FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 1"
         ).bind(userId, activeVehicleId).first() : null;
@@ -745,7 +738,7 @@ var worker_default = {
         replyPhoto = "https://images.pexels.com/photos/4315574/pexels-photo-4315574.jpeg?auto=compress&dpr=1&h=750&w=1260";
         reply = "\u2795 \u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438.\n\n\u041D\u0430\u043F\u0438\u0448\u0438, \u043A\u0430\u043A\u0443\u044E \u0440\u0430\u0431\u043E\u0442\u0443 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u043B\u0438.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430 \u0438 \u043C\u0430\u0441\u043B\u044F\u043D\u043E\u0433\u043E \u0444\u0438\u043B\u044C\u0442\u0440\u0430.\n\n\u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
       } else if (text === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare(
           "SELECT service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
@@ -775,7 +768,7 @@ var worker_default = {
         replyPhoto = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1600&q=80";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare(
           "SELECT COUNT(*) AS record_count, COALESCE(SUM(cost), 0) AS total_cost, COUNT(cost) AS paid_count FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?"
         ).bind(userId, activeVehicleId).first();
@@ -798,7 +791,7 @@ var worker_default = {
         replyPhoto = "https://images.unsplash.com/photo-1662782217021-ea09e857678c?auto=format&fit=crop&w=1600&q=80";
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare("SELECT id, brand, model FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all();
         const cars = result.results || [];
         const switchCopy = locale === "kk" ? {
@@ -866,7 +859,7 @@ var worker_default = {
         keyboard = vehiclesKeyboard;
         replyPhoto = "https://images.unsplash.com/photo-1724282199962-13001cc8a74c?auto=format&fit=crop&fm=jpg&w=1600&q=80";
       } else if (text === "📸 Фото автомобиля") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         if (!activeVehicleId) {
           reply = locale === "kk" ? "Алдымен көлік қосыңыз." : locale === "en" ? "Add a vehicle first." : "Сначала добавь автомобиль.";
         } else {
@@ -897,7 +890,7 @@ var worker_default = {
         }
         keyboard = vehiclePhotoKeyboard;
       } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const car = await env.DB.prepare(
           "SELECT brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE id = ? AND telegram_id = ?"
         ).bind(activeVehicleId, userId).first();
@@ -958,9 +951,7 @@ var worker_default = {
         }
         keyboard = vehiclesKeyboard;
       } else if (text === "\u{1F4B0} \u0420\u0430\u0441\u0445\u043E\u0434\u044B") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = "<b>💰 РАСХОДЫ</b>\n\n<i>Учёт затрат на ваш автомобиль.</i>\n\n━━━━━━━━━━━━━━━━━━━━\n\n📋 Здесь собраны записи о расходах, история операций и общие суммы.";
         replyParseMode = "HTML";
         replyPhoto = "https://images.unsplash.com/photo-1706733788801-f71266d4ec71?auto=format&fit=crop&w=1600&q=80";
@@ -970,9 +961,7 @@ var worker_default = {
         reply = "\u2795 \u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043E \u0440\u0430\u0441\u0445\u043E\u0434\u0435.\n\n\u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044E \u0440\u0430\u0441\u0445\u043E\u0434\u0430.";
         keyboard = expenseCategoryKeyboard;
       } else if (text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434" || text === "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare(
           "SELECT id, category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 10"
         ).bind(userId, activeVehicleId).all();
@@ -992,9 +981,7 @@ var worker_default = {
         }
         keyboard = expensesKeyboard;
       } else if (text === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare(
           "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
@@ -1018,9 +1005,7 @@ var worker_default = {
         replyPhoto = "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare(
           "SELECT category, SUM(amount) AS total FROM expenses WHERE telegram_id = ? AND vehicle_id = ? GROUP BY category ORDER BY total DESC"
         ).bind(userId, activeVehicleId).all();
@@ -1040,9 +1025,7 @@ var worker_default = {
         replyPhoto = "https://images.unsplash.com/photo-1662782217021-ea09e857678c?auto=format&fit=crop&w=1600&q=80";
         keyboard = expensesKeyboard;
       } else if (text === "\u23F0 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = "\u23f0 \u041d\u0410\u041f\u041e\u041c\u0418\u041d\u0410\u041d\u0418\u042f \u041f\u041e \u0410\u0412\u0422\u041e\u041c\u041e\u0411\u0418\u041b\u042e\n\n\u041d\u0435 \u0434\u0435\u0440\u0436\u0438 \u0432\u0430\u0436\u043d\u044b\u0435 \u0434\u0430\u0442\u044b \u0432 \u0433\u043e\u043b\u043e\u0432\u0435 \u2014 \u044f \u043f\u043e\u043c\u043e\u0433\u0443 \u043d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0437\u0430\u0431\u044b\u0442\u044c.\n\n\ud83d\udee0\ufe0f \u0417\u0430\u043c\u0435\u043d\u0430 \u043c\u0430\u0441\u043b\u0430, \u043e\u0431\u0441\u043b\u0443\u0436\u0438\u0432\u0430\u043d\u0438\u0435, \u0441\u0442\u0440\u0430\u0445\u043e\u0432\u043a\u0430, \u0442\u0435\u0445\u043e\u0441\u043c\u043e\u0442\u0440 \u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u0432\u0430\u0436\u043d\u044b\u0435 \u0441\u043e\u0431\u044b\u0442\u0438\u044f.\n\n\ud83d\udd14 \u042f \u043d\u0430\u043f\u043e\u043c\u043d\u044e \u0437\u0430 3 \u0434\u043d\u044f \u0434\u043e \u0434\u0430\u0442\u044b \u0438 \u043f\u043e\u0432\u0442\u043e\u0440\u044e \u0443\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435 \u0432 \u0441\u0430\u043c \u0434\u0435\u043d\u044c.\n\n\ud83d\udcc5 \u041d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f \u0441\u043e\u0445\u0440\u0430\u043d\u044f\u044e\u0442\u0441\u044f \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e \u0434\u043b\u044f \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u0433\u043e \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u044f.";
         replyPhoto = "https://images.pexels.com/photos/30708512/pexels-photo-30708512.jpeg?auto=compress&cs=tinysrgb&w=1200";
         keyboard = remindersKeyboard;
@@ -1051,9 +1034,7 @@ var worker_default = {
         reply = "\u041D\u0430\u043F\u0438\u0448\u0438, \u043E \u0447\u0451\u043C \u043D\u0430\u043F\u043E\u043C\u043D\u0438\u0442\u044C.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430, \u0442\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440 \u0438\u043B\u0438 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u0435 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438.\n\n\u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439") {
-        await env.DB.prepare(
-          "DELETE FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare(
           "SELECT title, reminder_date FROM reminders WHERE telegram_id = ? AND vehicle_id = ? AND reminder_date >= date('now', '+5 hours') ORDER BY reminder_date ASC LIMIT 30"
         ).bind(userId, activeVehicleId).all();
@@ -1077,7 +1058,7 @@ var worker_default = {
         replyPhoto = "https://lhbgmigqpvlrqwrhlnwh.supabase.co/storage/v1/object/public/blog-images/evergreen/ultimate-timeline-finding-summer-sublet.png";
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4CB} \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         reply = locale === "kk"
           ? "📁 АВТОҚҰЖАТТАР\n\nКөлігіңе қатысты маңызды құжаттар бір жерде сақталады.\n\n🛡️ Сақтандыру полисі\n📄 Тіркеу куәлігі\n🔍 Техникалық байқау\n🪪 Жүргізуші куәлігі\n\n⏳ Құжаттардың жарамдылық мерзімін бақылап отыр."
           : locale === "en"
@@ -1090,7 +1071,7 @@ var worker_default = {
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.";
         keyboard = documentTypeKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432") {
-        await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+        await clearUserState(env.DB, userId);
         const result = await env.DB.prepare(
           "SELECT id, document_type, expiry_date, notes FROM documents WHERE telegram_id = ? AND vehicle_id = ? ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id DESC LIMIT 30"
         ).bind(userId, activeVehicleId).all();
@@ -1133,9 +1114,7 @@ var worker_default = {
         replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
         keyboard = documentsKeyboard;
       } else {
-        const state = await env.DB.prepare(
-          "SELECT step, data FROM user_states WHERE telegram_id = ?"
-        ).bind(userId).first();
+        const state = await getUserState(env.DB, userId);
         if (state) {
           const data = JSON.parse(state.data || "{}");
           if (state.step === "vehicle_photo_upload") {
@@ -1169,7 +1148,7 @@ var worker_default = {
             } else {
               const ticket = await env.DB.prepare("SELECT id FROM support_tickets WHERE id = ? AND user_telegram_id = ? AND status = 'open'").bind(Number(selected.id), userId).first();
               if (!ticket) {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Өтініш табылмады немесе жабылған." : locale === "en" ? "Ticket not found or already closed." : "Обращение не найдено или уже закрыто.";
                 keyboard = mainKeyboard;
               } else {
@@ -1184,7 +1163,7 @@ var worker_default = {
             const closeText = locale === "kk" ? "❌ Өтінішті жабу" : locale === "en" ? "❌ Close ticket" : "❌ Закрыть обращение";
             if (text === closeText || text === "/close") {
               await env.DB.prepare("UPDATE support_tickets SET status = 'closed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_telegram_id = ?").bind(Number(data.ticket_id), userId).run();
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "✅ Өтініш жабылды." : locale === "en" ? "✅ Your ticket has been closed." : "✅ Обращение закрыто.";
               keyboard = mainKeyboard;
             } else if (!text || text.length > 3500) {
@@ -1193,7 +1172,7 @@ var worker_default = {
             } else {
               const ticket = await env.DB.prepare("SELECT id FROM support_tickets WHERE id = ? AND user_telegram_id = ? AND status = 'open'").bind(Number(data.ticket_id), userId).first();
               if (!ticket) {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Өтініш табылмады немесе жабылған." : locale === "en" ? "Ticket not found or already closed." : "Обращение не найдено или уже закрыто.";
                 keyboard = mainKeyboard;
               } else {
@@ -1221,12 +1200,12 @@ var worker_default = {
             }
           } else if (state.step === "support_admin_reply") {
             if (!env.ADMIN_TELEGRAM_ID || String(userId) !== String(env.ADMIN_TELEGRAM_ID)) {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = "⛔ Доступ запрещён.";
               keyboard = mainKeyboard;
             } else if (text === "/close") {
               await env.DB.prepare("UPDATE support_tickets SET status = 'closed', updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(Number(data.ticket_id)).run();
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = "✅ Обращение #" + data.ticket_id + " закрыто.";
               keyboard = mainKeyboard;
             } else if (!text || text.length > 3500) {
@@ -1235,7 +1214,7 @@ var worker_default = {
             } else {
               const ticket = await env.DB.prepare("SELECT user_telegram_id, status FROM support_tickets WHERE id = ?").bind(Number(data.ticket_id)).first();
               if (!ticket || ticket.status !== "open") {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = "Обращение не найдено или уже закрыто.";
                 keyboard = mainKeyboard;
               } else {
@@ -1254,13 +1233,13 @@ var worker_default = {
           } else if (state.step === "vehicle_delete_select") {
             const choice = (data.vehicles || []).find(item => item.label === text);
             if (text === "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E" || text.toLowerCase() === "\u043D\u0435\u0442") {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "\u0416\u043E\u044E \u0431\u043E\u043B\u0434\u044B\u0440\u044B\u043B\u0434\u044B." : locale === "en" ? "Vehicle deletion cancelled." : "Удаление автомобиля отменено.";
               keyboard = settingsKeyboard;
             } else if (choice) {
               const owned = await env.DB.prepare("SELECT id, brand, model, year FROM vehicles WHERE id = ? AND telegram_id = ?").bind(choice.id, userId).first();
               if (!owned) {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "\u041A\u04E9\u043B\u0456\u043A \u0442\u0430\u0431\u044B\u043B\u043C\u0430\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u04A3\u044B\u0437." : locale === "en" ? "Vehicle not found. Please start again." : "Автомобиль не найден. Начни заново.";
                 keyboard = settingsKeyboard;
               } else {
@@ -1296,10 +1275,10 @@ var worker_default = {
                 }
                 reply = locale === "kk" ? "\u2705 \u041A\u04E9\u043B\u0456\u043A \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B." : locale === "en" ? "\u2705 Vehicle and all related records have been permanently deleted." : "\u2705 Автомобиль и все связанные с ним записи удалены.";
               }
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               keyboard = settingsKeyboard;
             } else if (text.toLowerCase() === "\u043D\u0435\u0442" || text === "\u2B05\uFE0F \u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E") {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "\u0416\u043E\u044E \u0431\u043E\u043B\u0434\u044B\u0440\u044B\u043B\u0434\u044B. \u0414\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0441\u0430\u049B\u0442\u0430\u043B\u0434\u044B." : locale === "en" ? "Deletion cancelled. No data was changed." : "Удаление отменено. Данные сохранены.";
               keyboard = settingsKeyboard;
             } else {
@@ -1324,7 +1303,7 @@ var worker_default = {
               reply = locale === "kk" ? "\u2705 \u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D /start \u0436\u0456\u0431\u0435\u0440\u0456\u04A3\u0456\u0437." : locale === "en" ? "\u2705 Your account and all associated data have been deleted. Send /start to use the bot again." : "\u2705 Твой аккаунт и все связанные данные удалены. Чтобы начать заново, отправь /start.";
               keyboard = languageKeyboard;
             } else if (text.toLowerCase() === "\u043D\u0435\u0442") {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "\u0416\u043E\u044E \u0442\u043E\u049B\u0442\u0430\u0442\u044B\u043B\u0434\u044B. \u0414\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0456\u04A3\u0456\u0437 \u0441\u0430\u049B\u0442\u0430\u043B\u0434\u044B." : locale === "en" ? "Deletion cancelled. Your data is unchanged." : "Удаление отменено. Данные сохранены.";
               keyboard = settingsKeyboard;
             } else {
@@ -1350,7 +1329,7 @@ var worker_default = {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 312600.";
             } else {
               await env.DB.prepare("UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ?").bind(mileage, activeVehicleId, userId).run();
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = "\u2705 \u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D: " + mileage.toLocaleString("ru-RU") + " \u043A\u043C.";
               const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
               if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
@@ -1370,7 +1349,7 @@ var worker_default = {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0446\u0435\u043B\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430, \u043D\u0435 \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u044E\u0449\u0438\u0439 \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
             } else {
               await env.DB.prepare("UPDATE vehicles SET oil_change_mileage = ?, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?").bind(mileage, activeVehicleId, userId).run();
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = "\u2705 \u041F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D: " + mileage.toLocaleString("ru-RU") + " \u043A\u043C.";
             }
           } else if (state.step === "oil_interval") {
@@ -1384,7 +1363,7 @@ var worker_default = {
               if (next === null) {
                 await saveState("oil_last_change", {});
               } else {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
               }
               reply = "\u2705 \u0418\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D: " + interval.toLocaleString("ru-RU") + " \u043A\u043C." + (next === null ? "\n\u0422\u0435\u043F\u0435\u0440\u044C \u0443\u043A\u0430\u0436\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430." : "\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: " + next.toLocaleString("ru-RU") + " \u043A\u043C.\n\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0437\u0430 500 \u043A\u043C: " + (next - 500).toLocaleString("ru-RU") + " \u043A\u043C.");
             }
@@ -1399,13 +1378,13 @@ var worker_default = {
                 "SELECT id, brand, model FROM vehicles WHERE id = ? AND telegram_id = ?"
               ).bind(ids[choice - 1], userId).first();
               if (!selectedCar) {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = "\u042D\u0442\u043E\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0443\u0436\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041E\u0442\u043A\u0440\u043E\u0439 \u0441\u043C\u0435\u043D\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u0437\u0430\u043D\u043E\u0432\u043E.";
               } else {
                 await env.DB.prepare(
                   "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
                 ).bind(userId, selectedCar.id).run();
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = "\u2705 \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0438\u0437\u043C\u0435\u043D\u0451\u043D:\n\n" + (selectedCar.brand || "") + " " + (selectedCar.model || "");
               }
               keyboard = vehiclesKeyboard;
@@ -1421,7 +1400,7 @@ var worker_default = {
                 "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
               ).bind(ids[choice - 1], userId, activeVehicleId).first();
               if (!item) {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = "\u042D\u0442\u0430 \u0437\u0430\u043F\u0438\u0441\u044C \u0443\u0436\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430. \u041E\u0442\u043A\u0440\u043E\u0439 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0437\u0430\u043D\u043E\u0432\u043E.";
               } else {
                 await saveState("expense_edit_category", {
@@ -1497,7 +1476,7 @@ var worker_default = {
             const result = await env.DB.prepare(
               "UPDATE expenses SET category = ?, expense_date = ?, amount = ?, notes = ? WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
             ).bind(data.category, data.expense_date, data.amount, data.notes, data.expense_id, userId, activeVehicleId).run();
-            await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+            await clearUserState(env.DB, userId);
             if (result.meta && result.meta.changes > 0) {
               reply = "\u2705 \u0420\u0430\u0441\u0445\u043E\u0434 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D!\n\n\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F: " + data.category + "\n\u0414\u0430\u0442\u0430: " + data.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(data.amount).toLocaleString("ru-RU") + " \u0442\u0433" + (data.notes ? "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + data.notes : "");
             } else {
@@ -1514,7 +1493,7 @@ var worker_default = {
                 "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
               ).bind(ids[choice - 1], userId, activeVehicleId).first();
               if (!item) {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = "\u042D\u0442\u0430 \u0437\u0430\u043F\u0438\u0441\u044C \u0443\u0436\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430. \u041E\u0442\u043A\u0440\u043E\u0439 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0437\u0430\u043D\u043E\u0432\u043E.";
               } else {
                 await saveState("expense_delete_confirm", { expense_id: item.id });
@@ -1523,7 +1502,7 @@ var worker_default = {
             }
             keyboard = expensesKeyboard;
           } else if (state.step === "expense_delete_confirm") {
-            await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+            await clearUserState(env.DB, userId);
             if (text.toLowerCase() === "\u0434\u0430") {
               const result = await env.DB.prepare(
                 "DELETE FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
@@ -1577,9 +1556,7 @@ var worker_default = {
             await env.DB.prepare(
               "INSERT OR IGNORE INTO expenses (telegram_id, vehicle_id, category, expense_date, amount, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
             ).bind(userId, activeVehicleId, data.category, data.expense_date, data.amount, data.notes, updateId).run();
-            await env.DB.prepare(
-              "DELETE FROM user_states WHERE telegram_id = ?"
-            ).bind(userId).run();
+            await clearUserState(env.DB, userId);
             reply = "\u2705 \u0420\u0430\u0441\u0445\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D!\n\n\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F: " + data.category + "\n\u0414\u0430\u0442\u0430: " + data.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(data.amount).toLocaleString("ru-RU") + " \u0442\u0433" + (data.notes ? "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + data.notes : "");
             keyboard = expensesKeyboard;
           } else if (state.step === "reminder_title") {
@@ -1613,9 +1590,7 @@ var worker_default = {
                 await env.DB.prepare(
                   "INSERT OR IGNORE INTO reminders (telegram_id, vehicle_id, title, reminder_date, telegram_update_id) VALUES (?, ?, ?, ?, ?)"
                 ).bind(userId, activeVehicleId, data.title, isoDate, updateId).run();
-                await env.DB.prepare(
-                  "DELETE FROM user_states WHERE telegram_id = ?"
-                ).bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = "\u2705 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E!\n\n\u0421\u043E\u0431\u044B\u0442\u0438\u0435: " + data.title + "\n\u0414\u0430\u0442\u0430: " + text + "\n\n\u042F \u043D\u0430\u043F\u043E\u043C\u043D\u044E \u0437\u0430 3 \u0434\u043D\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044E \u0432 \u0441\u0430\u043C \u0434\u0435\u043D\u044C.";
                 keyboard = remindersKeyboard;
               }
@@ -1631,7 +1606,7 @@ var worker_default = {
                 "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
               ).bind(Number(ids[selectedNumber - 1]), userId, activeVehicleId).first();
               if (!document) {
-                await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+                await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Құжат табылмады. Тізімді қайта ашыңыз." : locale === "en" ? "Document not found. Please reopen the list." : "Документ не найден. Открой список ещё раз.";
                 keyboard = documentsKeyboard;
               } else {
@@ -1659,7 +1634,7 @@ var worker_default = {
               "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
             ).bind(Number(data.document_id), userId, activeVehicleId).first();
             if (!document) {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Құжат табылмады." : locale === "en" ? "Document not found." : "Документ не найден.";
               keyboard = documentsKeyboard;
             } else if (text === canonicalByAction.document_edit) {
@@ -1698,7 +1673,7 @@ var worker_default = {
               }
               keyboard = documentActionsKeyboard;
             } else if (text === canonicalByAction.document_list) {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Құжаттар тізімін ашу үшін төмендегі батырманы басыңыз." : locale === "en" ? "Tap the button below to open the document list." : "Нажми кнопку ниже, чтобы открыть список документов.";
               keyboard = documentsKeyboard;
             } else {
@@ -1735,7 +1710,7 @@ var worker_default = {
               "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
             ).bind(Number(data.document_id), userId, activeVehicleId).first();
             if (!current) {
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Құжат табылмады. Өзгерістер сақталмады." : locale === "en" ? "Document not found. Changes were not saved." : "Документ не найден. Изменения не сохранены.";
               keyboard = documentsKeyboard;
             } else {
@@ -1743,7 +1718,7 @@ var worker_default = {
                 env.DB.prepare("INSERT INTO document_history (document_id, telegram_id, vehicle_id, document_type, expiry_date, notes, action) VALUES (?, ?, ?, ?, ?, ?, 'updated')").bind(current.id, userId, activeVehicleId, current.document_type, current.expiry_date, current.notes),
                 env.DB.prepare("UPDATE documents SET expiry_date = ?, notes = ?, notified_14_days = 0, notified_before = 0, notified_on_day = 0 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?").bind(data.expiry_date, data.notes, current.id, userId, activeVehicleId)
               ]);
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               const newExpiry = data.expiry_date ? data.expiry_date.split("-").reverse().join(".") : (locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания");
               reply = (locale === "kk" ? "✅ Құжат жаңартылды. Бұрынғы нұсқасы тарихта сақталды.\n\nЖаңа мерзім: " : locale === "en" ? "✅ Document updated. The previous version is saved in history.\n\nNew expiry: " : "✅ Документ обновлён. Предыдущая версия сохранена в истории.\n\nНовый срок: ") + newExpiry;
               if (data.expiry_date) reply += locale === "kk" ? "\n\n🔔 Еске салу: 14 күн бұрын, 3 күн бұрын және аяқталатын күні." : locale === "en" ? "\n\n🔔 Reminders: 14 days before, 3 days before, and on the expiry date." : "\n\n🔔 Напоминания: за 14 дней, за 3 дня и в день окончания.";
@@ -1763,7 +1738,7 @@ var worker_default = {
               } else {
                 reply = locale === "kk" ? "Құжат табылмады немесе бұрын жойылған." : locale === "en" ? "Document not found or already deleted." : "Документ не найден или уже удалён.";
               }
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               keyboard = documentsKeyboard;
             } else if (["нет", "отмена", "cancel", "болдырмау", "жоқ"].includes(text.toLowerCase()) || text === canonicalByAction.back) {
               await saveState("document_detail", { document_id: Number(data.document_id) });
@@ -1824,9 +1799,7 @@ var worker_default = {
             await env.DB.prepare(
               "INSERT OR IGNORE INTO documents (telegram_id, vehicle_id, document_type, expiry_date, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?)"
             ).bind(userId, activeVehicleId, data.document_type, data.expiry_date, data.notes, updateId).run();
-            await env.DB.prepare(
-              "DELETE FROM user_states WHERE telegram_id = ?"
-            ).bind(userId).run();
+            await clearUserState(env.DB, userId);
             let displayDate = "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F";
             if (data.expiry_date) {
               const parts = data.expiry_date.split("-");
@@ -1943,11 +1916,9 @@ var worker_default = {
                   await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).run();
                 }
               }
-              await env.DB.prepare(
-                "DELETE FROM user_states WHERE telegram_id = ?"
-              ).bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = "\u0413\u043E\u0442\u043E\u0432\u043E! \u{1F699} \u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D.\n\n" + data.brand + " " + data.model + "\n\u0413\u043E\u0434: " + data.year + "\n\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: " + data.engine + "\n\u041E\u0431\u044A\u0451\u043C: " + (data.engine_volume === null ? "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" : data.engine_volume + " \u043B") + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + data.mileage + " \u043A\u043C";
-              await env.DB.prepare("DELETE FROM user_states WHERE telegram_id = ?").bind(userId).run();
+              await clearUserState(env.DB, userId);
               reply = (locale === "kk" ? "Дайын! 🚘 Көлік сақталды." : locale === "en" ? "Done! 🚘 Vehicle saved." : "Готово! 🚘 Автомобиль сохранён.") +
                 "\n\n" + data.brand + " " + data.model +
                 "\n" + (locale === "kk" ? "Жылы: " : locale === "en" ? "Year: " : "Год: ") + data.year +
@@ -2010,15 +1981,11 @@ var worker_default = {
               data.notes,
               updateId
             ).run();
-            await env.DB.prepare(
-              "DELETE FROM user_states WHERE telegram_id = ?"
-            ).bind(userId).run();
+            await clearUserState(env.DB, userId);
             reply = "\u2705 \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430!\n\n\u0420\u0430\u0431\u043E\u0442\u0430: " + data.service_name + "\n\u0414\u0430\u0442\u0430: " + data.service_date + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + data.mileage + " \u043A\u043C\n\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C: " + data.cost + " \u0442\u0433" + (data.notes ? "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + data.notes : "");
             keyboard = maintenanceKeyboard;
           } else {
-            await env.DB.prepare(
-              "DELETE FROM user_states WHERE telegram_id = ?"
-            ).bind(userId).run();
+            await clearUserState(env.DB, userId);
             reply = "\u0421\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0438 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u043E. \u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B.";
           }
         } else {
