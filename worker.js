@@ -11,7 +11,7 @@ import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwner
 import { deleteAccountData } from "./src/application/account-service.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpenseForUser, updateExpenseForUser, deleteExpenseForOwnerAndVehicle } from "./src/application/expense-service.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecordForUser } from "./src/application/maintenance-service.js";
-import { listUpcomingReminders, createReminder } from "./src/application/reminder-service.js";
+import { listUpcomingReminders, createReminderForUser } from "./src/application/reminder-service.js";
 import { listDocumentsForVehicle, getDocumentForOwnerAndVehicle, getDocumentHistoryForOwnerAndVehicle, createDocument, updateDocumentWithHistory, deleteDocumentWithHistory } from "./src/application/document-service.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
@@ -1464,7 +1464,7 @@ var worker_default = {
                 reply = "\u0414\u0430\u0442\u0430 \u0443\u0436\u0435 \u043F\u0440\u043E\u0448\u043B\u0430. \u0423\u043A\u0430\u0436\u0438 \u0441\u0435\u0433\u043E\u0434\u043D\u044F\u0448\u043D\u044E\u044E \u0438\u043B\u0438 \u0431\u0443\u0434\u0443\u0449\u0443\u044E \u0434\u0430\u0442\u0443.";
                 keyboard = remindersKeyboard;
               } else {
-                await createReminder(env.DB, userId, activeVehicleId, data.title, isoDate, updateId);
+                await createReminderForUser(env.DB, userId, activeVehicleId, data.title, isoDate, updateId);
                 await clearUserState(env.DB, userId);
                 reply = "\u2705 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E!\n\n\u0421\u043E\u0431\u044B\u0442\u0438\u0435: " + data.title + "\n\u0414\u0430\u0442\u0430: " + text + "\n\n\u042F \u043D\u0430\u043F\u043E\u043C\u043D\u044E \u0437\u0430 3 \u0434\u043D\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044E \u0432 \u0441\u0430\u043C \u0434\u0435\u043D\u044C.";
                 keyboard = remindersKeyboard;
