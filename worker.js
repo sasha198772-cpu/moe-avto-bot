@@ -10,7 +10,7 @@ import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateRe
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpenseForUser, updateExpenseForUser, deleteExpenseForOwnerAndVehicle } from "./src/application/expense-service.js";
-import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecord } from "./src/application/maintenance-service.js";
+import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecordForUser } from "./src/application/maintenance-service.js";
 import { listUpcomingReminders, createReminder } from "./src/application/reminder-service.js";
 import { listDocumentsForVehicle, getDocumentForOwnerAndVehicle, getDocumentHistoryForOwnerAndVehicle, createDocument, updateDocumentWithHistory, deleteDocumentWithHistory } from "./src/application/document-service.js";
 var __defProp = Object.defineProperty;
@@ -1806,7 +1806,7 @@ var worker_default = {
             }
           } else if (state.step === "service_notes") {
             data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
-            await createMaintenanceRecord(env.DB, userId, activeVehicleId, data, updateId);
+            await createMaintenanceRecordForUser(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             reply = "\u2705 \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430!\n\n\u0420\u0430\u0431\u043E\u0442\u0430: " + data.service_name + "\n\u0414\u0430\u0442\u0430: " + data.service_date + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + data.mileage + " \u043A\u043C\n\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C: " + data.cost + " \u0442\u0433" + (data.notes ? "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + data.notes : "");
             keyboard = maintenanceKeyboard;
