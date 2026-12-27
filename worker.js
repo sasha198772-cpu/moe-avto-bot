@@ -1358,7 +1358,7 @@ var worker_default = {
           } else if (state.step === "expense_edit_amount") {
             if (text.toLowerCase() === "\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C") {
               await saveState("expense_edit_notes", data);
-              reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439? \u041D\u0430\u043F\u0438\u0448\u0438 \u0435\u0433\u043E, \xAB\u043D\u0435\u0442\xBB \u0447\u0442\u043E\u0431\u044B \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0438\u043B\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u0438\u0439.";
+              reply = locale === "kk" ? "Жаңа түсініктеме енгізіңіз. Ескісін қалдыру үшін «⏭️ Өткізу» батырмасын басыңыз. Өшіру үшін «жоқ» деп жазыңыз." : locale === "en" ? "Enter a new comment. Tap “⏭️ Skip” to keep the previous one, or type “no” to clear it." : "Введи новый комментарий. Чтобы оставить прежний, нажми «⏭️ Пропустить». Чтобы очистить его, напиши «нет».";
             } else {
               const amount = Number(text.replace(/\s/g, "").replace(",", "."));
               if (!Number.isFinite(amount) || amount <= 0) {
@@ -1366,13 +1366,13 @@ var worker_default = {
               } else {
                 data.amount = amount;
                 await saveState("expense_edit_notes", data);
-                reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439? \u041D\u0430\u043F\u0438\u0448\u0438 \u0435\u0433\u043E, \xAB\u043D\u0435\u0442\xBB \u0447\u0442\u043E\u0431\u044B \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0438\u043B\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u0438\u0439.";
+                reply = locale === "kk" ? "Жаңа түсініктеме енгізіңіз. Ескісін қалдыру үшін «⏭️ Өткізу» батырмасын басыңыз. Өшіру үшін «жоқ» деп жазыңыз." : locale === "en" ? "Enter a new comment. Tap “⏭️ Skip” to keep the previous one, or type “no” to clear it." : "Введи новый комментарий. Чтобы оставить прежний, нажми «⏭️ Пропустить». Чтобы очистить его, напиши «нет».";
               }
             }
-            keyboard = expensesKeyboard;
+            keyboard = (reply.includes("Жаңа түсініктеме") || reply.includes("Enter a new comment") || reply.includes("Введи новый комментарий")) ? skipKeyboard : expensesKeyboard;
           } else if (state.step === "expense_edit_notes") {
             if (text.toLowerCase() === "\u043D\u0435\u0442") data.notes = "";
-            else if (text.toLowerCase() !== "\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C") data.notes = text;
+            else if (text.toLowerCase() !== "\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C" && !isSkipInput(text)) data.notes = text;
             const result = await updateExpenseForUser(env.DB, data, data.expense_id, userId, activeVehicleId);
             await clearUserState(env.DB, userId);
             if (result.meta && result.meta.changes > 0) {
@@ -1440,7 +1440,8 @@ var worker_default = {
             } else {
               data.amount = amount;
               await saveState("expense_notes", data);
-              reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: 40 \u043B\u0438\u0442\u0440\u043E\u0432, \u0410\u0418-92.\n\n\u0415\u0441\u043B\u0438 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u044F \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
+              reply = locale === "kk" ? "Түсініктеме қосасыз ба? Мысалы: 40 литр, АИ-92. Қажет болмаса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Add a comment? For example: 40 litres, AI-92. If you don’t need one, tap “⏭️ Skip”." : "Добавить комментарий? Например: 40 литров, АИ-92. Если комментарий не нужен, нажми «⏭️ Пропустить».";
+              keyboard = skipKeyboard;
             }
           } else if (state.step === "expense_notes") {
             data.notes = isSkipInput(text) ? "" : text;
@@ -1813,7 +1814,8 @@ var worker_default = {
             } else {
               data.cost = cost;
               await saveState("service_notes", data);
-              reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435?\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043E \u043C\u0430\u0441\u043B\u043E 5W-30.\n\n\u0415\u0441\u043B\u0438 \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0439 \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
+              reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: 5W-30 майы қолданылды. Қажет болмаса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Add a note? For example: 5W-30 oil used. If you don’t need one, tap “⏭️ Skip”." : "Добавить примечание? Например: использовано масло 5W-30. Если примечание не нужно, нажми «⏭️ Пропустить».";
+              keyboard = skipKeyboard;
             }
           } else if (state.step === "service_notes") {
             data.notes = isSkipInput(text) ? "" : text;
