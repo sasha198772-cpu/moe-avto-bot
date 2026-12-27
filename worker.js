@@ -1,7 +1,7 @@
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
-import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/application/user-service.js";
+import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/telegram/conversation-state.js";
 import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateCurrentMileageForUser, getOilChangeSettings, markOilChangeNotified, setLastOilChangeMileageForUser, setOilChangeIntervalForUser, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
