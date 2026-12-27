@@ -14,7 +14,7 @@ No third-party runtime dependency is required by the extracted modules.
 ## Architecture
 
 - worker.js — Cloudflare Worker Telegram webhook entry point and Telegram routing.
-- src/application/run-scheduled.js — scheduled notification workflow.
+- src/application/ — shared feature service boundaries and scheduled notification workflow.
 - src/domain/ — pure domain helpers.
 - src/data/ — D1 persistence modules with owner/vehicle scoping.
 - src/telegram/ — Telegram transport and formatting helpers.
