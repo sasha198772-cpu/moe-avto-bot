@@ -10,8 +10,8 @@ test("Mini App API rejects requests until an exact origin is configured", async 
     headers: { Origin: origin }
   });
   const response = await handleMiniAppApi(request, { BOT_TOKEN: "token", DB: {} });
-  assert.equal(response.status, 403);
-  assert.deepEqual(await response.json(), { error: "Origin not allowed" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "Mini App origin is not configured" });
 });
 
 test("Mini App API rejects an unapproved browser origin", async () => {
@@ -69,6 +69,7 @@ test("Mini App API derives the account owner only from verified Telegram initDat
   const now = Math.floor(Date.now() / 1000);
   const fields = {
     auth_date: String(now),
+    query_id: "MINI_APP_TEST_QUERY",
     user: JSON.stringify({ id: 987654321, first_name: "Mini App Test" })
   };
   const encoder = new TextEncoder();
