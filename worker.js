@@ -1,5 +1,6 @@
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
+import { saveUserState } from "./src/data/user-states.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -438,11 +439,7 @@ var worker_default = {
           console.error("Не удалось обновить закреплённую статистику пользователей:", statsError.message);
         }
       };
-      const saveState = /* @__PURE__ */ __name2(async (step, data) => {
-        await env.DB.prepare(
-          "INSERT INTO user_states (telegram_id, step, data) VALUES (?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET step = excluded.step, data = excluded.data"
-        ).bind(userId, step, JSON.stringify(data)).run();
-      }, "saveState");
+      const saveState = (step, data) => saveUserState(env.DB, userId, step, data);
       let reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B \u0432 \u043C\u0435\u043D\u044E.";
       let keyboard = mainKeyboard;
       let replyParseMode = null;
