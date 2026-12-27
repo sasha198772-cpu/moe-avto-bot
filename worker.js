@@ -7,6 +7,7 @@ import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, ge
 import { saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/data/vehicle-photos.js";
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/data/support-tickets.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
+import { requestTelegramApi } from "./src/telegram/api.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/data/processed-updates.js";
 import { getUserLanguage, setUserLanguage } from "./src/data/user-preferences.js";
 import { getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/data/profile.js";
@@ -71,14 +72,7 @@ var worker_default = {
             ? { chat_id: cached.chat_id, photo: replayPhoto, caption: replayText, reply_markup: JSON.parse(cached.response_markup) }
             : { chat_id: cached.chat_id, text: replayText, reply_markup: JSON.parse(cached.response_markup) };
           if (replayIsHtml) replayPayload.parse_mode = "HTML";
-          const replayResponse = await fetch(
-            "https://api.telegram.org/bot" + env.BOT_TOKEN + (replayIsPhoto ? "/sendPhoto" : "/sendMessage"),
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(replayPayload)
-            }
-          );
+          const replayResponse = await requestTelegramApi(env.BOT_TOKEN, replayIsPhoto ? "sendPhoto" : "sendMessage", replayPayload);
           const replayResult = await replayResponse.json();
           if (!replayResponse.ok || !replayResult.ok) {
             throw new Error("Telegram retry HTTP " + replayResponse.status + ": " + (replayResult.description || "unknown Telegram error") + " | update_id=" + updateId + " | cached_prefix=" + String(cached.response_text || "").slice(0, 80));
@@ -337,14 +331,7 @@ var worker_default = {
       };
       const sendReply = /* @__PURE__ */ __name2(async (reply2, keyboard2 = mainKeyboard, parseMode2 = null, photoUrl2 = null) => {
         const sendTelegram = async (method, payload) => {
-          const response = await fetch(
-            "https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            }
-          );
+          const response = await requestTelegramApi(env.BOT_TOKEN, method, payload);
           if (!response.ok) {
             throw new Error("Telegram " + method + " вернул HTTP " + response.status);
           }
@@ -391,11 +378,7 @@ var worker_default = {
             : "🚗 АВТО ПОМОЩНИК\n\n👥 Наше сообщество\n" + total.toLocaleString("ru-RU") + " пользователей\n\nПомогаем следить за твоим автомобилем.";
           const saved = await getPinnedStatsMessage(env.DB, userId);
           const callTelegram = async (method, payload) => {
-            const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            });
+            const response = await requestTelegramApi(env.BOT_TOKEN, method, payload);
             const result = await response.json();
             return { response, result };
           };
@@ -1082,7 +1065,7 @@ var worker_default = {
               await saveState("support_user_reply", { ticket_id: ticketId });
               if (env.ADMIN_TELEGRAM_ID) {
                 try {
-                  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.ADMIN_TELEGRAM_ID, text: "📩 Новое обращение #" + ticketId + "\nОт: " + (message.from.first_name || "Пользователь") + (message.from.username ? " (@" + message.from.username + ")" : "") + "\n\n" + text }) });
+                  const response = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: env.ADMIN_TELEGRAM_ID, text: "📩 Новое обращение #" + ticketId + "\nОт: " + (message.from.first_name || "Пользователь") + (message.from.username ? " (@" + message.from.username + ")" : "") + "\n\n" + text });
                   const result = await response.json(); if (!response.ok || !result.ok) console.error("Ошибка уведомления администратора:", result.description || response.status);
                 } catch (error) { console.error("Ошибка уведомления администратора:", error); }
               }
@@ -1127,7 +1110,7 @@ var worker_default = {
               } else {
                 await addUserMessageToSupportTicket(env.DB, ticket.id, userId, text);
                 try {
-                  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.ADMIN_TELEGRAM_ID, text: "💬 Новое сообщение по обращению #" + ticket.id + "\nОт: " + (message.from.first_name || "Пользователь") + "\n\n" + text }) });
+                  const response = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: env.ADMIN_TELEGRAM_ID, text: "💬 Новое сообщение по обращению #" + ticket.id + "\nОт: " + (message.from.first_name || "Пользователь") + "\n\n" + text });
                   const result = await response.json(); if (!response.ok || !result.ok) console.error("Ошибка уведомления администратора:", result.description || response.status);
                 } catch (error) { console.error("Ошибка уведомления администратора:", error); }
                 reply = locale === "kk" ? "✅ Хабарлама өтінішке қосылды." : locale === "en" ? "✅ Your message was added to the ticket." : "✅ Сообщение добавлено к обращению.";
@@ -1169,7 +1152,7 @@ var worker_default = {
                 await addAdminMessageToSupportTicket(env.DB, Number(data.ticket_id), text);
                 let delivered = false;
                 try {
-                  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: ticket.user_telegram_id, text: "💬 Ответ разработчика по обращению #" + data.ticket_id + ":\n\n" + text }) });
+                  const response = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: ticket.user_telegram_id, text: "💬 Ответ разработчика по обращению #" + data.ticket_id + ":\n\n" + text });
                   const result = await response.json(); delivered = Boolean(response.ok && result.ok);
                   if (!delivered) console.error("Не удалось доставить ответ пользователю:", result.description || response.status);
                 } catch (error) { console.error("Ошибка доставки ответа:", error); }
@@ -1256,7 +1239,7 @@ var worker_default = {
                 const next = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
                 if (mileage >= next - 500 && Number(oil.oil_change_notified) === 0) {
                   const notice = (locale === "kk" ? "\u{1F6E2}\uFE0F \u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443 \u0443\u0430\u049B\u044B\u0442\u044B \u0436\u0430\u049B\u044B\u043D\u0434\u0430\u0434\u044B!" : locale === "en" ? "\u{1F6E2}\uFE0F Oil change is coming up!" : "\u{1F6E2}\uFE0F \u0421\u043A\u043E\u0440\u043E \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430!") + "\n\n" + (locale === "kk" ? "\u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441: " : locale === "en" ? "Current mileage: " : "\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433: ") + mileage.toLocaleString("ru-RU") + " \u043A\u043C\n" + (locale === "kk" ? "\u041A\u0435\u043B\u0435\u0441\u0456 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443: " : locale === "en" ? "Next change: " : "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: ") + next.toLocaleString("ru-RU") + " \u043A\u043C.\n" + (locale === "kk" ? "\u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443\u0434\u044B \u0436\u043E\u0441\u043F\u0430\u0440\u043B\u0430\u04A3\u044B\u0437." : locale === "en" ? "Please plan the oil change." : "\u041F\u043E\u0440\u0430 \u0437\u0430\u043F\u043B\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u0443 \u043C\u0430\u0441\u043B\u0430.");
-                  const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: notice }) });
+                  const sent = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: chatId, text: notice });
                   const sentResult = await sent.json();
                   if (!sent.ok || !sentResult.ok) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0437\u0430\u043C\u0435\u043D\u0435 \u043C\u0430\u0441\u043B\u0430.");
                   await markOilChangeNotified(env.DB, activeVehicleId, userId);
@@ -1783,11 +1766,7 @@ var worker_default = {
                 if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km && data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 && Number(oil.oil_change_notified) === 0) {
                   const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
                   const notice = (locale === "kk" ? "\u{1F6E2}\uFE0F \u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443 \u0443\u0430\u049B\u044B\u0442\u044B \u0436\u0430\u049B\u044B\u043D\u0434\u0430\u0434\u044B!" : locale === "en" ? "\u{1F6E2}\uFE0F Oil change is coming up!" : "\u{1F6E2}\uFE0F \u0421\u043A\u043E\u0440\u043E \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430!") + "\\n\\n" + data.brand + " " + data.model + (locale === "kk" ? "\\n\u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441: " : locale === "en" ? "\\nCurrent mileage: " : "\\n\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433: ") + data.mileage.toLocaleString("ru-RU") + " \u043A\u043C" + (locale === "kk" ? "\\n\u041A\u0435\u043B\u0435\u0441\u0456 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443: " : locale === "en" ? "\\nNext change: " : "\\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: ") + nextOilMileage.toLocaleString("ru-RU") + " \u043A\u043C." + (locale === "kk" ? "\\n\u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443\u0434\u044B \u0436\u043E\u0441\u043F\u0430\u0440\u043B\u0430\u04A3\u044B\u0437." : locale === "en" ? "\\nPlease plan the oil change." : "\\n\u041F\u043E\u0440\u0430 \u0437\u0430\u043F\u043B\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u0443 \u043C\u0430\u0441\u043B\u0430.");
-                  const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ chat_id: chatId, text: notice })
-                  });
+                  const sent = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: chatId, text: notice });
                   const sentResult = await sent.json();
                   if (!sent.ok || !sentResult.ok) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0437\u0430\u043C\u0435\u043D\u0435 \u043C\u0430\u0441\u043B\u0430.");
                   await markOilChangeNotified(env.DB, vehicleIdToUpdate, userId);
