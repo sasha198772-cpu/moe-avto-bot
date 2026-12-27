@@ -3,6 +3,7 @@ import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState } from "./src/data/user-states.js";
 import { getUserState, clearUserState } from "./src/data/user-states.js";
 import { getActiveVehicle } from "./src/data/active-vehicle.js";
+import { listVehiclesForUser, setActiveVehicleForUser } from "./src/data/vehicles.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -780,8 +781,7 @@ var worker_default = {
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare("SELECT id, brand, model FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all();
-        const cars = result.results || [];
+        const cars = await listVehiclesForUser(env.DB, userId);
         const switchCopy = locale === "kk" ? {
           title: "АВТОКӨЛІКТІ ТАҢДАУ", subtitle: "Белсенді көлікті таңдаңыз.",
           empty: "Әзірге тіркелген көлігіңіз жоқ.", one: "Сізде әзірге бір ғана көлік бар:",
@@ -1362,16 +1362,12 @@ var worker_default = {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043D\u043E\u043C\u0435\u0440 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u0438\u043B\u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
               keyboard = vehiclesKeyboard;
             } else {
-              const selectedCar = await env.DB.prepare(
-                "SELECT id, brand, model FROM vehicles WHERE id = ? AND telegram_id = ?"
-              ).bind(ids[choice - 1], userId).first();
+              const selectedCar = await setActiveVehicleForUser(env.DB, userId, ids[choice - 1]);
               if (!selectedCar) {
                 await clearUserState(env.DB, userId);
                 reply = "\u042D\u0442\u043E\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0443\u0436\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u041E\u0442\u043A\u0440\u043E\u0439 \u0441\u043C\u0435\u043D\u0443 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u0437\u0430\u043D\u043E\u0432\u043E.";
               } else {
-                await env.DB.prepare(
-                  "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
-                ).bind(userId, selectedCar.id).run();
+                // The repository verifies ownership before changing the active vehicle.
                 await clearUserState(env.DB, userId);
                 reply = "\u2705 \u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0438\u0437\u043C\u0435\u043D\u0451\u043D:\n\n" + (selectedCar.brand || "") + " " + (selectedCar.model || "");
               }
