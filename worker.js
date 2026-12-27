@@ -11,6 +11,7 @@ import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateRe
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpense, updateExpenseForOwnerAndVehicle, deleteExpenseForOwnerAndVehicle } from "./src/data/expenses.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecord } from "./src/data/maintenance.js";
 import { listUpcomingReminders, createReminder } from "./src/data/reminders.js";
+import { listDocumentsForVehicle, getDocumentForOwnerAndVehicle, getDocumentHistoryForOwnerAndVehicle, createDocument, updateDocumentWithHistory, deleteDocumentWithHistory } from "./src/data/documents.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -1040,10 +1041,7 @@ var worker_default = {
         keyboard = documentTypeKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare(
-          "SELECT id, document_type, expiry_date, notes FROM documents WHERE telegram_id = ? AND vehicle_id = ? ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id DESC LIMIT 30"
-        ).bind(userId, activeVehicleId).all();
-        const records = result.results || [];
+        const records = await listDocumentsForVehicle(env.DB, userId, activeVehicleId);
         const title = locale === "kk" ? "📚 ҚҰЖАТТАР ТІЗІМІ" : locale === "en" ? "📚 DOCUMENT LIBRARY" : "📚 МОИ ДОКУМЕНТЫ";
         if (records.length) await saveState("document_select", { document_ids: records.map((item) => Number(item.id)) });
         const noExpiry = locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания";
@@ -1549,9 +1547,7 @@ var worker_default = {
               reply = locale === "kk" ? "Құжат нөмірін тізімнен таңдаңыз." : locale === "en" ? "Choose a document number from the list." : "Укажи номер документа из списка.";
               keyboard = documentsKeyboard;
             } else {
-              const document = await env.DB.prepare(
-                "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-              ).bind(Number(ids[selectedNumber - 1]), userId, activeVehicleId).first();
+              const document = await getDocumentForOwnerAndVehicle(env.DB, Number(ids[selectedNumber - 1]), userId, activeVehicleId);
               if (!document) {
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Құжат табылмады. Тізімді қайта ашыңыз." : locale === "en" ? "Document not found. Please reopen the list." : "Документ не найден. Открой список ещё раз.";
@@ -1577,9 +1573,7 @@ var worker_default = {
               }
             }
           } else if (state.step === "document_detail") {
-            const document = await env.DB.prepare(
-              "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-            ).bind(Number(data.document_id), userId, activeVehicleId).first();
+            const document = await getDocumentForOwnerAndVehicle(env.DB, Number(data.document_id), userId, activeVehicleId);
             if (!document) {
               await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Құжат табылмады." : locale === "en" ? "Document not found." : "Документ не найден.";
@@ -1601,10 +1595,7 @@ var worker_default = {
                   : "⚠️ Удалить только этот документ?\n\nНажми «Да, удалить» для подтверждения или «Отмена», чтобы сохранить его.";
               keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә, жою" : locale === "en" ? "Yes, delete" : "Да, удалить" }], [{ text: locale === "kk" ? "Болдырмау" : locale === "en" ? "Cancel" : "Отмена" }]], resize_keyboard: true };
             } else if (text === canonicalByAction.document_history) {
-              const history = await env.DB.prepare(
-                "SELECT document_type, expiry_date, notes, action, changed_at FROM document_history WHERE document_id = ? AND telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
-              ).bind(Number(document.id), userId, activeVehicleId).all();
-              const rows = history.results || [];
+              const rows = await getDocumentHistoryForOwnerAndVehicle(env.DB, Number(document.id), userId, activeVehicleId);
               reply = (locale === "kk" ? "📜 ҚҰЖАТ ТАРИХЫ" : locale === "en" ? "📜 DOCUMENT HISTORY" : "📜 ИСТОРИЯ ДОКУМЕНТА") + "\n\n";
               if (!rows.length) {
                 reply += locale === "kk" ? "Әзірге өзгерістер жоқ." : locale === "en" ? "No changes recorded yet." : "Изменений пока не было.";
@@ -1653,18 +1644,13 @@ var worker_default = {
             keyboard = documentsKeyboard;
           } else if (state.step === "document_edit_notes") {
             data.notes = text.toLowerCase() === "нет" ? "" : text;
-            const current = await env.DB.prepare(
-              "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-            ).bind(Number(data.document_id), userId, activeVehicleId).first();
+            const current = await getDocumentForOwnerAndVehicle(env.DB, Number(data.document_id), userId, activeVehicleId);
             if (!current) {
               await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Құжат табылмады. Өзгерістер сақталмады." : locale === "en" ? "Document not found. Changes were not saved." : "Документ не найден. Изменения не сохранены.";
               keyboard = documentsKeyboard;
             } else {
-              await env.DB.batch([
-                env.DB.prepare("INSERT INTO document_history (document_id, telegram_id, vehicle_id, document_type, expiry_date, notes, action) VALUES (?, ?, ?, ?, ?, ?, 'updated')").bind(current.id, userId, activeVehicleId, current.document_type, current.expiry_date, current.notes),
-                env.DB.prepare("UPDATE documents SET expiry_date = ?, notes = ?, notified_14_days = 0, notified_before = 0, notified_on_day = 0 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?").bind(data.expiry_date, data.notes, current.id, userId, activeVehicleId)
-              ]);
+              await updateDocumentWithHistory(env.DB, current, userId, activeVehicleId, data);
               await clearUserState(env.DB, userId);
               const newExpiry = data.expiry_date ? data.expiry_date.split("-").reverse().join(".") : (locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания");
               reply = (locale === "kk" ? "✅ Құжат жаңартылды. Бұрынғы нұсқасы тарихта сақталды.\n\nЖаңа мерзім: " : locale === "en" ? "✅ Document updated. The previous version is saved in history.\n\nNew expiry: " : "✅ Документ обновлён. Предыдущая версия сохранена в истории.\n\nНовый срок: ") + newExpiry;
@@ -1673,14 +1659,9 @@ var worker_default = {
             }
           } else if (state.step === "document_delete_confirm") {
             if (["да", "да, удалить", "yes, delete", "иә, жою"].includes(text.toLowerCase())) {
-              const current = await env.DB.prepare(
-                "SELECT id, document_type, expiry_date, notes FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-              ).bind(Number(data.document_id), userId, activeVehicleId).first();
+              const current = await getDocumentForOwnerAndVehicle(env.DB, Number(data.document_id), userId, activeVehicleId);
               if (current) {
-                await env.DB.batch([
-                  env.DB.prepare("INSERT INTO document_history (document_id, telegram_id, vehicle_id, document_type, expiry_date, notes, action) VALUES (?, ?, ?, ?, ?, ?, 'deleted')").bind(current.id, userId, activeVehicleId, current.document_type, current.expiry_date, current.notes),
-                  env.DB.prepare("DELETE FROM documents WHERE id = ? AND telegram_id = ? AND vehicle_id = ?").bind(current.id, userId, activeVehicleId)
-                ]);
+                await deleteDocumentWithHistory(env.DB, current, userId, activeVehicleId);
                 reply = locale === "kk" ? "🗑 Құжат жойылды. Оның тарихы сақталды." : locale === "en" ? "🗑 Document deleted. Its history has been preserved." : "🗑 Документ удалён. Его история сохранена.";
               } else {
                 reply = locale === "kk" ? "Құжат табылмады немесе бұрын жойылған." : locale === "en" ? "Document not found or already deleted." : "Документ не найден или уже удалён.";
@@ -1743,9 +1724,7 @@ var worker_default = {
             }
           } else if (state.step === "document_notes") {
             data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
-            await env.DB.prepare(
-              "INSERT OR IGNORE INTO documents (telegram_id, vehicle_id, document_type, expiry_date, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?)"
-            ).bind(userId, activeVehicleId, data.document_type, data.expiry_date, data.notes, updateId).run();
+            await createDocument(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             let displayDate = "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F";
             if (data.expiry_date) {
