@@ -8,6 +8,7 @@ import { saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoFo
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/data/support-tickets.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/data/processed-updates.js";
+import { getUserLanguage, setUserLanguage } from "./src/data/user-preferences.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpense, updateExpenseForOwnerAndVehicle, deleteExpenseForOwnerAndVehicle } from "./src/data/expenses.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecord } from "./src/data/maintenance.js";
 import { listUpcomingReminders, createReminder } from "./src/data/reminders.js";
@@ -93,10 +94,7 @@ var worker_default = {
       const chatId = message.chat.id;
       const userId = String(message.from.id);
       const rawText = (message.text || "").trim();
-      const userPreference = await env.DB.prepare(
-        "SELECT language FROM user_preferences WHERE telegram_id = ?"
-      ).bind(userId).first();
-      let language = userPreference ? userPreference.language : null;
+      let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
       const buttonLabels = {
         "my_vehicle": ["\u{1F697} \u041C\u0435\u043D\u0456\u04A3 \u043A\u04E9\u043B\u0456\u0433\u0456\u043C", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F697} My vehicle"],
@@ -469,9 +467,7 @@ var worker_default = {
           [{ text: label("mileage") }],
           [{ text: label("settings") }]
         ];
-          await env.DB.prepare(
-          "INSERT INTO user_preferences (telegram_id, language, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET language = excluded.language, updated_at = CURRENT_TIMESTAMP"
-        ).bind(userId, language).run();
+          await setUserLanguage(env.DB, userId, language);
         await clearUserState(env.DB, userId);
         reply = language === "kk" ? "\u0422\u0456\u043B \u049B\u0430\u0437\u0430\u049B\u0448\u0430\u0493\u0430 \u04E9\u0437\u0433\u0435\u0440\u0442\u0456\u043B\u0434\u0456. \u{1F1F0}\u{1F1FF}" : language === "en" ? "Language changed to English. \u{1F1EC}\u{1F1E7}" : "\u042F\u0437\u044B\u043A \u0438\u0437\u043C\u0435\u043D\u0451\u043D \u043D\u0430 \u0440\u0443\u0441\u0441\u043A\u0438\u0439. \u{1F1F7}\u{1F1FA}";
         keyboard = mainKeyboard;
