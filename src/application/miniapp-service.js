@@ -64,13 +64,13 @@ export async function getMiniAppVehicleDashboard(db, ownerId, vehicleId) {
 }
 
 export async function createMiniAppVehicle(db, ownerId, vehicle) {
-  return registerVehicleForUser(db, ownerId, vehicle);
+  return registerVehicleForUser(db, ownerId, { ...vehicle, engine_volume: vehicle?.engine_volume ?? null, vin: vehicle?.vin ?? null });
 }
 
 export async function updateMiniAppVehicle(db, ownerId, vehicleId, vehicle) {
   const id = assertId(vehicleId, "Vehicle ID");
   await requireOwnedVehicle(db, ownerId, id);
-  return updateVehicleForUserValidated(db, ownerId, id, vehicle);
+  return updateVehicleForUserValidated(db, ownerId, id, { ...vehicle, engine_volume: vehicle?.engine_volume ?? null, vin: vehicle?.vin ?? null });
 }
 
 export async function switchMiniAppVehicle(db, ownerId, vehicleId) {
@@ -108,7 +108,7 @@ export async function updateMiniAppOilSettings(db, ownerId, vehicleId, values) {
 export async function createMiniAppExpense(db, ownerId, vehicleId, expense) {
   const id = assertId(vehicleId, "Vehicle ID");
   await requireOwnedVehicle(db, ownerId, id);
-  return createExpenseForUser(db, ownerId, id, expense, null);
+  return createExpenseForUser(db, ownerId, id, { ...expense, amount: Number(expense?.amount), notes: expense?.notes ?? "" }, null);
 }
 
 export async function updateMiniAppExpense(db, ownerId, vehicleId, expenseId, expense) {
@@ -117,7 +117,7 @@ export async function updateMiniAppExpense(db, ownerId, vehicleId, expenseId, ex
   await requireOwnedVehicle(db, ownerId, vehicle);
   const current = await getExpenseForOwnerAndVehicle(db, id, ownerId, vehicle);
   if (!current) throw new MiniAppNotFoundError("Expense not found");
-  return updateExpenseForUser(db, expense, id, ownerId, vehicle);
+  return updateExpenseForUser(db, { ...expense, amount: Number(expense?.amount), notes: expense?.notes ?? "" }, id, ownerId, vehicle);
 }
 
 export async function deleteMiniAppExpense(db, ownerId, vehicleId, expenseId) {
@@ -132,7 +132,7 @@ export async function deleteMiniAppExpense(db, ownerId, vehicleId, expenseId) {
 export async function createMiniAppMaintenance(db, ownerId, vehicleId, record) {
   const id = assertId(vehicleId, "Vehicle ID");
   await requireOwnedVehicle(db, ownerId, id);
-  return createMaintenanceRecordForUser(db, ownerId, id, record, null);
+  return createMaintenanceRecordForUser(db, ownerId, id, { ...record, cost: Number(record?.cost), notes: record?.notes ?? "" }, null);
 }
 
 export async function createMiniAppReminder(db, ownerId, vehicleId, title, reminderDate) {
@@ -144,7 +144,7 @@ export async function createMiniAppReminder(db, ownerId, vehicleId, title, remin
 export async function createMiniAppDocument(db, ownerId, vehicleId, document) {
   const id = assertId(vehicleId, "Vehicle ID");
   await requireOwnedVehicle(db, ownerId, id);
-  return createDocumentForUser(db, ownerId, id, document, null);
+  return createDocumentForUser(db, ownerId, id, { ...document, expiry_date: document?.expiry_date ?? null, notes: document?.notes ?? "" }, null);
 }
 
 export async function getMiniAppDocumentHistory(db, ownerId, vehicleId, documentId) {
@@ -162,7 +162,7 @@ export async function updateMiniAppDocument(db, ownerId, vehicleId, documentId, 
   await requireOwnedVehicle(db, ownerId, vehicle);
   const current = await getDocumentForOwnerAndVehicle(db, id, ownerId, vehicle);
   if (!current) throw new MiniAppNotFoundError("Document not found");
-  return updateDocumentForUser(db, current, ownerId, vehicle, document);
+  return updateDocumentForUser(db, current, ownerId, vehicle, { ...document, expiry_date: document?.expiry_date ?? null, notes: document?.notes ?? "" });
 }
 
 export async function deleteMiniAppDocument(db, ownerId, vehicleId, documentId) {
