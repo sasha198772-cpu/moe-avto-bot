@@ -59,7 +59,7 @@ export async function runScheduled(controller, env) {
         "UPDATE documents SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
       ).bind(item.id, item.telegram_id, item.vehicle_id).run();
     };
-    const localizedDocumentName = ((name, lang) => {
+    const localizedDocumentName = (name, lang) => {
       const names = {
         "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430": ["\u{1F6E1}\uFE0F \u0421\u0430\u049B\u0442\u0430\u043D\u0434\u044B\u0440\u0443", "\u{1F6E1}\uFE0F \u0421\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0430", "\u{1F6E1}\uFE0F Insurance"],
         "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440": ["\u{1F50D} \u0422\u0435\u0445\u043D\u0438\u043A\u0430\u043B\u044B\u049B \u0431\u0430\u0439\u049B\u0430\u0443", "\u{1F50D} \u0422\u0435\u0445\u043E\u0441\u043C\u043E\u0442\u0440", "\u{1F50D} Inspection"],
