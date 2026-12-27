@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clearUserState, getUserState, saveUserState } from "../../src/data/user-states.js";
+import { clearUserState, getUserState, saveUserState, getActiveVehicleOrSupportWorkflowState } from "../../src/data/user-states.js";
 
 test("getUserState selects only the requested Telegram user's state", async () => {
   const calls = [];
@@ -112,4 +112,13 @@ test("clearUserState propagates database errors", async () => {
     clearUserState(db, "telegram-123"),
     (error) => error === expected
   );
+});
+
+
+test("workflow state guard uses the same account and approved state list", async () => {
+  let captured;
+  const db={prepare(sql){return {bind(...values){captured={sql,values};return {async first(){return {step:"support_user_reply"};}};}};}};
+  assert.deepEqual(await getActiveVehicleOrSupportWorkflowState(db,"telegram-123"),{step:"support_user_reply"});
+  assert.deepEqual(captured.values,["telegram-123"]);
+  assert.match(captured.sql,/step IN \('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage', 'support_user_new', 'support_user_select', 'support_user_reply', 'support_admin_select', 'support_admin_reply'\)/);
 });
