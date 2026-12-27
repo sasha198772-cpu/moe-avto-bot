@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createMiniAppExpense,
+  updateMiniAppExpense,
   switchMiniAppVehicle,
   updateMiniAppLanguage,
   MiniAppNotFoundError
@@ -63,4 +64,30 @@ test("Mini App language changes accept only supported locales", async () => {
   const db = { prepare() { calls += 1; throw new Error("Unexpected database access"); } };
   await assert.rejects(updateMiniAppLanguage(db, "owner-A", "xx"), RangeError);
   assert.equal(calls, 0);
+});
+
+test("Mini App partial expense updates preserve fields omitted by the client", async () => {
+  let updateValues;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          if (sql.includes("FROM vehicles WHERE id = ?")) {
+            return { async first() { return { brand: "Mitsubishi", model: "Pajero" }; } };
+          }
+          if (sql.includes("FROM expenses WHERE id = ?")) {
+            return { async first() { return { id: 5, category: "Fuel", expense_date: "27.12.2026", amount: 1000, notes: "full tank" }; } };
+          }
+          if (sql.startsWith("UPDATE expenses")) {
+            updateValues = values;
+            return { async run() { return { success: true }; } };
+          }
+          throw new Error("Unexpected SQL: " + sql);
+        }
+      };
+    }
+  };
+
+  await updateMiniAppExpense(db, "owner-A", 77, 5, { amount: "2500" });
+  assert.deepEqual(updateValues, ["Fuel", "27.12.2026", 2500, "full tank", 5, "owner-A", 77]);
 });
