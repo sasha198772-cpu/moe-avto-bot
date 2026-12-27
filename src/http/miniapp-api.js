@@ -112,6 +112,9 @@ async function dispatch(request, env, ownerId, url) {
       return updateMiniAppVehicle(env.DB, ownerId, vehicleId, body);
     }
     if (parts.length === 2 && method === "DELETE") {
+      if (request.headers.get("X-Confirm-Delete") !== "true") {
+        throw Object.assign(new Error("Explicit vehicle deletion confirmation is required"), { status: 400 });
+      }
       return deleteMiniAppVehicle(env.DB, ownerId, vehicleId);
     }
 
@@ -158,7 +161,10 @@ export async function handleMiniAppApi(request, env) {
 
   const configuredOrigin = env.MINI_APP_ORIGIN;
   const requestOrigin = request.headers.get("Origin");
-  if (!configuredOrigin || !requestOrigin || requestOrigin !== configuredOrigin) {
+  if (!configuredOrigin) {
+    return jsonResponse({ error: "Mini App origin is not configured" }, 503);
+  }
+  if (!requestOrigin || requestOrigin !== configuredOrigin) {
     return jsonResponse({ error: "Origin not allowed" }, 403);
   }
 
