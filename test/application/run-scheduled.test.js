@@ -33,7 +33,9 @@ test("scheduled workflow keeps cleanup and owner-linked notification queries", a
       };
     }
   };
-  await runScheduled({}, { BOT_TOKEN: "test-token", DB: db });
+  await runScheduled({}, { DB: db }, {
+    sendMessage: async () => new Response(JSON.stringify({ ok: true }), { status: 200 })
+  });
 
   assert.match(calls[0].sql, /DELETE FROM processed_updates WHERE processed_at < datetime\('now', '-30 days'\)/);
   const selects = calls.filter(call => call.sql.startsWith("SELECT"));
