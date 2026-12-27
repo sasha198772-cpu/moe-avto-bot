@@ -31,8 +31,8 @@ function jsonResponse(data, status, origin) {
   };
   if (origin) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS";
-    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
+    headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, PUT, DELETE, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-Confirm-Delete";
     headers["Access-Control-Max-Age"] = "600";
   }
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
