@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check worker.js && node --check src/domain/parse-mileage.js && node --check src/telegram/escape-html.js && node --check src/data/user-states.js && node --check src/data/active-vehicle.js && node --check src/data/vehicles.js && node --check src/data/vehicle-photos.js && node --check src/data/support-tickets.js && node --check src/application/run-scheduled.js && node --check src/data/processed-updates.js && node --check src/data/vehicle-photos.js && node --check src/data/expenses.js && node --check src/data/processed-updates.js && node --check src/data/maintenance.js && node --check src/data/expenses.js && node --check src/data/reminders.js && node --check src/data/maintenance.js && node --check src/data/documents.js && node --check src/data/reminders.js && node --check src/data/support-tickets.js"
+    "check": "node --check worker.js && node --check src/domain/parse-mileage.js && node --check src/telegram/escape-html.js && node --check src/data/user-states.js && node --check src/data/active-vehicle.js && node --check src/data/vehicles.js && node --check src/data/vehicle-photos.js && node --check src/data/support-tickets.js && node --check src/data/processed-updates.js && node --check src/data/expenses.js && node --check src/data/maintenance.js && node --check src/data/reminders.js && node --check src/data/documents.js && node --check src/application/run-scheduled.js"
   }
 }
