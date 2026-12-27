@@ -1,4 +1,5 @@
 import { parseMileage } from "./src/domain/parse-mileage.js";
+import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/application/user-service.js";
 import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
@@ -1019,7 +1020,7 @@ var worker_default = {
               ? "📭 No documents have been added yet.\n\n➕ Tap “Add document” to save your first one."
               : "📭 Пока здесь нет документов.\n\n➕ Нажми «Добавить документ», чтобы сохранить первый.";
         } else {
-          const today = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const today = getKazakhstanToday();
           reply = title + "\n\n";
           records.forEach((item, index) => {
             let displayDate = noExpiry;
@@ -1027,7 +1028,7 @@ var worker_default = {
             if (item.expiry_date) {
               const parts = item.expiry_date.split("-");
               displayDate = parts[2] + "." + parts[1] + "." + parts[0];
-              const daysLeft = Math.ceil((Date.parse(item.expiry_date + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
+              const daysLeft = daysUntilISODate(item.expiry_date, today);
               if (daysLeft < 0) status = locale === "kk" ? "🔴 МЕРЗІМІ ӨТКЕН" : locale === "en" ? "🔴 EXPIRED" : "🔴 СРОК ИСТЁК";
               else if (daysLeft <= 30) status = locale === "kk" ? "🟡 ЖАҚЫНДА АЯҚТАЛАДЫ" : locale === "en" ? "🟡 EXPIRING SOON" : "🟡 СКОРО ЗАКОНЧИТСЯ";
               else status = locale === "kk" ? "🟢 ЖАРАМДЫ" : locale === "en" ? "🟢 VALID" : "🟢 ДЕЙСТВУЕТ";
@@ -1334,11 +1335,8 @@ var worker_default = {
               if (!match) {
                 reply = "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413 \u0438\u043B\u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB.";
               } else {
-                const day = Number(match[1]);
-                const month = Number(match[2]);
-                const year = Number(match[3]);
-                const date = new Date(Date.UTC(year, month - 1, day));
-                if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+                const parsedDate = parseDayMonthYear(text);
+                if (!parsedDate) {
                   reply = locale === "kk" ? "Мұндай күн жоқ. Күнді тексеріп, қайта енгізіңіз." : locale === "en" ? "That date does not exist. Please check it and try again." : "Такой даты не существует. Проверь её и напиши снова.";
                 } else {
                   data.expense_date = text;
@@ -1417,11 +1415,8 @@ var worker_default = {
             if (!match) {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 22.12.2026.";
             } else {
-              const day = Number(match[1]);
-              const month = Number(match[2]);
-              const year = Number(match[3]);
-              const date = new Date(Date.UTC(year, month - 1, day));
-              if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+              const parsedDate = parseDayMonthYear(text);
+              if (!parsedDate) {
                 reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043D\u043E\u0432\u0430.";
               } else {
                 data.expense_date = text;
@@ -1459,13 +1454,10 @@ var worker_default = {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 25.12.2026.";
               keyboard = remindersKeyboard;
             } else {
-              const day = Number(match[1]);
-              const month = Number(match[2]);
-              const year = Number(match[3]);
-              const date = new Date(Date.UTC(year, month - 1, day));
-              const isoDate = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
-              const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
-              if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+              const parsedDate = parseDayMonthYear(text);
+              const isoDate = parsedDate.isoDate;
+              const today = getKazakhstanToday();
+              if (!parsedDate) {
                 reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043D\u043E\u0432\u0430.";
                 keyboard = remindersKeyboard;
               } else if (isoDate < today) {
@@ -1495,8 +1487,8 @@ var worker_default = {
                 const expiry = document.expiry_date ? document.expiry_date.split("-").reverse().join(".") : (locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания");
                 let status = "📌";
                 if (document.expiry_date) {
-                  const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
-                  const daysLeft = Math.ceil((Date.parse(document.expiry_date + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 864e5);
+                  const today = getKazakhstanToday();
+                  const daysLeft = daysUntilISODate(document.expiry_date, today);
                   status = daysLeft < 0
                     ? (locale === "kk" ? "🔴 МЕРЗІМІ ӨТКЕН" : locale === "en" ? "🔴 EXPIRED" : "🔴 СРОК ИСТЁК")
                     : daysLeft <= 30
@@ -1566,11 +1558,10 @@ var worker_default = {
               if (!match) {
                 reply = locale === "kk" ? "Күнді КК.АА.ЖЖЖЖ форматында енгізіңіз немесе «мерзімсіз» деп жазыңыз." : locale === "en" ? "Enter DD.MM.YYYY or write “no expiry”." : "Укажи дату в формате ДД.ММ.ГГГГ или напиши «без срока».";
               } else {
-                const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
-                const date = new Date(Date.UTC(year, month - 1, day));
-                const isoDate = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
-                const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
-                if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || isoDate < today) {
+                const parsedDate = parseDayMonthYear(text);
+                const isoDate = parsedDate.isoDate;
+                const today = getKazakhstanToday();
+                if (!parsedDate || isoDate < today) {
                   reply = locale === "kk" ? "Күн дұрыс емес немесе өтіп кеткен. Қайта енгізіңіз." : locale === "en" ? "The date is invalid or in the past. Please try again." : "Дата неверная или уже прошла. Попробуй ещё раз.";
                 } else {
                   data.expiry_date = isoDate;
@@ -1642,13 +1633,10 @@ var worker_default = {
                 reply = locale === "kk" ? "Күнді КК.АА.ЖЖЖЖ форматында енгізіңіз немесе «мерзімсіз» деп жазыңыз." : locale === "en" ? "Enter the date as DD.MM.YYYY or write “no expiry”." : "Укажи дату в формате ДД.ММ.ГГГГ или напиши «без срока».";
                 keyboard = documentsKeyboard;
               } else {
-                const day = Number(match[1]);
-                const month = Number(match[2]);
-                const year = Number(match[3]);
-                const date = new Date(Date.UTC(year, month - 1, day));
-                const isoDate = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
-                const today = new Date(Date.now() + 5 * 60 * 60 * 1e3).toISOString().slice(0, 10);
-                if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+                const parsedDate = parseDayMonthYear(text);
+                const isoDate = parsedDate.isoDate;
+                const today = getKazakhstanToday();
+                if (!parsedDate) {
                   reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043D\u043E\u0432\u0430.";
                 } else if (isoDate < today) {
                   reply = locale === "kk" ? "Бұл мерзім өтіп кеткен. Бүгінгі немесе болашақ күнді енгізіңіз." : locale === "en" ? "That date has already passed. Enter today’s or a future date." : "Срок уже прошёл. Укажи сегодняшнюю или будущую дату.";
@@ -1789,11 +1777,8 @@ var worker_default = {
             if (!match) {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0434\u0430\u0442\u0443 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 21.12.2026.";
             } else {
-              const day = Number(match[1]);
-              const month = Number(match[2]);
-              const year = Number(match[3]);
-              const date = new Date(Date.UTC(year, month - 1, day));
-              if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+              const parsedDate = parseDayMonthYear(text);
+              if (!parsedDate) {
                 reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0434\u0430\u0442\u0443 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0435\u0451 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u0414\u0414.\u041C\u041C.\u0413\u0413\u0413\u0413.";
               } else {
                 data.service_date = text;
