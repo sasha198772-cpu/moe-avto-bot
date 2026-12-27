@@ -69,8 +69,13 @@ export async function createMiniAppVehicle(db, ownerId, vehicle) {
 
 export async function updateMiniAppVehicle(db, ownerId, vehicleId, vehicle) {
   const id = assertId(vehicleId, "Vehicle ID");
-  await requireOwnedVehicle(db, ownerId, id);
-  return updateVehicleForUserValidated(db, ownerId, id, { ...vehicle, engine_volume: vehicle?.engine_volume ?? null, vin: vehicle?.vin ?? null });
+  const current = await requireOwnedVehicle(db, ownerId, id);
+  return updateVehicleForUserValidated(db, ownerId, id, {
+    ...current,
+    ...vehicle,
+    engine_volume: vehicle?.engine_volume ?? current.engine_volume ?? null,
+    vin: vehicle?.vin ?? current.vin ?? null
+  });
 }
 
 export async function switchMiniAppVehicle(db, ownerId, vehicleId) {
@@ -117,7 +122,12 @@ export async function updateMiniAppExpense(db, ownerId, vehicleId, expenseId, ex
   await requireOwnedVehicle(db, ownerId, vehicle);
   const current = await getExpenseForOwnerAndVehicle(db, id, ownerId, vehicle);
   if (!current) throw new MiniAppNotFoundError("Expense not found");
-  return updateExpenseForUser(db, { ...expense, amount: Number(expense?.amount), notes: expense?.notes ?? "" }, id, ownerId, vehicle);
+  return updateExpenseForUser(db, {
+    ...current,
+    ...expense,
+    amount: Number(expense?.amount ?? current.amount),
+    notes: expense?.notes ?? current.notes ?? ""
+  }, id, ownerId, vehicle);
 }
 
 export async function deleteMiniAppExpense(db, ownerId, vehicleId, expenseId) {
@@ -162,7 +172,11 @@ export async function updateMiniAppDocument(db, ownerId, vehicleId, documentId, 
   await requireOwnedVehicle(db, ownerId, vehicle);
   const current = await getDocumentForOwnerAndVehicle(db, id, ownerId, vehicle);
   if (!current) throw new MiniAppNotFoundError("Document not found");
-  return updateDocumentForUser(db, current, ownerId, vehicle, { ...document, expiry_date: document?.expiry_date ?? null, notes: document?.notes ?? "" });
+  return updateDocumentForUser(db, current, ownerId, vehicle, {
+    ...document,
+    expiry_date: document?.expiry_date !== undefined ? document.expiry_date : current.expiry_date,
+    notes: document?.notes ?? current.notes ?? ""
+  });
 }
 
 export async function deleteMiniAppDocument(db, ownerId, vehicleId, documentId) {
