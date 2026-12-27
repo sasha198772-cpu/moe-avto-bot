@@ -151,3 +151,17 @@ export async function deleteVehicleAndRelatedRecords(db, vehicleId, telegramId) 
 
   return { deleted: true, wasActive: Boolean(wasActive), nextVehicle };
 }
+
+
+export async function listVehiclesForDeletion(db, telegramId) {
+  const result = await db.prepare(
+    "SELECT id, brand, model, year FROM vehicles WHERE telegram_id = ? ORDER BY id"
+  ).bind(telegramId).all();
+  return result.results || [];
+}
+
+export async function getLastOilChangeMileage(db, vehicleId, telegramId) {
+  return db.prepare(
+    "SELECT oil_change_mileage FROM vehicles WHERE id = ? AND telegram_id = ?"
+  ).bind(vehicleId, telegramId).first();
+}
