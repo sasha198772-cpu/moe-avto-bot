@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords } from "../../src/data/vehicles.js";
+import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage } from "../../src/data/vehicles.js";
 
 test("listVehiclesForUser returns only rows from the requested owner query", async () => {
   const rows = [{ id: 1, brand: "Mitsubishi", model: "Pajero" }];
@@ -217,4 +217,21 @@ test("deleting a non-active vehicle does not change the active link", async () =
   assert.equal(result.nextVehicle,null);
   assert.equal(batchCount,1);
   assert.equal(calls.length,2);
+});
+
+
+test("vehicle deletion list is owner-scoped and ordered", async () => {
+  let captured;
+  const db={prepare(sql){return {bind(...values){captured={sql,values};return {async all(){return {results:[{id:1}]};}};}};}};
+  assert.deepEqual(await listVehiclesForDeletion(db,"owner-1"),[{id:1}]);
+  assert.deepEqual(captured.values,["owner-1"]);
+  assert.match(captured.sql,/WHERE telegram_id = \? ORDER BY id/);
+});
+
+test("last oil change mileage lookup includes the owner ID", async () => {
+  let captured;
+  const db={prepare(sql){return {bind(...values){captured={sql,values};return {async first(){return {oil_change_mileage:319000};}};}};}};
+  assert.deepEqual(await getLastOilChangeMileage(db,7,"owner-1"),{oil_change_mileage:319000});
+  assert.deepEqual(captured.values,[7,"owner-1"]);
+  assert.match(captured.sql,/WHERE id = \? AND telegram_id = \?/);
 });
