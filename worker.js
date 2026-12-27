@@ -2,7 +2,7 @@ import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/application/user-service.js";
-import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
+import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateCurrentMileageForUser, getOilChangeSettings, markOilChangeNotified, setLastOilChangeMileageForUser, setOilChangeIntervalForUser, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
@@ -1229,7 +1229,7 @@ var worker_default = {
             if (!Number.isInteger(mileage) || mileage < 0) {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 312600.";
             } else {
-              await updateVehicleMileage(env.DB, mileage, activeVehicleId, userId);
+              await updateCurrentMileageForUser(env.DB, mileage, activeVehicleId, userId);
               await clearUserState(env.DB, userId);
               reply = "\u2705 \u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D: " + mileage.toLocaleString("ru-RU") + " \u043A\u043C.";
               const oil = await getOilChangeSettings(env.DB, activeVehicleId, userId);
@@ -1249,7 +1249,7 @@ var worker_default = {
             if (!Number.isInteger(mileage) || mileage < 0 || activeVehicle && activeVehicle.mileage !== null && mileage > Number(activeVehicle.mileage)) {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0446\u0435\u043B\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430, \u043D\u0435 \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u044E\u0449\u0438\u0439 \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
             } else {
-              await updateLastOilChangeMileage(env.DB, mileage, activeVehicleId, userId);
+              await setLastOilChangeMileageForUser(env.DB, mileage, activeVehicleId, userId, activeVehicle ? activeVehicle.mileage : null);
               await clearUserState(env.DB, userId);
               reply = "\u2705 \u041F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D: " + mileage.toLocaleString("ru-RU") + " \u043A\u043C.";
             }
@@ -1258,7 +1258,7 @@ var worker_default = {
             if (!Number.isInteger(interval) || interval < 1e3 || interval > 5e4) {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043E\u0442 1000 \u0434\u043E 50000 \u043A\u043C.";
             } else {
-              await updateOilChangeInterval(env.DB, interval, activeVehicleId, userId);
+              await setOilChangeIntervalForUser(env.DB, interval, activeVehicleId, userId);
               const oil = await getLastOilChangeMileage(env.DB, activeVehicleId, userId);
               const next = oil && oil.oil_change_mileage !== null ? Number(oil.oil_change_mileage) + interval : null;
               if (next === null) {
