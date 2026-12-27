@@ -2,7 +2,7 @@ import { handleMiniAppApi } from "./src/http/miniapp-api.js";
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { getSkipKeyboard, isOptionalFieldSkip } from "./src/telegram/optional-field.js";
-import { getVehicleEngineKeyboard, isVehicleEngineOption } from "./src/telegram/vehicle-engine.js";
+import { getVehicleEngineKeyboard, getVehicleEngineValue, isVehicleEngineOption } from "./src/telegram/vehicle-engine.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/telegram/conversation-state.js";
 import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateCurrentMileageForUser, getOilChangeSettings, markOilChangeNotified, setLastOilChangeMileageForUser, setOilChangeIntervalForUser, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
@@ -1708,7 +1708,7 @@ var worker_default = {
               reply = locale === "kk" ? "Төмендегі батырмалардың бірін басып, қозғалтқыш түрін таңдаңыз." : locale === "en" ? "Please choose the engine type using one of the buttons below." : "Пожалуйста, выбери тип двигателя одной из кнопок ниже.";
               keyboard = vehicleEngineKeyboard;
             } else {
-              data.engine = text;
+              data.engine = getVehicleEngineValue(text, locale);
               await saveState("engine_volume", data);
               reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Белгісіз болса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, tap “⏭️ Skip”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, нажми «⏭️ Пропустить».";
               keyboard = skipKeyboard;
