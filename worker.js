@@ -9,7 +9,7 @@ import { requestTelegramApi } from "./src/telegram/api.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/application/telegram-update-service.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
-import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpense, updateExpenseForOwnerAndVehicle, deleteExpenseForOwnerAndVehicle } from "./src/application/expense-service.js";
+import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpenseForUser, updateExpenseForUser, deleteExpenseForOwnerAndVehicle } from "./src/application/expense-service.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecord } from "./src/application/maintenance-service.js";
 import { listUpcomingReminders, createReminder } from "./src/application/reminder-service.js";
 import { listDocumentsForVehicle, getDocumentForOwnerAndVehicle, getDocumentHistoryForOwnerAndVehicle, createDocument, updateDocumentWithHistory, deleteDocumentWithHistory } from "./src/application/document-service.js";
@@ -1364,7 +1364,7 @@ var worker_default = {
           } else if (state.step === "expense_edit_notes") {
             if (text.toLowerCase() === "\u043D\u0435\u0442") data.notes = "";
             else if (text.toLowerCase() !== "\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C") data.notes = text;
-            const result = await updateExpenseForOwnerAndVehicle(env.DB, data, data.expense_id, userId, activeVehicleId);
+            const result = await updateExpenseForUser(env.DB, data, data.expense_id, userId, activeVehicleId);
             await clearUserState(env.DB, userId);
             if (result.meta && result.meta.changes > 0) {
               reply = "\u2705 \u0420\u0430\u0441\u0445\u043E\u0434 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D!\n\n\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F: " + data.category + "\n\u0414\u0430\u0442\u0430: " + data.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(data.amount).toLocaleString("ru-RU") + " \u0442\u0433" + (data.notes ? "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + data.notes : "");
@@ -1435,7 +1435,7 @@ var worker_default = {
             }
           } else if (state.step === "expense_notes") {
             data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
-            await createExpense(env.DB, userId, activeVehicleId, data, updateId);
+            await createExpenseForUser(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             reply = "\u2705 \u0420\u0430\u0441\u0445\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D!\n\n\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F: " + data.category + "\n\u0414\u0430\u0442\u0430: " + data.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(data.amount).toLocaleString("ru-RU") + " \u0442\u0433" + (data.notes ? "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + data.notes : "");
             keyboard = expensesKeyboard;
