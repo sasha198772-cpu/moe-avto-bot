@@ -1703,6 +1703,7 @@ var worker_default = {
             data.engine = text;
             await saveState("engine_volume", data);
             reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Белгісіз болса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, tap “⏭️ Skip”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, нажми «⏭️ Пропустить».";
+            keyboard = skipKeyboard;
           } else if (state.step === "engine_volume") {
             if (isSkipInput(text)) {
               data.engine_volume = null;
@@ -1712,6 +1713,7 @@ var worker_default = {
               const volume = Number(text.replace(",", "."));
               if (!Number.isFinite(volume) || volume < 0 || volume > 20) {
                 reply = locale === "kk" ? "Көлемді санмен жазыңыз, мысалы 2.4. Белгісіз болса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter the capacity as a number, e.g. 2.4. If unknown, tap “⏭️ Skip”." : "Напишите объём числом, например 2.4. Если не знаете, нажмите «⏭️ Пропустить».";
+                keyboard = skipKeyboard;
               } else {
                 data.engine_volume = volume;
                 await saveState("mileage", data);
