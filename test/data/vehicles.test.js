@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser } from "../../src/data/vehicles.js";
+import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords } from "../../src/data/vehicles.js";
 
 test("listVehiclesForUser returns only rows from the requested owner query", async () => {
   const rows = [{ id: 1, brand: "Mitsubishi", model: "Pajero" }];
@@ -173,4 +173,48 @@ test("updateVehicleForUser includes both vehicle ID and owner ID", async () => {
   await updateVehicleForUser(db, "owner-1", 42, vehicle);
   assert.deepEqual(captured.values, ["Mitsubishi", "Pajero", 1996, "Diesel", 2.8, 319740, "FRAME-123", 42, "owner-1"]);
   assert.match(captured.sql, /WHERE id = \? AND telegram_id = \?/);
+});
+
+
+test("vehicle deletion refuses a foreign vehicle without executing the batch", async () => {
+  const calls=[];
+  const db={prepare(sql){calls.push(sql);return {bind(...values){return {async first(){return null;},async run(){throw new Error("must not write");}};}};},async batch(){throw new Error("must not batch");}};
+  const result=await deleteVehicleAndRelatedRecords(db,7,"owner-1");
+  assert.deepEqual(result,{deleted:false,nextVehicle:null});
+  assert.equal(calls.length,1);
+  assert.match(calls[0],/WHERE id = \? AND telegram_id = \?/);
+});
+
+test("vehicle deletion batches related data in legacy order and reselects active vehicle", async () => {
+  const calls=[];
+  const batches=[];
+  const db={
+    prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async first(){if(sql.includes("SELECT id FROM vehicles WHERE id"))return {id:7};if(sql.includes("SELECT vehicle_id"))return {vehicle_id:7};if(sql.includes("SELECT id FROM vehicles WHERE telegram_id"))return {id:8};return null;},async run(){return {success:true};}};}};},
+    async batch(statements){batches.push(statements);return [];}
+  };
+  const result=await deleteVehicleAndRelatedRecords(db,7,"owner-1");
+  assert.equal(result.deleted,true);
+  assert.equal(result.wasActive,true);
+  assert.deepEqual(result.nextVehicle,{id:8});
+  assert.equal(batches.length,1);
+  assert.equal(batches[0].length,7);
+  assert.deepEqual(batches[0].map(x=>x.sql.match(/DELETE FROM (\w+)/)[1]),["expenses","maintenance","reminders","documents","vehicle_photos","user_active_vehicle","vehicles"]);
+  assert.deepEqual(calls.slice(0,2).map(x=>x.values),[[7,"owner-1"],["owner-1"]]);
+  assert.deepEqual(calls[2].values,["owner-1"]);
+  assert.deepEqual(calls[3].values,["owner-1",8]);
+});
+
+test("deleting a non-active vehicle does not change the active link", async () => {
+  const calls=[];
+  let batchCount=0;
+  const db={
+    prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async first(){if(sql.includes("SELECT id FROM vehicles WHERE id"))return {id:7};if(sql.includes("SELECT vehicle_id"))return {vehicle_id:6};return null;},async run(){return {success:true};}};}};},
+    async batch(){batchCount++;return [];}
+  };
+  const result=await deleteVehicleAndRelatedRecords(db,7,"owner-1");
+  assert.equal(result.deleted,true);
+  assert.equal(result.wasActive,false);
+  assert.equal(result.nextVehicle,null);
+  assert.equal(batchCount,1);
+  assert.equal(calls.length,2);
 });
