@@ -43,7 +43,11 @@ async function readJsonBody(request) {
   if (!contentType.toLowerCase().startsWith("application/json")) {
     throw Object.assign(new Error("Content-Type must be application/json"), { status: 415 });
   }
-  const declaredLength = Number(request.headers.get("Content-Length") || 0);\n  if (declaredLength > MAX_BODY_BYTES) {\n    throw Object.assign(new Error("Request body is too large"), { status: 413 });\n  }\n  const raw = await request.text();
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > MAX_BODY_BYTES) {
+    throw Object.assign(new Error("Request body is too large"), { status: 413 });
+  }
+  const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
     throw Object.assign(new Error("Request body is too large"), { status: 413 });
   }
