@@ -12,7 +12,7 @@ import * as updates from "../../src/application/telegram-update-service.js";
 
 test("application services expose the feature operations used by Telegram and future API adapters", () => {
   const required = [
-    [vehicles, ["getActiveVehicle","listVehiclesForUser","setActiveVehicleForUser","registerVehicleForUser","updateVehicleForUserValidated","createVehicleForUser","updateVehicleForUser","deleteVehicleAndRelatedRecords","saveVehiclePhotoForOwner"]],
+    [vehicles, ["getActiveVehicle","listVehiclesForUser","setActiveVehicleForUser","registerVehicleForUser","updateVehicleForUserValidated","updateCurrentMileageForUser","setLastOilChangeMileageForUser","setOilChangeIntervalForUser","createVehicleForUser","updateVehicleForUser","deleteVehicleAndRelatedRecords","saveVehiclePhotoForOwner"]],
     [expenses, ["listExpensesForEdit","listExpenseHistory","getExpenseTotals","createExpenseForUser","updateExpenseForUser","updateExpenseForOwnerAndVehicle","deleteExpenseForOwnerAndVehicle"]],
     [maintenance, ["getLatestMaintenanceForVehicle","listMaintenanceHistory","getMaintenanceTotals","createMaintenanceRecordForUser","createMaintenanceRecord"]],
     [reminders, ["listUpcomingReminders","createReminderForUser","createReminder"]],
