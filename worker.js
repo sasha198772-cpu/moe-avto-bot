@@ -8,6 +8,7 @@ import { saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoFo
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/data/support-tickets.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/data/processed-updates.js";
+import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpense, updateExpenseForOwnerAndVehicle, deleteExpenseForOwnerAndVehicle } from "./src/data/expenses.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -946,10 +947,7 @@ var worker_default = {
         keyboard = expenseCategoryKeyboard;
       } else if (text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434" || text === "\u{1F5D1} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0440\u0430\u0441\u0445\u043E\u0434") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare(
-          "SELECT id, category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 10"
-        ).bind(userId, activeVehicleId).all();
-        const records = result.results || [];
+        const records = await listExpensesForEdit(env.DB, userId, activeVehicleId);
         if (records.length === 0) {
           reply = "\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0434\u043B\u044F \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u044F.";
         } else {
@@ -966,10 +964,7 @@ var worker_default = {
         keyboard = expensesKeyboard;
       } else if (text === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare(
-          "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
-        ).bind(userId, activeVehicleId).all();
-        const records = result.results || [];
+        const records = await listExpenseHistory(env.DB, userId, activeVehicleId);
         const lines = ["<b>📖 ИСТОРИЯ РАСХОДОВ</b>", "<i>Последние записи по автомобилю.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (records.length === 0) {
           lines.push("✨ История пока пуста.", "Нажми «➕ Добавить расход», чтобы сохранить первую запись.");
@@ -990,10 +985,7 @@ var worker_default = {
         keyboard = expensesKeyboard;
       } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare(
-          "SELECT category, SUM(amount) AS total FROM expenses WHERE telegram_id = ? AND vehicle_id = ? GROUP BY category ORDER BY total DESC"
-        ).bind(userId, activeVehicleId).all();
-        const totals = result.results || [];
+        const totals = await getExpenseTotals(env.DB, userId, activeVehicleId);
         const overall = totals.reduce((sum, item) => sum + Number(item.total || 0), 0);
         const lines = ["<b>📊 ИТОГИ РАСХОДОВ</b>", "<i>Сводка затрат за всё время.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (totals.length === 0) {
@@ -1371,9 +1363,7 @@ var worker_default = {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043D\u043E\u043C\u0435\u0440 \u0440\u0430\u0441\u0445\u043E\u0434\u0430 \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u0438\u043B\u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
               keyboard = expensesKeyboard;
             } else {
-              const item = await env.DB.prepare(
-                "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-              ).bind(ids[choice - 1], userId, activeVehicleId).first();
+              const item = await getExpenseForOwnerAndVehicle(env.DB, ids[choice - 1], userId, activeVehicleId);
               if (!item) {
                 await clearUserState(env.DB, userId);
                 reply = "\u042D\u0442\u0430 \u0437\u0430\u043F\u0438\u0441\u044C \u0443\u0436\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430. \u041E\u0442\u043A\u0440\u043E\u0439 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0437\u0430\u043D\u043E\u0432\u043E.";
@@ -1448,9 +1438,7 @@ var worker_default = {
           } else if (state.step === "expense_edit_notes") {
             if (text.toLowerCase() === "\u043D\u0435\u0442") data.notes = "";
             else if (text.toLowerCase() !== "\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C") data.notes = text;
-            const result = await env.DB.prepare(
-              "UPDATE expenses SET category = ?, expense_date = ?, amount = ?, notes = ? WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-            ).bind(data.category, data.expense_date, data.amount, data.notes, data.expense_id, userId, activeVehicleId).run();
+            const result = await updateExpenseForOwnerAndVehicle(env.DB, data, data.expense_id, userId, activeVehicleId);
             await clearUserState(env.DB, userId);
             if (result.meta && result.meta.changes > 0) {
               reply = "\u2705 \u0420\u0430\u0441\u0445\u043E\u0434 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D!\n\n\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F: " + data.category + "\n\u0414\u0430\u0442\u0430: " + data.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(data.amount).toLocaleString("ru-RU") + " \u0442\u0433" + (data.notes ? "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + data.notes : "");
@@ -1464,9 +1452,7 @@ var worker_default = {
             if (!Number.isInteger(choice) || choice < 1 || choice > ids.length) {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043D\u043E\u043C\u0435\u0440 \u0440\u0430\u0441\u0445\u043E\u0434\u0430 \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u0438\u043B\u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
             } else {
-              const item = await env.DB.prepare(
-                "SELECT id, category, expense_date, amount, notes FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-              ).bind(ids[choice - 1], userId, activeVehicleId).first();
+              const item = await getExpenseForOwnerAndVehicle(env.DB, ids[choice - 1], userId, activeVehicleId);
               if (!item) {
                 await clearUserState(env.DB, userId);
                 reply = "\u042D\u0442\u0430 \u0437\u0430\u043F\u0438\u0441\u044C \u0443\u0436\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430. \u041E\u0442\u043A\u0440\u043E\u0439 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432 \u0437\u0430\u043D\u043E\u0432\u043E.";
@@ -1479,9 +1465,7 @@ var worker_default = {
           } else if (state.step === "expense_delete_confirm") {
             await clearUserState(env.DB, userId);
             if (text.toLowerCase() === "\u0434\u0430") {
-              const result = await env.DB.prepare(
-                "DELETE FROM expenses WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-              ).bind(data.expense_id, userId, activeVehicleId).run();
+              const result = await deleteExpenseForOwnerAndVehicle(env.DB, data.expense_id, userId, activeVehicleId);
               reply = result.meta && result.meta.changes > 0 ? "\u{1F5D1} \u0420\u0430\u0441\u0445\u043E\u0434 \u0443\u0434\u0430\u043B\u0451\u043D." : "\u0417\u0430\u043F\u0438\u0441\u044C \u0443\u0436\u0435 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u0435\u0442 \u0438\u043B\u0438 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430.";
             } else if (text.toLowerCase() === "\u043D\u0435\u0442") {
               reply = "\u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E. \u0417\u0430\u043F\u0438\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430.";
@@ -1528,9 +1512,7 @@ var worker_default = {
             }
           } else if (state.step === "expense_notes") {
             data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
-            await env.DB.prepare(
-              "INSERT OR IGNORE INTO expenses (telegram_id, vehicle_id, category, expense_date, amount, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
-            ).bind(userId, activeVehicleId, data.category, data.expense_date, data.amount, data.notes, updateId).run();
+            await createExpense(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             reply = "\u2705 \u0420\u0430\u0441\u0445\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D!\n\n\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F: " + data.category + "\n\u0414\u0430\u0442\u0430: " + data.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(data.amount).toLocaleString("ru-RU") + " \u0442\u0433" + (data.notes ? "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + data.notes : "");
             keyboard = expensesKeyboard;
