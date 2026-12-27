@@ -208,7 +208,8 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 ### Safety and deployment status
 
 - All Mini App foundation changes are isolated in `refactor/miniapp-foundation-20261227`.
-- This branch is not configured as a Cloudflare deployment branch. It has not been deployed to either test or production.
-- The existing `refactor/layers-test-20261227`, `test`, and `main` branches have not been changed by this Mini App foundation work.
+- `refactor/miniapp-foundation-20261227` is the configured source branch for the Cloudflare Test Worker. The Test Worker is separate from production and uses its own D1 database.
+- `main` remains the configured source branch for the Cloudflare Production Worker. This document describes the Mini App foundation; it does not authorize merging, deploying, or changing either Worker.
+- The statements above describe the current deployment arrangement as confirmed during the repository workflow review. Older baseline notes elsewhere in this document are historical snapshots and may refer to the earlier `refactor/layers-test-20261227` stage.
 - No Telegram webhook, Worker binding, secret, D1 database, migration, or production configuration has been changed.
 - Before any deployment, review the complete diff and test results with the user. Configure `MINI_APP_ORIGIN` only on the test Worker after the frontend origin is chosen.
