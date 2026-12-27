@@ -193,7 +193,7 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 - Vehicle ownership is checked before vehicle-scoped reads and writes. Expense and document reads/changes are additionally scoped to owner and vehicle.
 - The API contract is documented in `docs/architecture/mini-app-api.md`.
 - No D1 schema changes or migrations were introduced.
-- No third-party dependencies were added. GitHub Actions validates JavaScript syntax and runs the built-in Node test runner. The last completed successful CI run reported 107 passing tests and 0 failures.
+- No third-party dependencies were added. GitHub Actions validates JavaScript syntax and runs the built-in Node test runner. The last completed successful CI run reported 108 passing tests and 0 failures.
 
 ### Remaining work before Mini App launch
 
