@@ -17,7 +17,7 @@ test("application services expose the feature operations used by Telegram and fu
     [maintenance, ["getLatestMaintenanceForVehicle","listMaintenanceHistory","getMaintenanceTotals","createMaintenanceRecordForUser","createMaintenanceRecord"]],
     [reminders, ["listUpcomingReminders","createReminderForUser","createReminder"]],
     [documents, ["listDocumentsForVehicle","getDocumentForOwnerAndVehicle","getDocumentHistoryForOwnerAndVehicle","createDocumentForUser","updateDocumentForUser","createDocument","updateDocumentWithHistory","deleteDocumentWithHistory"]],
-    [support, ["listOpenTicketsForUser","createSupportTicket","getOpenTicketForUser","addUserMessageToSupportTicket"]],
+    [support, ["listOpenTicketsForUser","createSupportTicket","getOpenTicketForUser","getUserSupportHistory","getAdminSupportHistory","addUserMessageToSupportTicket"]],
     [users, ["getUserLanguage","setUserLanguage","getUserProfileData","saveUserState","getUserState","clearUserState"]],
     [account, ["deleteAccountData"]],
     [updates, ["claimProcessedUpdate","getProcessedUpdateResponse","saveProcessedUpdateResponse","releaseProcessedUpdateClaim"]]
