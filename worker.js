@@ -1,4 +1,5 @@
 import { parseMileage } from "./src/domain/parse-mileage.js";
+import { escapeHtml } from "./src/telegram/escape-html.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -712,7 +713,6 @@ var worker_default = {
           empty: "Записей об обслуживании пока нет. Можно добавить первую.",
           date: "Дата", recordMileage: "Пробег", cost: "Стоимость"
         };
-        const escapeHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const divider = "━━━━━━━━━━━━━━━━━━━━";
         const details = [
           "<b>" + maintenanceText.title + "</b>",
@@ -753,7 +753,6 @@ var worker_default = {
           "SELECT service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
-        const escapeServiceHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const historyText = locale === "kk"
           ? { title: "📖 ҚЫЗМЕТ КӨРСЕТУ ТАРИХЫ", subtitle: "Көлік бойынша соңғы қызмет көрсету жазбалары.", empty: "Әзірге жазбалар жоқ.", date: "Күні", mileage: "Жүріс", cost: "Құны", notes: "Ескерту" }
           : locale === "en"
@@ -765,12 +764,12 @@ var worker_default = {
         } else {
           records.forEach((item, index) => {
             const parts = [
-              "<b>" + (index + 1) + ". " + escapeServiceHtml(item.service_name) + "</b>",
-              "🗓️ " + historyText.date + ": " + escapeServiceHtml(item.service_date || "—")
+              "<b>" + (index + 1) + ". " + escapeHtml(item.service_name) + "</b>",
+              "🗓️ " + historyText.date + ": " + escapeHtml(item.service_date || "—")
             ];
             if (item.mileage !== null && item.mileage !== undefined) parts.push("🧭 " + historyText.mileage + ": " + Number(item.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км"));
             if (item.cost !== null && item.cost !== undefined) parts.push("💳 " + historyText.cost + ": <b>" + Number(item.cost).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " тг</b>");
-            if (item.notes) parts.push("📝 " + historyText.notes + ": " + escapeServiceHtml(item.notes));
+            if (item.notes) parts.push("📝 " + historyText.notes + ": " + escapeHtml(item.notes));
             lines.push(parts.join("\n"));
           });
         }
@@ -1003,18 +1002,17 @@ var worker_default = {
           "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
         ).bind(userId, activeVehicleId).all();
         const records = result.results || [];
-        const escapeExpenseHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const lines = ["<b>📖 ИСТОРИЯ РАСХОДОВ</b>", "<i>Последние записи по автомобилю.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (records.length === 0) {
           lines.push("✨ История пока пуста.", "Нажми «➕ Добавить расход», чтобы сохранить первую запись.");
         } else {
           records.forEach((item, index) => {
             const parts = [
-              "<b>" + (index + 1) + ". " + escapeExpenseHtml(item.category) + "</b>",
-              "🗓️ Дата: " + escapeExpenseHtml(item.expense_date),
+              "<b>" + (index + 1) + ". " + escapeHtml(item.category) + "</b>",
+              "🗓️ Дата: " + escapeHtml(item.expense_date),
               "💳 Сумма: <b>" + Number(item.amount).toLocaleString("ru-RU") + " тг</b>"
             ];
-            if (item.notes) parts.push("📝 " + escapeExpenseHtml(item.notes));
+            if (item.notes) parts.push("📝 " + escapeHtml(item.notes));
             lines.push(parts.join("\n"));
           });
         }
@@ -1031,13 +1029,12 @@ var worker_default = {
         ).bind(userId, activeVehicleId).all();
         const totals = result.results || [];
         const overall = totals.reduce((sum, item) => sum + Number(item.total || 0), 0);
-        const escapeExpenseHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const lines = ["<b>📊 ИТОГИ РАСХОДОВ</b>", "<i>Сводка затрат за всё время.</i>", "━━━━━━━━━━━━━━━━━━━━"];
         if (totals.length === 0) {
           lines.push("✨ Пока нет записанных расходов.");
         } else {
           totals.forEach((item) => {
-            lines.push("▪️ " + escapeExpenseHtml(item.category) + " — <b>" + Number(item.total).toLocaleString("ru-RU") + " тг</b>");
+            lines.push("▪️ " + escapeHtml(item.category) + " — <b>" + Number(item.total).toLocaleString("ru-RU") + " тг</b>");
           });
           lines.push("━━━━━━━━━━━━━━━━━━━━", "💰 <b>ВСЕГО: " + overall.toLocaleString("ru-RU") + " тг</b>");
         }
