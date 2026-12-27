@@ -29,18 +29,19 @@ test("vehicle application use cases validate all persisted vehicle fields", asyn
     {...validVehicle(),engine_volume:"2.8"},
     {...validVehicle(),mileage:-1},
     {...validVehicle(),mileage:1.5},
-    {...validVehicle(),vin:"invalid-frame"}
+    {...validVehicle(),vin:"bad--frame"}
   ];
   for(const vehicle of invalid) await assert.rejects(registerVehicleForUser(db,"u1",vehicle));
   assert.equal(calls,3);
 });
 
 test("vehicle application accepts null capacity and optional frame/VIN", async () => {
-  let captured;
-  const db={prepare(sql){return {bind(...values){captured={sql,values};return {async run(){return {meta:{last_row_id:10}};}};}};}};
+  const captured=[];
+  const db={prepare(sql){return {bind(...values){captured.push({sql,values});return {async run(){return captured.length===1?{meta:{last_row_id:10}}:{success:true};}};}};}};
   const vehicle={...validVehicle(),engine_volume:null,vin:null};
   await registerVehicleForUser(db,"owner-1",vehicle);
-  assert.deepEqual(captured.values,["owner-1","Mitsubishi","Pajero",1996,"Diesel",null,319740,null]);
+  assert.deepEqual(captured[0].values,["owner-1","Mitsubishi","Pajero",1996,"Diesel",null,319740,null]);
+  assert.deepEqual(captured[1].values,["owner-1",10]);
 });
 
 test("vehicle update use case keeps vehicle and owner IDs in the repository call", async () => {
