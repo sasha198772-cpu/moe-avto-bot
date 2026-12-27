@@ -1443,7 +1443,7 @@ var worker_default = {
               reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439? \u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: 40 \u043B\u0438\u0442\u0440\u043E\u0432, \u0410\u0418-92.\n\n\u0415\u0441\u043B\u0438 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u044F \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
             }
           } else if (state.step === "expense_notes") {
-            data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
+            data.notes = isSkipInput(text) ? "" : text;
             await createExpenseForUser(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             reply = "\u2705 \u0420\u0430\u0441\u0445\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D!\n\n\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F: " + data.category + "\n\u0414\u0430\u0442\u0430: " + data.expense_date + "\n\u0421\u0443\u043C\u043C\u0430: " + Number(data.amount).toLocaleString("ru-RU") + " \u0442\u0433" + (data.notes ? "\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: " + data.notes : "");
@@ -1561,7 +1561,7 @@ var worker_default = {
             if (text.toLowerCase() === "без срока") {
               data.expiry_date = null;
               await saveState("document_edit_notes", data);
-              reply = locale === "kk" ? "Ескертуді енгізіңіз немесе «жоқ» деп жазыңыз." : locale === "en" ? "Enter a note or write “no”." : "Введи примечание или напиши «нет».";
+              reply = locale === "kk" ? "Ескертуді енгізіңіз. Қажет болмаса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter a note. If you don’t need one, tap “⏭️ Skip”." : "Введи примечание. Если оно не нужно, нажми «⏭️ Пропустить».";
             } else {
               const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
               if (!match) {
@@ -1575,13 +1575,13 @@ var worker_default = {
                 } else {
                   data.expiry_date = isoDate;
                   await saveState("document_edit_notes", data);
-                  reply = locale === "kk" ? "Ескертуді енгізіңіз немесе «жоқ» деп жазыңыз." : locale === "en" ? "Enter a note or write “no”." : "Введи примечание или напиши «нет».";
+                  reply = locale === "kk" ? "Ескертуді енгізіңіз. Қажет болмаса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter a note. If you don’t need one, tap “⏭️ Skip”." : "Введи примечание. Если оно не нужно, нажми «⏭️ Пропустить».";
                 }
               }
             }
-            keyboard = documentsKeyboard;
+            keyboard = (reply.includes("Ескертуді енгізіңіз") || reply.includes("Enter a note") || reply.includes("Введи примечание")) ? skipKeyboard : documentsKeyboard;
           } else if (state.step === "document_edit_notes") {
-            data.notes = text.toLowerCase() === "нет" ? "" : text;
+            data.notes = isSkipInput(text) ? "" : text;
             const current = await getDocumentForOwnerAndVehicle(env.DB, Number(data.document_id), userId, activeVehicleId);
             if (!current) {
               await clearUserState(env.DB, userId);
@@ -1634,7 +1634,7 @@ var worker_default = {
             if (text.toLowerCase() === "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430") {
               data.expiry_date = null;
               await saveState("document_notes", data);
-              reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: полис нөмірі немесе құжат сериясы.\n\nЕскерту болмаса, «жоқ» деп жазыңыз." : locale === "en" ? "Would you like to add a note? For example, a policy number or document series.\n\nIf not, write “no”." : "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечаний нет, напиши «нет».";
+              reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: полис нөмірі немесе құжат сериясы.\n\nЕскерту қажет болмаса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Would you like to add a note? For example, a policy number or document series.\n\nIf you don’t need one, tap “⏭️ Skip”." : "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечание не нужно, нажми «⏭️ Пропустить».";
               keyboard = documentsKeyboard;
             } else {
               const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
@@ -1652,13 +1652,13 @@ var worker_default = {
                 } else {
                   data.expiry_date = isoDate;
                   await saveState("document_notes", data);
-                  reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: полис нөмірі немесе құжат сериясы.\n\nЕскерту болмаса, «жоқ» деп жазыңыз." : locale === "en" ? "Would you like to add a note? For example, a policy number or document series.\n\nIf not, write “no”." : "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечаний нет, напиши «нет».";
+                  reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: полис нөмірі немесе құжат сериясы.\n\nЕскерту қажет болмаса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Would you like to add a note? For example, a policy number or document series.\n\nIf you don’t need one, tap “⏭️ Skip”." : "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечание не нужно, нажми «⏭️ Пропустить».";
                 }
-                keyboard = documentsKeyboard;
+                keyboard = (reply.includes("Ескерту қосасыз ба?") || reply.includes("Would you like to add a note?") || reply.includes("Добавить примечание?")) ? skipKeyboard : documentsKeyboard;
               }
             }
           } else if (state.step === "document_notes") {
-            data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
+            data.notes = isSkipInput(text) ? "" : text;
             await createDocumentForUser(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             let displayDate = "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F";
@@ -1816,7 +1816,7 @@ var worker_default = {
               reply = "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435?\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043E \u043C\u0430\u0441\u043B\u043E 5W-30.\n\n\u0415\u0441\u043B\u0438 \u043F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0439 \u043D\u0435\u0442, \u043D\u0430\u043F\u0438\u0448\u0438 \xAB\u043D\u0435\u0442\xBB.";
             }
           } else if (state.step === "service_notes") {
-            data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
+            data.notes = isSkipInput(text) ? "" : text;
             await createMaintenanceRecordForUser(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             reply = "\u2705 \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430!\n\n\u0420\u0430\u0431\u043E\u0442\u0430: " + data.service_name + "\n\u0414\u0430\u0442\u0430: " + data.service_date + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + data.mileage + " \u043A\u043C\n\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C: " + data.cost + " \u0442\u0433" + (data.notes ? "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + data.notes : "");
