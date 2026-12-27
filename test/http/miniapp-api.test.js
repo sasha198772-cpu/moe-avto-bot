@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { handleMiniAppApi } from "../../src/http/miniapp-api.js";
+import { validateTelegramWebAppInitData } from "../../src/telegram/webapp-auth.js";
 
 const origin = "https://mini.example";
 
@@ -87,6 +88,8 @@ test("Mini App API derives the account owner only from verified Telegram initDat
   const digest = new Uint8Array(await webcrypto.subtle.sign("HMAC", secondKey, encoder.encode(check)));
   const hash = Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
   const initData = new URLSearchParams({ ...fields, hash }).toString();
+  const verified = await validateTelegramWebAppInitData(initData, token);
+  assert.equal(verified.user.id, 987654321);
   let values;
   const db = {
     prepare(sql) {
