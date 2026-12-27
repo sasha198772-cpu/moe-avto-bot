@@ -14,7 +14,9 @@ export function getSkipKeyboard(locale) {
 export function isOptionalFieldSkip(value, locale) {
   const normalized = String(value ?? "").trim().toLowerCase();
   return [
-    getSkipButtonText(locale).toLowerCase(),
+    "⏭️ өткізу".toLowerCase(),
+    "⏭️ пропустить".toLowerCase(),
+    "⏭️ skip",
     "нет",
     "жоқ",
     "no"
