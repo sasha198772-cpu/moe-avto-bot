@@ -10,6 +10,7 @@ import { runScheduled } from "./src/application/run-scheduled.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/data/processed-updates.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpense, updateExpenseForOwnerAndVehicle, deleteExpenseForOwnerAndVehicle } from "./src/data/expenses.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecord } from "./src/data/maintenance.js";
+import { listUpcomingReminders, createReminder } from "./src/data/reminders.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -1005,10 +1006,7 @@ var worker_default = {
         keyboard = remindersKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare(
-          "SELECT title, reminder_date FROM reminders WHERE telegram_id = ? AND vehicle_id = ? AND reminder_date >= date('now', '+5 hours') ORDER BY reminder_date ASC LIMIT 30"
-        ).bind(userId, activeVehicleId).all();
-        const records = result.results || [];
+        const records = await listUpcomingReminders(env.DB, userId, activeVehicleId);
         const listTitle = locale === "kk" ? "📅 АЛДАҒЫ ЕСКЕ САЛҒЫШТАР" : locale === "en" ? "📅 UPCOMING REMINDERS" : "📅 СПИСОК НАПОМИНАНИЙ";
         const dateLabel = locale === "kk" ? "Күні" : locale === "en" ? "Date" : "Дата";
         if (records.length === 0) {
@@ -1538,9 +1536,7 @@ var worker_default = {
                 reply = "\u0414\u0430\u0442\u0430 \u0443\u0436\u0435 \u043F\u0440\u043E\u0448\u043B\u0430. \u0423\u043A\u0430\u0436\u0438 \u0441\u0435\u0433\u043E\u0434\u043D\u044F\u0448\u043D\u044E\u044E \u0438\u043B\u0438 \u0431\u0443\u0434\u0443\u0449\u0443\u044E \u0434\u0430\u0442\u0443.";
                 keyboard = remindersKeyboard;
               } else {
-                await env.DB.prepare(
-                  "INSERT OR IGNORE INTO reminders (telegram_id, vehicle_id, title, reminder_date, telegram_update_id) VALUES (?, ?, ?, ?, ?)"
-                ).bind(userId, activeVehicleId, data.title, isoDate, updateId).run();
+                await createReminder(env.DB, userId, activeVehicleId, data.title, isoDate, updateId);
                 await clearUserState(env.DB, userId);
                 reply = "\u2705 \u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u043E!\n\n\u0421\u043E\u0431\u044B\u0442\u0438\u0435: " + data.title + "\n\u0414\u0430\u0442\u0430: " + text + "\n\n\u042F \u043D\u0430\u043F\u043E\u043C\u043D\u044E \u0437\u0430 3 \u0434\u043D\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044E \u0432 \u0441\u0430\u043C \u0434\u0435\u043D\u044C.";
                 keyboard = remindersKeyboard;
