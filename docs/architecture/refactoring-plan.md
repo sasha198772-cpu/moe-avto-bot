@@ -198,12 +198,12 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 - src/data/documents.js: owner-and-vehicle scoped documents, history, and atomic edit/delete batches.
 - src/data/scheduled-notifications.js: scheduler selection queries and sent-flag updates with whitelisted flag names.
 - src/application/run-scheduled.js: scheduled application workflow, preserving existing dates, messages, ordering, and error handling.
-- src/application/vehicle-service.js: shared vehicle/active-vehicle/photo service boundary.
-- src/application/expense-service.js: shared expense service boundary.
-- src/application/maintenance-service.js: shared maintenance service boundary.
-- src/application/reminder-service.js: shared reminder service boundary.
-- src/application/document-service.js: shared document/history service boundary.
-- src/application/support-service.js: shared support service boundary.
+- src/application/vehicle-service.js: shared vehicle/active-vehicle/photo service boundary, including vehicle registration/edit, mileage, oil interval, and last-oil-mileage validation.
+- src/application/expense-service.js: shared expense service boundary with shared category/date/amount/notes validation.
+- src/application/maintenance-service.js: shared maintenance service boundary with shared date/mileage/cost validation.
+- src/application/reminder-service.js: shared reminder service boundary with shared title/date and Kazakhstan-day validation.
+- src/application/document-service.js: shared document/history service boundary with shared document type/expiry/notes validation.
+- src/application/support-service.js: shared support service boundary, including an owner-checked user history use case.
 - src/application/user-service.js: shared state, preferences, profile, and pinned stats service boundary.
 - src/application/account-service.js: shared account deletion boundary.
 - src/application/telegram-update-service.js: shared webhook idempotency boundary.
@@ -216,7 +216,7 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 - Both webhook and scheduler use the same Telegram transport adapter.
 - SQL statements and owner/vehicle predicates have been moved without schema changes.
 - Vehicle and account deletion batches preserve the existing operation order and retention behavior.
-- The test harness uses only Node's built-in test runner; no third-party dependency was added. The current CI run reports 75 passing tests and 0 failures.
+- The test harness uses only Node's built-in test runner; no third-party dependency was added. The current CI run reports 91 passing tests and 0 failures.
 
 ### Explicitly not completed / future work
 
