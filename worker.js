@@ -3,7 +3,7 @@ import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState } from "./src/data/user-states.js";
 import { getUserState, clearUserState } from "./src/data/user-states.js";
 import { getActiveVehicle } from "./src/data/active-vehicle.js";
-import { listVehiclesForUser, setActiveVehicleForUser } from "./src/data/vehicles.js";
+import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser } from "./src/data/vehicles.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -592,7 +592,7 @@ var worker_default = {
         reply = "\u0413\u043B\u0430\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E. \u0412\u044B\u0431\u0435\u0440\u0438 \u043D\u0443\u0436\u043D\u044B\u0439 \u0440\u0430\u0437\u0434\u0435\u043B.";
       } else if (text === "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433") {
         await clearUserState(env.DB, userId);
-        const car = await env.DB.prepare("SELECT brand, model, mileage, oil_change_mileage, oil_change_interval_km FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+        const car = await getVehicleMileageDetailsForUser(env.DB, activeVehicleId, userId);
         if (!car) {
           reply = locale === "kk" ? "Белсенді көлік табылмады." : locale === "en" ? "The active vehicle was not found." : "Активный автомобиль не найден.";
         } else {
@@ -879,9 +879,7 @@ var worker_default = {
         keyboard = vehiclePhotoKeyboard;
       } else if (text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C" || text === "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
         await clearUserState(env.DB, userId);
-        const car = await env.DB.prepare(
-          "SELECT brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE id = ? AND telegram_id = ?"
-        ).bind(activeVehicleId, userId).first();
+        const car = await getVehicleCardForUser(env.DB, activeVehicleId, userId);
         if (car && text === "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
           const vehicleCardText = locale === "kk"
             ? { title: "СІЗДІҢ АВТОКӨЛІГІҢІЗ", subtitle: "Белсенді көлік туралы мәлімет", brand: "Маркасы", model: "Моделі", year: "Шығарылған жылы", engine: "Қозғалтқыш", volume: "Қозғалтқыш көлемі", mileage: "ЖҮРІС", vin: "VIN / рама нөмірі", edit: "Деректерді өзгерту үшін төмендегі «✏️ Көлікті өзгерту» батырмасын басыңыз." }
@@ -1225,7 +1223,7 @@ var worker_default = {
               reply = locale === "kk" ? "\u0416\u043E\u044E \u0431\u043E\u043B\u0434\u044B\u0440\u044B\u043B\u0434\u044B." : locale === "en" ? "Vehicle deletion cancelled." : "Удаление автомобиля отменено.";
               keyboard = settingsKeyboard;
             } else if (choice) {
-              const owned = await env.DB.prepare("SELECT id, brand, model, year FROM vehicles WHERE id = ? AND telegram_id = ?").bind(choice.id, userId).first();
+              const owned = await getVehicleForDeletion(env.DB, choice.id, userId);
               if (!owned) {
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "\u041A\u04E9\u043B\u0456\u043A \u0442\u0430\u0431\u044B\u043B\u043C\u0430\u0434\u044B. \u049A\u0430\u0439\u0442\u0430 \u0431\u0430\u0441\u0442\u0430\u04A3\u044B\u0437." : locale === "en" ? "Vehicle not found. Please start again." : "Автомобиль не найден. Начни заново.";
@@ -1316,10 +1314,10 @@ var worker_default = {
             if (!Number.isInteger(mileage) || mileage < 0) {
               reply = "\u041D\u0430\u043F\u0438\u0448\u0438 \u043F\u0440\u043E\u0431\u0435\u0433 \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 312600.";
             } else {
-              await env.DB.prepare("UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ?").bind(mileage, activeVehicleId, userId).run();
+              await updateVehicleMileage(env.DB, mileage, activeVehicleId, userId);
               await clearUserState(env.DB, userId);
               reply = "\u2705 \u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D: " + mileage.toLocaleString("ru-RU") + " \u043A\u043C.";
-              const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+              const oil = await getOilChangeSettings(env.DB, activeVehicleId, userId);
               if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
                 const next = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
                 if (mileage >= next - 500 && Number(oil.oil_change_notified) === 0) {
@@ -1327,7 +1325,7 @@ var worker_default = {
                   const sent = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: notice }) });
                   const sentResult = await sent.json();
                   if (!sent.ok || !sentResult.ok) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0437\u0430\u043C\u0435\u043D\u0435 \u043C\u0430\u0441\u043B\u0430.");
-                  await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).run();
+                  await markOilChangeNotified(env.DB, activeVehicleId, userId);
                 }
               }
             }
@@ -1336,7 +1334,7 @@ var worker_default = {
             if (!Number.isInteger(mileage) || mileage < 0 || activeVehicle && activeVehicle.mileage !== null && mileage > Number(activeVehicle.mileage)) {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0446\u0435\u043B\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430, \u043D\u0435 \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u044E\u0449\u0438\u0439 \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.";
             } else {
-              await env.DB.prepare("UPDATE vehicles SET oil_change_mileage = ?, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?").bind(mileage, activeVehicleId, userId).run();
+              await updateLastOilChangeMileage(env.DB, mileage, activeVehicleId, userId);
               await clearUserState(env.DB, userId);
               reply = "\u2705 \u041F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0437\u0430\u043C\u0435\u043D\u044B \u043C\u0430\u0441\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D: " + mileage.toLocaleString("ru-RU") + " \u043A\u043C.";
             }
@@ -1345,7 +1343,7 @@ var worker_default = {
             if (!Number.isInteger(interval) || interval < 1e3 || interval > 5e4) {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043E\u0442 1000 \u0434\u043E 50000 \u043A\u043C.";
             } else {
-              await env.DB.prepare("UPDATE vehicles SET oil_change_interval_km = ?, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?").bind(interval, activeVehicleId, userId).run();
+              await updateOilChangeInterval(env.DB, interval, activeVehicleId, userId);
               const oil = await env.DB.prepare("SELECT oil_change_mileage FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
               const next = oil && oil.oil_change_mileage !== null ? Number(oil.oil_change_mileage) + interval : null;
               if (next === null) {
@@ -1872,21 +1870,13 @@ var worker_default = {
             } else {
               data.vin = isStandardVin ? normalizedVin : vinInput;
               if (data.mode === "add") {
-                const inserted = await env.DB.prepare(
-                  "INSERT INTO vehicles (telegram_id, brand, model, year, engine, engine_volume, mileage, vin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-                ).bind(userId, data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, data.vin).run();
-                const newVehicleId = inserted.meta && inserted.meta.last_row_id;
-                if (!newVehicleId) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C ID \u043D\u043E\u0432\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.");
-                await env.DB.prepare(
-                  "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
-                ).bind(userId, newVehicleId).run();
+                const { vehicleId: newVehicleId } = await createVehicleForUser(env.DB, userId, data);
+                if (!newVehicleId) throw new Error("Не удалось получить ID нового автомобиля.");
               } else {
                 const vehicleIdToUpdate = data.vehicle_id || activeVehicleId;
-                const updated = await env.DB.prepare(
-                  "UPDATE vehicles SET brand = ?, model = ?, year = ?, engine = ?, engine_volume = ?, mileage = ?, vin = ? WHERE id = ? AND telegram_id = ?"
-                ).bind(data.brand, data.model, data.year, data.engine, data.engine_volume, data.mileage, data.vin, vehicleIdToUpdate, userId).run();
+                const updated = await updateVehicleForUser(env.DB, userId, vehicleIdToUpdate, data);
                 if (!updated.meta || updated.meta.changes === 0) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430.");
-                const oil = await env.DB.prepare("SELECT oil_change_mileage, oil_change_interval_km, oil_change_notified FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).first();
+                const oil = await getOilChangeSettings(env.DB, vehicleIdToUpdate, userId);
                 if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km && data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 && Number(oil.oil_change_notified) === 0) {
                   const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
                   const notice = (locale === "kk" ? "\u{1F6E2}\uFE0F \u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443 \u0443\u0430\u049B\u044B\u0442\u044B \u0436\u0430\u049B\u044B\u043D\u0434\u0430\u0434\u044B!" : locale === "en" ? "\u{1F6E2}\uFE0F Oil change is coming up!" : "\u{1F6E2}\uFE0F \u0421\u043A\u043E\u0440\u043E \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430!") + "\\n\\n" + data.brand + " " + data.model + (locale === "kk" ? "\\n\u0410\u0493\u044B\u043C\u0434\u0430\u0493\u044B \u0436\u04AF\u0440\u0456\u0441: " : locale === "en" ? "\\nCurrent mileage: " : "\\n\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0440\u043E\u0431\u0435\u0433: ") + data.mileage.toLocaleString("ru-RU") + " \u043A\u043C" + (locale === "kk" ? "\\n\u041A\u0435\u043B\u0435\u0441\u0456 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443: " : locale === "en" ? "\\nNext change: " : "\\n\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u043C\u0435\u043D\u0430: ") + nextOilMileage.toLocaleString("ru-RU") + " \u043A\u043C." + (locale === "kk" ? "\\n\u041C\u0430\u0439 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443\u0434\u044B \u0436\u043E\u0441\u043F\u0430\u0440\u043B\u0430\u04A3\u044B\u0437." : locale === "en" ? "\\nPlease plan the oil change." : "\\n\u041F\u043E\u0440\u0430 \u0437\u0430\u043F\u043B\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u0443 \u043C\u0430\u0441\u043B\u0430.");
@@ -1897,7 +1887,7 @@ var worker_default = {
                   });
                   const sentResult = await sent.json();
                   if (!sent.ok || !sentResult.ok) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0437\u0430\u043C\u0435\u043D\u0435 \u043C\u0430\u0441\u043B\u0430.");
-                  await env.DB.prepare("UPDATE vehicles SET oil_change_notified = 1 WHERE id = ? AND telegram_id = ?").bind(vehicleIdToUpdate, userId).run();
+                  await markOilChangeNotified(env.DB, vehicleIdToUpdate, userId);
                 }
               }
               await clearUserState(env.DB, userId);
