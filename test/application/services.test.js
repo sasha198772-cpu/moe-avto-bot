@@ -8,7 +8,7 @@ import * as documents from "../../src/application/document-service.js";
 import * as support from "../../src/application/support-service.js";
 import * as users from "../../src/application/user-service.js";
 import * as account from "../../src/application/account-service.js";
-import * as updates from "../../src/application/telegram-update-service.js";
+import * as updates from "../../src/telegram/update-deduplication.js";
 import * as conversationState from "../../src/telegram/conversation-state.js";
 
 test("application services expose the feature operations used by Telegram and future API adapters", () => {
