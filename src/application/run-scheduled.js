@@ -4,6 +4,7 @@
  * text, Telegram payloads, or sent-flag ordering.
  */
 import { cleanupExpiredProcessedUpdates } from "../data/processed-updates.js";
+import { requestTelegramApi } from "../telegram/api.js";
 import { listDocumentsExpiringInFourteenDays, listDocumentsExpiringInThreeDays, listDocumentsExpiringToday, listRemindersInThreeDays, listRemindersToday, markReminderNotificationSent, markDocumentNotificationSent } from "../data/scheduled-notifications.js";
 
 export async function runScheduled(controller, env) {
@@ -27,14 +28,7 @@ export async function runScheduled(controller, env) {
     const plusThree = new Date(Date.parse(today + "T00:00:00Z") + 3 * 864e5).toISOString().slice(0, 10);
     const plusFourteen = new Date(Date.parse(today + "T00:00:00Z") + 14 * 864e5).toISOString().slice(0, 10);
     const sendReminder = async (item, message, flagColumn) => {
-      const response = await fetch(
-        "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: item.telegram_id, text: message })
-        }
-      );
+      const response = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: item.telegram_id, text: message });
       const result = await response.json();
       if (!response.ok || !result.ok) {
         throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435: " + (result.description || response.status));
@@ -42,14 +36,7 @@ export async function runScheduled(controller, env) {
       await markReminderNotificationSent(env.DB, item, flagColumn);
     };
     const sendDocumentNotice = async (item, message, flagColumn) => {
-      const response = await fetch(
-        "https://api.telegram.org/bot" + env.BOT_TOKEN + "/sendMessage",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: item.telegram_id, text: message })
-        }
-      );
+      const response = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: item.telegram_id, text: message });
       const result = await response.json();
       if (!response.ok || !result.ok) {
         throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0435: " + (result.description || response.status));
