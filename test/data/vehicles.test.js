@@ -200,8 +200,8 @@ test("vehicle deletion batches related data in legacy order and reselects active
   assert.equal(batches[0].length,7);
   assert.deepEqual(batches[0].map(x=>x.sql.match(/DELETE FROM (\w+)/)[1]),["expenses","maintenance","reminders","documents","vehicle_photos","user_active_vehicle","vehicles"]);
   assert.deepEqual(calls.slice(0,2).map(x=>x.values),[[7,"owner-1"],["owner-1"]]);
-  assert.deepEqual(calls[2].values,["owner-1"]);
-  assert.deepEqual(calls[3].values,["owner-1",8]);
+  assert.deepEqual(calls[9].values,["owner-1"]);
+  assert.deepEqual(calls[10].values,["owner-1",8]);
 });
 
 test("deleting a non-active vehicle does not change the active link", async () => {
