@@ -4,6 +4,7 @@ export {
 
 export {
   listVehiclesForUser,
+  listVehicleCardsForUser,
   setActiveVehicleForUser,
   getVehicleCardForUser,
   getVehicleMileageDetailsForUser,
