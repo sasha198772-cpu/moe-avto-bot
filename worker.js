@@ -2,6 +2,7 @@ import { handleMiniAppApi } from "./src/http/miniapp-api.js";
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { getSkipKeyboard, isOptionalFieldSkip } from "./src/telegram/optional-field.js";
+import { getVehicleEngineKeyboard, isVehicleEngineOption } from "./src/telegram/vehicle-engine.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/telegram/conversation-state.js";
 import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateCurrentMileageForUser, getOilChangeSettings, markOilChangeNotified, setLastOilChangeMileageForUser, setOilChangeIntervalForUser, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
@@ -96,6 +97,7 @@ var worker_default = {
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
       const skipKeyboard = getSkipKeyboard(locale);
+      const vehicleEngineKeyboard = getVehicleEngineKeyboard(locale);
       const isSkipInput = (value) => isOptionalFieldSkip(value, locale);
       const buttonLabels = {
         "my_vehicle": ["\u{1F697} \u041C\u0435\u043D\u0456\u04A3 \u043A\u04E9\u043B\u0456\u0433\u0456\u043C", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F697} My vehicle"],
@@ -1698,13 +1700,19 @@ var worker_default = {
             } else {
               data.year = year;
               await saveState("engine", data);
-              reply = locale === "kk" ? "Қозғалтқыш түрін жазыңыз: бензин, дизель, электр немесе гибрид." : locale === "en" ? "Enter the engine type: petrol, diesel, electric, or hybrid." : "Укажите тип двигателя: бензин, дизель, электрический или гибридный.";
+              reply = locale === "kk" ? "Қозғалтқыш түрін төмендегі батырмалардың бірін басып таңдаңыз." : locale === "en" ? "Choose the engine type using one of the buttons below." : "Выбери тип двигателя одной из кнопок ниже.";
+              keyboard = vehicleEngineKeyboard;
             }
           } else if (state.step === "engine") {
-            data.engine = text;
-            await saveState("engine_volume", data);
-            reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Белгісіз болса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, tap “⏭️ Skip”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, нажми «⏭️ Пропустить».";
-            keyboard = skipKeyboard;
+            if (!isVehicleEngineOption(text, locale)) {
+              reply = locale === "kk" ? "Төмендегі батырмалардың бірін басып, қозғалтқыш түрін таңдаңыз." : locale === "en" ? "Please choose the engine type using one of the buttons below." : "Пожалуйста, выбери тип двигателя одной из кнопок ниже.";
+              keyboard = vehicleEngineKeyboard;
+            } else {
+              data.engine = text;
+              await saveState("engine_volume", data);
+              reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Белгісіз болса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, tap “⏭️ Skip”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, нажми «⏭️ Пропустить».";
+              keyboard = skipKeyboard;
+            }
           } else if (state.step === "engine_volume") {
             if (isSkipInput(text)) {
               data.engine_volume = null;
