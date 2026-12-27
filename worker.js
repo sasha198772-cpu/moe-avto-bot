@@ -470,18 +470,20 @@ var worker_default = {
       } else if (text === "\u2699\uFE0F \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438") {
         await clearUserState(env.DB, userId);
         reply = locale === "kk" ? "\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440. \u049A\u0430\u0436\u0435\u0442\u0442\u0456 \u0431\u04E9\u043B\u0456\u043C\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437." : locale === "en" ? "\u2699\uFE0F Settings. Choose an option." : "\u2699\uFE0F Настройки. Выбери нужный раздел.";
-        replyPhoto = "https://images.unsplash.com/photo-1706493339271-87137fe71300?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDM3fHx8ZW58MHx8fHx8&ixlib=rb-4.1.0&q=60&w=1600";
+        const profileVehiclePhoto = profileVehicleCard ? await getVehiclePhotoForOwner(env.DB, activeVehicleId, userId) : null;
+        replyPhoto = profileVehiclePhoto?.file_id || "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C") {
         await clearUserState(env.DB, userId);
         const { vehicles: profileVehicles, expenseCount, maintenanceCount, documentCount } = await getUserProfileData(env.DB, userId);
+        const profileVehicleCard = activeVehicleId ? await getVehicleCardForUser(env.DB, activeVehicleId, userId) : null;
         const profileName = [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || "—";
         const languageName = locale === "kk" ? "Қазақша" : locale === "en" ? "English" : "Русский";
         const profileText = locale === "kk"
-          ? {title:"👤 ЖЕКЕ ПРОФИЛЬ",intro:"Автокөлік көмекшісіндегі аккаунтыңыз туралы ақпарат",name:"Аты",language:"Тіл",vehicles:"🚘 АВТОКӨЛІКТЕР",expenses:"Шығындар",maintenance:"Қызмет көрсету жазбалары",documents:"Құжаттар",none:"Әзірге автокөлік қосылмаған",stats:"📊 ЖАЗБАЛАР МЕН ДЕРЕКТЕР",year:"Жылы",engine:"Қозғалтқыш",mileage:"Жүріс",volume:"л",km:"км"}
+          ? {title:"👤 ЖЕКЕ ПРОФИЛЬ",intro:"Автокөлік көмекшісіндегі аккаунтыңыз туралы ақпарат",name:"Аты",language:"Тіл",vehicles:"🚘 АВТОКӨЛІКТЕР",expenses:"Шығындар",maintenance:"Қызмет көрсету жазбалары",documents:"Құжаттар",none:"Әзірге автокөлік қосылмаған",stats:"📊 ЖАЗБАЛАР МЕН ДЕРЕКТЕР",activeVehicle:"🚘 БЕЛСЕНДІ АВТОКӨЛІК",brand:"Маркасы",model:"Моделі",vin:"VIN / рама нөмірі",year:"Жылы",engine:"Қозғалтқыш",mileage:"Жүріс",volume:"л",km:"км"}
           : locale === "en"
-          ? {title:"👤 MY PROFILE",intro:"Your account overview in Auto Assistant",name:"Name",language:"Language",vehicles:"🚘 YOUR VEHICLES",expenses:"Expenses",maintenance:"Maintenance records",documents:"Documents",none:"No vehicles added yet",stats:"📊 YOUR RECORDS",year:"Year",engine:"Engine",mileage:"Mileage",volume:"L",km:"km"}
-          : {title:"👤 МОЙ ПРОФИЛЬ",intro:"Информация о вашем аккаунте в Авто Помощнике",name:"Имя",language:"Язык",vehicles:"🚘 ВАШИ АВТОМОБИЛИ",expenses:"Расходы",maintenance:"Записи обслуживания",documents:"Документы",none:"Автомобили пока не добавлены",stats:"📊 ВАШИ ЗАПИСИ",year:"Год",engine:"Двигатель",mileage:"Пробег",volume:"л",km:"км"};
+          ? {title:"👤 MY PROFILE",intro:"Your account overview in Auto Assistant",name:"Name",language:"Language",vehicles:"🚘 YOUR VEHICLES",expenses:"Expenses",maintenance:"Maintenance records",documents:"Documents",none:"No vehicles added yet",stats:"📊 YOUR RECORDS",activeVehicle:"🚘 ACTIVE VEHICLE",brand:"Make",model:"Model",vin:"VIN / frame number",year:"Year",engine:"Engine",mileage:"Mileage",volume:"L",km:"km"}
+          : {title:"👤 МОЙ ПРОФИЛЬ",intro:"Информация о вашем аккаунте в Авто Помощнике",name:"Имя",language:"Язык",vehicles:"🚘 ВАШИ АВТОМОБИЛИ",expenses:"Расходы",maintenance:"Записи обслуживания",documents:"Документы",none:"Автомобили пока не добавлены",stats:"📊 ВАШИ ЗАПИСИ",activeVehicle:"🚘 АКТИВНЫЙ АВТОМОБИЛЬ",brand:"Марка",model:"Модель",vin:"VIN / номер рамы",year:"Год",engine:"Двигатель",mileage:"Пробег",volume:"л",km:"км"};
         const vehicleLines = profileVehicles.length
           ? profileVehicles.map((v, i) => {
               const title = [v.brand, v.model].filter(Boolean).join(" ") || profileText.none;
@@ -492,12 +494,26 @@ var worker_default = {
               return (i + 1) + ". " + title + (details.length ? "\n   " + details.join("\n   ") : "");
             }).join("\n\n")
           : profileText.none;
+        const profileVehicleDetails = profileVehicleCard
+          ? [
+              "━━━━━━━━━━━━━━",
+              profileText.activeVehicle,
+              "🏷️ " + profileText.brand + ": " + (profileVehicleCard.brand || "—"),
+              "🚗 " + profileText.model + ": " + (profileVehicleCard.model || "—"),
+              "📅 " + profileText.year + ": " + (profileVehicleCard.year ?? "—"),
+              "⚙️ " + profileText.engine + ": " + (profileVehicleCard.engine || "—"),
+              "🧰 " + profileText.volume + ": " + (profileVehicleCard.engine_volume ?? "—") + " " + profileText.volume,
+              "🔎 " + profileText.vin + ": " + (profileVehicleCard.vin || "—"),
+              "🧭 " + profileText.mileage + ": " + (profileVehicleCard.mileage === null || profileVehicleCard.mileage === undefined ? "—" : Number(profileVehicleCard.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + profileText.km)
+            ].join("\\n")
+          : "";
         reply = profileText.title + "\n" + profileText.intro + "\n\n" +
           "━━━━━━━━━━━━━━\n" +
           "👤 " + profileText.name + ": " + profileName + "\n" +
           "🌐 " + profileText.language + ": " + languageName + "\n\n" +
           profileText.vehicles + " (" + profileVehicles.length + ")\n" +
           vehicleLines + "\n\n" +
+          (profileVehicleDetails ? profileVehicleDetails + "\n\n" : "") +
           "━━━━━━━━━━━━━━\n" +
           profileText.stats + "\n" +
           "💳 " + profileText.expenses + ": " + Number(expenseCount?.total || 0) + "\n" +
@@ -878,7 +894,8 @@ var worker_default = {
             vehicleCardText.edit
           ].join("\n");
           replyParseMode = "HTML";
-          replyPhoto = "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
+          const savedVehiclePhoto = await getVehiclePhotoForOwner(env.DB, activeVehicleId, userId);
+          replyPhoto = savedVehiclePhoto?.file_id || "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else if (car) {
           await saveState("brand", { mode: "edit", vehicle_id: activeVehicleId });
           const editVehicleText = locale === "kk"
