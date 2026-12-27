@@ -1371,7 +1371,7 @@ var worker_default = {
             }
             keyboard = (reply.includes("Жаңа түсініктеме") || reply.includes("Enter a new comment") || reply.includes("Введи новый комментарий")) ? skipKeyboard : expensesKeyboard;
           } else if (state.step === "expense_edit_notes") {
-            if (text.toLowerCase() === "\u043D\u0435\u0442") data.notes = "";
+            if (["нет", "жоқ", "no"].includes(text.trim().toLowerCase())) data.notes = "";
             else if (text.toLowerCase() !== "\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C" && !isSkipInput(text)) data.notes = text;
             const result = await updateExpenseForUser(env.DB, data, data.expense_id, userId, activeVehicleId);
             await clearUserState(env.DB, userId);
@@ -1636,7 +1636,7 @@ var worker_default = {
               data.expiry_date = null;
               await saveState("document_notes", data);
               reply = locale === "kk" ? "Ескерту қосасыз ба? Мысалы: полис нөмірі немесе құжат сериясы.\n\nЕскерту қажет болмаса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Would you like to add a note? For example, a policy number or document series.\n\nIf you don’t need one, tap “⏭️ Skip”." : "Добавить примечание? Например: номер полиса или серия документа.\n\nЕсли примечание не нужно, нажми «⏭️ Пропустить».";
-              keyboard = documentsKeyboard;
+              keyboard = skipKeyboard;
             } else {
               const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(text);
               if (!match) {
