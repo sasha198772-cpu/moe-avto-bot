@@ -1,6 +1,7 @@
 import { handleMiniAppApi } from "./src/http/miniapp-api.js";
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
+import { getSkipKeyboard, isOptionalFieldSkip } from "./src/telegram/optional-field.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/telegram/conversation-state.js";
 import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateCurrentMileageForUser, getOilChangeSettings, markOilChangeNotified, setLastOilChangeMileageForUser, setOilChangeIntervalForUser, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
@@ -94,6 +95,8 @@ var worker_default = {
       const rawText = (message.text || "").trim();
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
+      const skipKeyboard = getSkipKeyboard(locale);
+      const isSkipInput = (value) => isOptionalFieldSkip(value, locale);
       const buttonLabels = {
         "my_vehicle": ["\u{1F697} \u041C\u0435\u043D\u0456\u04A3 \u043A\u04E9\u043B\u0456\u0433\u0456\u043C", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F697} My vehicle"],
         "switch_vehicle": ["\u{1F504} \u041A\u04E9\u043B\u0456\u043A\u0442\u0456 \u0430\u0443\u044B\u0441\u0442\u044B\u0440\u0443", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} Switch vehicle"],
@@ -1699,16 +1702,16 @@ var worker_default = {
           } else if (state.step === "engine") {
             data.engine = text;
             await saveState("engine_volume", data);
-            reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Білмесеңіз, «жоқ» деп жазыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, type “no”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, напиши «нет».";
+            reply = locale === "kk" ? "Қозғалтқыш көлемін литрмен жазыңыз, мысалы 2.4. Белгісіз болса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter engine capacity in litres, e.g. 2.4. If unknown, tap “⏭️ Skip”." : "Укажи объём двигателя в литрах, например 2.4. Если не знаешь, нажми «⏭️ Пропустить».";
           } else if (state.step === "engine_volume") {
-            if (["нет", "жоқ", "no"].includes(text.trim().toLowerCase())) {
+            if (isSkipInput(text)) {
               data.engine_volume = null;
               await saveState("mileage", data);
               reply = locale === "kk" ? "Көліктің қазіргі жүрісін километрмен жазыңыз." : locale === "en" ? "Enter the vehicle’s current mileage in kilometres." : "Какой сейчас пробег автомобиля? Напиши число в километрах.";
             } else {
               const volume = Number(text.replace(",", "."));
               if (!Number.isFinite(volume) || volume < 0 || volume > 20) {
-                reply = locale === "kk" ? "Көлемді санмен жазыңыз, мысалы 2.4. Белгісіз болса, «жоқ» деп жазыңыз." : locale === "en" ? "Enter the capacity as a number, e.g. 2.4. If unknown, type “no”." : "Напишите объём числом, например 2.4, или слово «нет».";
+                reply = locale === "kk" ? "Көлемді санмен жазыңыз, мысалы 2.4. Белгісіз болса, «⏭️ Өткізу» батырмасын басыңыз." : locale === "en" ? "Enter the capacity as a number, e.g. 2.4. If unknown, tap “⏭️ Skip”." : "Напишите объём числом, например 2.4. Если не знаете, нажмите «⏭️ Пропустить».";
               } else {
                 data.engine_volume = volume;
                 await saveState("mileage", data);
