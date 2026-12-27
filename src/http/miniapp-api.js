@@ -35,7 +35,7 @@ function jsonResponse(data, status, origin) {
     headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
     headers["Access-Control-Max-Age"] = "600";
   }
-  return new Response(JSON.stringify(data), { status, headers });
+  return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
 }
 
 async function readJsonBody(request) {
@@ -43,7 +43,7 @@ async function readJsonBody(request) {
   if (!contentType.toLowerCase().startsWith("application/json")) {
     throw Object.assign(new Error("Content-Type must be application/json"), { status: 415 });
   }
-  const raw = await request.text();
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);\n  if (declaredLength > MAX_BODY_BYTES) {\n    throw Object.assign(new Error("Request body is too large"), { status: 413 });\n  }\n  const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
     throw Object.assign(new Error("Request body is too large"), { status: 413 });
   }
@@ -72,7 +72,7 @@ function routeNotFound() {
 async function dispatch(request, env, ownerId, url) {
   const method = request.method.toUpperCase();
   const parts = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean);
-  const body = ["POST", "PATCH", "PUT"].includes(method) ? await readJsonBody(request) : null;
+  const body = ["POST", "PATCH"].includes(method) ? await readJsonBody(request) : null;
 
   if (parts.length === 1 && parts[0] === "bootstrap" && method === "GET") {
     return getMiniAppBootstrap(env.DB, ownerId);
@@ -134,12 +134,14 @@ async function dispatch(request, env, ownerId, url) {
     if (parts.length === 3 && parts[2] === "documents" && method === "POST") {
       return createMiniAppDocument(env.DB, ownerId, vehicleId, body);
     }
+    if (parts.length === 5 && parts[2] === "documents" && parts[4] === "history" && method === "GET") {
+      const documentId = parseId(parts[3]);
+      if (!documentId) throw routeNotFound();
+      return getMiniAppDocumentHistory(env.DB, ownerId, vehicleId, documentId);
+    }
     if (parts.length === 4 && parts[2] === "documents") {
       const documentId = parseId(parts[3]);
       if (!documentId) throw routeNotFound();
-      if (parts.length === 5 && parts[4] === "history" && method === "GET") {
-        return getMiniAppDocumentHistory(env.DB, ownerId, vehicleId, documentId);
-      }
       if (method === "PATCH") return updateMiniAppDocument(env.DB, ownerId, vehicleId, documentId, body);
       if (method === "DELETE") return deleteMiniAppDocument(env.DB, ownerId, vehicleId, documentId);
     }
