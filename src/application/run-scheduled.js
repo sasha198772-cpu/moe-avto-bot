@@ -4,12 +4,11 @@
  * text, Telegram payloads, or sent-flag ordering.
  */
 import { cleanupExpiredProcessedUpdates } from "../data/processed-updates.js";
-import { requestTelegramApi } from "../telegram/api.js";
 import { listDocumentsExpiringInFourteenDays, listDocumentsExpiringInThreeDays, listDocumentsExpiringToday, listRemindersInThreeDays, listRemindersToday, markReminderNotificationSent, markDocumentNotificationSent } from "../data/scheduled-notifications.js";
 
-export async function runScheduled(controller, env) {
-    if (!env.BOT_TOKEN || !env.DB) {
-      console.error("BOT_TOKEN \u0438\u043B\u0438 DB \u043D\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u044B \u0434\u043B\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439.");
+export async function runScheduled(controller, env, { sendMessage } = {}) {
+    if (!env.DB || typeof sendMessage !== "function") {
+      console.error("DB or notification sender is not configured.");
       return;
     }
     try {
@@ -28,7 +27,7 @@ export async function runScheduled(controller, env) {
     const plusThree = new Date(Date.parse(today + "T00:00:00Z") + 3 * 864e5).toISOString().slice(0, 10);
     const plusFourteen = new Date(Date.parse(today + "T00:00:00Z") + 14 * 864e5).toISOString().slice(0, 10);
     const sendReminder = async (item, message, flagColumn) => {
-      const response = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: item.telegram_id, text: message });
+      const response = await sendMessage({ chat_id: item.telegram_id, text: message });
       const result = await response.json();
       if (!response.ok || !result.ok) {
         throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435: " + (result.description || response.status));
@@ -36,7 +35,7 @@ export async function runScheduled(controller, env) {
       await markReminderNotificationSent(env.DB, item, flagColumn);
     };
     const sendDocumentNotice = async (item, message, flagColumn) => {
-      const response = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: item.telegram_id, text: message });
+      const response = await sendMessage({ chat_id: item.telegram_id, text: message });
       const result = await response.json();
       if (!response.ok || !result.ok) {
         throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0435: " + (result.description || response.status));
