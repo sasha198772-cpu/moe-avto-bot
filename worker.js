@@ -3,7 +3,7 @@ import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState } from "./src/data/user-states.js";
 import { getUserState, clearUserState } from "./src/data/user-states.js";
 import { getActiveVehicle } from "./src/data/active-vehicle.js";
-import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser } from "./src/data/vehicles.js";
+import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords } from "./src/data/vehicles.js";
 import { saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/data/vehicle-photos.js";
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/data/support-tickets.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
@@ -1215,25 +1215,10 @@ var worker_default = {
           } else if (state.step === "vehicle_delete_confirm") {
             if (text.toLowerCase() === "\u0434\u0430") {
               const vehicleId = Number(data.vehicle_id);
-              const target = await env.DB.prepare("SELECT id FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleId, userId).first();
-              if (!target) {
+              const deletion = await deleteVehicleAndRelatedRecords(env.DB, vehicleId, userId);
+              if (!deletion.deleted) {
                 reply = locale === "kk" ? "\u041A\u04E9\u043B\u0456\u043A \u0431\u04B1\u0440\u044B\u043D \u0436\u043E\u0439\u044B\u043B\u0493\u0430\u043D." : locale === "en" ? "This vehicle has already been deleted." : "Этот автомобиль уже удалён.";
-              } else {
-                const activeLink = await env.DB.prepare("SELECT vehicle_id FROM user_active_vehicle WHERE telegram_id = ?").bind(userId).first();
-                const wasActive = activeLink && Number(activeLink.vehicle_id) === vehicleId;
-                await env.DB.batch([
-                  env.DB.prepare("DELETE FROM expenses WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
-                  env.DB.prepare("DELETE FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
-                  env.DB.prepare("DELETE FROM reminders WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
-                  env.DB.prepare("DELETE FROM documents WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
-                  env.DB.prepare("DELETE FROM vehicle_photos WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
-                  env.DB.prepare("DELETE FROM user_active_vehicle WHERE telegram_id = ? AND vehicle_id = ?").bind(userId, vehicleId),
-                  env.DB.prepare("DELETE FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleId, userId)
-                ]);
-                if (wasActive) {
-                  const nextVehicle = await env.DB.prepare("SELECT id FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1").bind(userId).first();
-                  if (nextVehicle) await env.DB.prepare("INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id").bind(userId, nextVehicle.id).run();
-                }
+              }
                 reply = locale === "kk" ? "\u2705 \u041A\u04E9\u043B\u0456\u043A \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440 \u0436\u043E\u0439\u044B\u043B\u0434\u044B." : locale === "en" ? "\u2705 Vehicle and all related records have been permanently deleted." : "\u2705 Автомобиль и все связанные с ним записи удалены.";
               }
               await clearUserState(env.DB, userId);
