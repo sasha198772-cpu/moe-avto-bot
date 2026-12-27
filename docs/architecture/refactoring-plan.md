@@ -179,51 +179,36 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 
 ### Extracted modules
 
-- src/domain/parse-mileage.js: legacy mileage parser.
-- src/domain/dates.js: strict DD.MM.YYYY validation, Kazakhstan UTC+5 date, and expiry-day calculations.
-- src/telegram/escape-html.js: shared HTML escaping behavior.
-- src/telegram/api.js: low-level Telegram Bot API transport; response parsing and caller-specific failure policy remain at call sites.
-- src/data/user-states.js: user state read/write/clear and the existing workflow guard query.
-- src/data/active-vehicle.js: active vehicle lookup and first-vehicle fallback.
-- src/data/vehicles.js: owner-scoped vehicle listing, switching, detail reads, create/update, mileage/oil settings, and vehicle deletion batch.
-- src/data/vehicle-photos.js: owner-scoped vehicle photo save/read/delete.
-- src/data/user-preferences.js: language preference read/upsert.
-- src/data/profile.js: profile aggregate reads and pinned community statistics storage.
-- src/data/account.js: account deletion batch, preserving the existing retention list.
-- src/data/support-tickets.js: support ticket/message reads and writes.
-- src/data/processed-updates.js: Telegram update claim, cached response, release, and 30-day cleanup.
-- src/data/expenses.js: owner-and-vehicle scoped expense operations.
-- src/data/maintenance.js: owner-and-vehicle scoped maintenance operations.
-- src/data/reminders.js: owner-and-vehicle scoped reminder operations.
-- src/data/documents.js: owner-and-vehicle scoped documents, history, and atomic edit/delete batches.
-- src/data/scheduled-notifications.js: scheduler selection queries and sent-flag updates with whitelisted flag names.
-- src/application/run-scheduled.js: scheduled application workflow, preserving existing dates, messages, ordering, and error handling.
-- src/application/vehicle-service.js: shared vehicle/active-vehicle/photo service boundary, including vehicle registration/edit, mileage, oil interval, and last-oil-mileage validation.
-- src/application/expense-service.js: shared expense service boundary with shared category/date/amount/notes validation.
-- src/application/maintenance-service.js: shared maintenance service boundary with shared date/mileage/cost validation.
-- src/application/reminder-service.js: shared reminder service boundary with shared title/date and Kazakhstan-day validation.
-- src/application/document-service.js: shared document/history service boundary with shared document type/expiry/notes validation.
-- src/application/support-service.js: shared support service boundary, including an owner-checked user history use case.
-- src/application/user-service.js: shared state, preferences, profile, and pinned stats service boundary.
-- src/application/account-service.js: shared account deletion boundary.
-- src/application/telegram-update-service.js: shared webhook idempotency boundary.
+- `src/domain/*`: shared pure date and mileage rules.
+- `src/telegram/*`: Telegram Bot API transport, conversation state, HTML escaping, update deduplication, and Mini App `initData` verification.
+- `src/data/*`: owner-scoped D1 persistence for vehicles, photos, preferences, profiles, expenses, maintenance, reminders, documents/history, support, scheduled notices, and processed updates.
+- `src/application/*`: feature services and validation boundaries for vehicles, expenses, maintenance, reminders, documents, support, users, accounts, scheduled jobs, and Mini App use cases.
+- `src/http/miniapp-api.js`: HTTP/CORS adapter for the future Mini App.
 
-### Current boundary
+### Current boundaries
 
-- worker.js remains the Telegram webhook/router and response composer; it imports feature operations through src/application service modules rather than reaching into D1 repositories directly.
-- worker.js contains no direct env.DB.prepare or env.DB.batch calls.
-- src/application/run-scheduled.js contains no direct env.DB.prepare or env.DB.batch calls.
-- Both webhook and scheduler use the same Telegram transport adapter.
-- SQL statements and owner/vehicle predicates have been moved without schema changes.
-- Vehicle and account deletion batches preserve the existing operation order and retention behavior.
-- The test harness uses only Node's built-in test runner; no third-party dependency was added. The current CI run reports 91 passing tests and 0 failures.
+- `worker.js` still owns the Telegram webhook/router and response composition. It now dispatches `/api/v1/*` requests to the separate Mini App HTTP adapter before the existing Telegram webhook logic.
+- The Mini App adapter validates Telegram `initData` with the bot token, enforces a configured exact origin, limits JSON body size, and never accepts a client-supplied owner ID.
+- Mini App use cases call the same existing application services and owner-scoped persistence functions as the Telegram bot. They do not introduce a second set of SQL statements or business rules.
+- Vehicle ownership is checked before vehicle-scoped reads and writes. Expense and document reads/changes are additionally scoped to owner and vehicle.
+- The API contract is documented in `docs/architecture/mini-app-api.md`.
+- No D1 schema changes or migrations were introduced.
+- No third-party dependencies were added. GitHub Actions validates JavaScript syntax and runs the built-in Node test runner. The last completed successful CI run reported 107 passing tests and 0 failures.
 
-### Explicitly not completed / future work
+### Remaining work before Mini App launch
 
-- Feature-level application service boundaries now exist and are used by worker.js, but some validation and route orchestration still live in the Telegram state machine; those rules need a deliberate use-case extraction before a Mini App API is exposed.
-- The shared API contract and HTTP endpoints for a future Mini App have not been implemented.
-- End-to-end tests against a disposable local D1 or isolated test Worker have not been run. Current automated tests use focused D1/Telegram fakes and verify SQL, bindings, ordering, ownership predicates, and behavior at extracted boundaries.
-- No production/test Worker deployment, webhook change, database migration, schema change, secret change, or branch merge has been performed.
-- Historical/support/pinned-record retention semantics remain unchanged and still require a separate product/privacy decision before any cleanup behavior is changed.
+- Build and review the Mini App frontend, including Telegram Web App SDK initialization, navigation, responsive layouts, forms, loading/error states, and user-facing confirmation for destructive actions.
+- Decide where the frontend will be hosted, then set the test Worker variable `MINI_APP_ORIGIN` to that exact HTTPS origin.
+- Add vehicle photo upload/display support for the browser. Existing photo persistence stores Telegram file IDs, which are not directly usable as browser image URLs.
+- Add support-ticket API/UI if support is part of the first Mini App release.
+- Add disposable-D1 end-to-end tests and an isolated test Worker smoke test for authenticated API reads and writes.
+- Review rate limiting, monitoring, privacy/retention behavior, and the initData lifetime before public launch.
+- The Telegram state machine and some route orchestration remain in `worker.js`; further extraction is possible, but must preserve the existing bot behavior and be covered by tests.
 
-The current refactor is therefore a substantial data/transport/scheduler separation, not yet the final Mini App-ready application architecture. The next architecture stage is to move feature use cases and Telegram route orchestration out of worker.js, then define a shared application interface that both Telegram and Mini App adapters can call.
+### Safety and deployment status
+
+- All Mini App foundation changes are isolated in `refactor/miniapp-foundation-20261227`.
+- This branch is not configured as a Cloudflare deployment branch. It has not been deployed to either test or production.
+- The existing `refactor/layers-test-20261227`, `test`, and `main` branches have not been changed by this Mini App foundation work.
+- No Telegram webhook, Worker binding, secret, D1 database, migration, or production configuration has been changed.
+- Before any deployment, review the complete diff and test results with the user. Configure `MINI_APP_ORIGIN` only on the test Worker after the frontend origin is chosen.
