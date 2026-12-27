@@ -10,7 +10,7 @@ const nowSeconds = 1_800_000_000;
 async function signInitData(fields) {
   const dataCheckString = Object.entries(fields)
     .filter(([key]) => key !== "hash" && key !== "signature")
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
   const firstKey = await webcrypto.subtle.importKey(
