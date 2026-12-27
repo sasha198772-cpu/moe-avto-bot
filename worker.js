@@ -1,9 +1,9 @@
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
-import { saveUserState } from "./src/data/user-states.js";
+import { saveUserState, getActiveVehicleOrSupportWorkflowState } from "./src/data/user-states.js";
 import { getUserState, clearUserState } from "./src/data/user-states.js";
 import { getActiveVehicle } from "./src/data/active-vehicle.js";
-import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords } from "./src/data/vehicles.js";
+import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage } from "./src/data/vehicles.js";
 import { saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/data/vehicle-photos.js";
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/data/support-tickets.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
@@ -519,8 +519,8 @@ var worker_default = {
         reply = locale === "kk" ? "\u26A0\uFE0F \u0422\u0430\u043D\u0434\u0430\u0493\u0430\u043D \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u044B\u04A3\u044B\u0437\u0434\u044B \u0436\u04D9\u043D\u0435 \u043E\u0493\u0430\u043D \u049B\u0430\u0442\u044B\u0441\u0442\u044B \u0431\u0430\u0440\u043B\u044B\u049B \u0434\u0435\u0440\u0435\u043A\u0442\u0435\u0440\u0434\u0456 \u0436\u043E\u044E\u0493\u0430 \u0448\u044B\u043D\u0434\u0430\u043F \u0442\u04B1\u0440\u0441\u044B\u0437 \u0431\u0430? \u0411\u04B1\u043B \u04D9\u0440\u0435\u043A\u0435\u0442\u0442\u0456 \u043A\u0435\u0439\u0456\u043D \u049B\u0430\u0439\u0442\u0430\u0440\u0443 \u043C\u04AF\u043C\u043A\u0456\u043D \u0435\u043C\u0435\u0441. \u0420\u0430\u0441\u0442\u0430\u0443 \u04AF\u0448\u0456\u043D \xAB\u0438\u04D9\xBB, \u0431\u0430\u0441 \u0442\u0430\u0440\u0442\u0443 \u04AF\u0448\u0456\u043D \xAB\u0436\u043E\u049B\xBB \u0434\u0435\u043F \u0436\u0430\u0437\u044B\u04A3\u044B\u0437." : locale === "en" ? "\u26A0\uFE0F Are you sure you want to delete your account and all associated data? This cannot be undone. Reply \"yes\" to confirm or \"no\" to cancel." : "\u26A0\uFE0F Ты действительно хочешь удалить свой аккаунт и все связанные с ним данные? Это действие нельзя отменить. Напиши «да» для подтверждения или «нет» для отмены.";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F697} \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C") {
-        const ownedVehicles = await env.DB.prepare("SELECT id, brand, model, year FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all();
-        const choices = (ownedVehicles.results || []).map((vehicle, index) => ({ id: Number(vehicle.id), label: (index + 1) + ". " + [vehicle.brand, vehicle.model].filter(Boolean).join(" ") + (vehicle.year ? " (" + vehicle.year + ")" : "") }));
+        const ownedVehicles = await listVehiclesForDeletion(env.DB, userId);
+        const choices = ownedVehicles.map((vehicle, index) => ({ id: Number(vehicle.id), label: (index + 1) + ". " + [vehicle.brand, vehicle.model].filter(Boolean).join(" ") + (vehicle.year ? " (" + vehicle.year + ")" : "") }));
         if (choices.length === 0) {
           reply = locale === "kk" ? "\u0416\u043E\u044E \u04AF\u0448\u0456\u043D \u043A\u04E9\u043B\u0456\u043A \u0436\u043E\u049B." : locale === "en" ? "There are no vehicles to delete." : "У тебя нет автомобилей для удаления.";
           keyboard = settingsKeyboard;
@@ -565,7 +565,7 @@ var worker_default = {
             keyboard = { keyboard: ticketChoices.map(ticket => [{ text: ticket.label }]).concat([[{ text: "/cancel" }]]), resize_keyboard: true };
           }
         }
-      } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433", "\u0434\u0430", "\u043D\u0435\u0442"].includes(text) && !(await env.DB.prepare("SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage', 'support_user_new', 'support_user_select', 'support_user_reply', 'support_admin_select', 'support_admin_reply')").bind(userId).first())) {
+      } else if (!activeVehicleId && !["/start", "\u{1F697} \u041C\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u270F\uFE0F \u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C", "\u{1F4CF} \u041F\u0440\u043E\u0431\u0435\u0433", "\u0434\u0430", "\u043D\u0435\u0442"].includes(text) && !(await getActiveVehicleOrSupportWorkflowState(env.DB, userId))) {
         reply = "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0434\u043E\u0431\u0430\u0432\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
         keyboard = vehiclesKeyboard;
       } else if (text === "/start") {
@@ -1289,7 +1289,7 @@ var worker_default = {
               reply = "\u0423\u043A\u0430\u0436\u0438 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043E\u0442 1000 \u0434\u043E 50000 \u043A\u043C.";
             } else {
               await updateOilChangeInterval(env.DB, interval, activeVehicleId, userId);
-              const oil = await env.DB.prepare("SELECT oil_change_mileage FROM vehicles WHERE id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+              const oil = await getLastOilChangeMileage(env.DB, activeVehicleId, userId);
               const next = oil && oil.oil_change_mileage !== null ? Number(oil.oil_change_mileage) + interval : null;
               if (next === null) {
                 await saveState("oil_last_change", {});
