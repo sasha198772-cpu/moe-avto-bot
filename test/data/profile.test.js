@@ -17,7 +17,7 @@ test("profile query group returns vehicle list and all three owner counts", asyn
 
 test("community and pinned message queries retain current identifiers", async () => {
   const calls=[];
-  const db={prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async first(){return {total:5,message_id:11};},async run(){return {success:true};}};}};}};
+  const db={prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async first(){return {total:5,message_id:11};},async run(){return {success:true};}};},async first(){return {total:5};}};}};
   assert.deepEqual(await countVehicleOwners(db),{total:5});
   assert.deepEqual(await getPinnedStatsMessage(db,123),{total:5,message_id:11});
   await savePinnedStatsMessage(db,123,123,11);
