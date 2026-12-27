@@ -4,7 +4,7 @@ const DEFAULT_FUTURE_TOLERANCE_SECONDS = 30;
 const MAX_INIT_DATA_LENGTH = 16 * 1024;
 
 function invalidInitData() {
-  return new Error("Invalid Telegram Mini App initData");
+  return Object.assign(new Error("Invalid Telegram Mini App initData"), { status: 401 });
 }
 
 function toHex(bytes) {
