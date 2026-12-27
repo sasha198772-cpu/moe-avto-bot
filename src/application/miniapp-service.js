@@ -73,8 +73,8 @@ export async function updateMiniAppVehicle(db, ownerId, vehicleId, vehicle) {
   return updateVehicleForUserValidated(db, ownerId, id, {
     ...current,
     ...vehicle,
-    engine_volume: vehicle?.engine_volume ?? current.engine_volume ?? null,
-    vin: vehicle?.vin ?? current.vin ?? null
+    engine_volume: vehicle?.engine_volume !== undefined ? vehicle.engine_volume : current.engine_volume ?? null,
+    vin: vehicle?.vin !== undefined ? vehicle.vin : current.vin ?? null
   });
 }
 
