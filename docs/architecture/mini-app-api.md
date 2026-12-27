@@ -68,3 +68,24 @@ Do not configure this variable on production until the Mini App hosting origin a
 - A deployment-specific review of the allowed origin and Telegram initData lifetime.
 
 These items are deliberate gates before deployment, not assumed to be complete.
+
+## Payload conventions
+
+All successful responses use the envelope `{ "ok": true, "data": ... }`. Errors use `{ "ok": false, "error": "..." }`. Dates preserve the existing application contracts:
+
+- Expenses and maintenance: `DD.MM.YYYY`.
+- Reminders and document expiry: ISO `YYYY-MM-DD`.
+- Omit optional text fields or send an empty string; the application layer normalizes them before persistence.
+
+Example request bodies:
+
+- Vehicle create/update: `{ "brand": "Mitsubishi", "model": "Pajero", "year": 1996, "engine": "Diesel", "engine_volume": 2.8, "mileage": 319740, "vin": null }`. Send `engine_volume: null` when unknown.
+- Expense: `{ "category": "Fuel", "expense_date": "27.12.2026", "amount": 15000, "notes": "" }`. Expense PATCH requests may include only changed fields.
+- Maintenance: `{ "service_name": "Oil change", "service_date": "27.12.2026", "mileage": 319740, "cost": 25000, "notes": "" }`.
+- Reminder: `{ "title": "Check tires", "reminder_date": "2027-01-15" }`.
+- Document: `{ "document_type": "insurance", "expiry_date": "2027-06-30", "notes": "" }`. Use `null` for a document without an expiry date.
+- Mileage: `{ "mileage": 319740 }`.
+- Oil settings: `{ "lastOilChangeMileage": 315000, "intervalKm": 10000 }`; either property may be omitted.
+- Language: `{ "language": "ru" }`.
+
+Vehicle updates and document updates preserve omitted fields. Vehicle deletion is intentionally more explicit than a normal DELETE: the caller must also send `X-Confirm-Delete: true`.
