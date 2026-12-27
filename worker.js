@@ -12,7 +12,7 @@ import { deleteAccountData } from "./src/application/account-service.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpenseForUser, updateExpenseForUser, deleteExpenseForOwnerAndVehicle } from "./src/application/expense-service.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecordForUser } from "./src/application/maintenance-service.js";
 import { listUpcomingReminders, createReminderForUser } from "./src/application/reminder-service.js";
-import { listDocumentsForVehicle, getDocumentForOwnerAndVehicle, getDocumentHistoryForOwnerAndVehicle, createDocument, updateDocumentWithHistory, deleteDocumentWithHistory } from "./src/application/document-service.js";
+import { listDocumentsForVehicle, getDocumentForOwnerAndVehicle, getDocumentHistoryForOwnerAndVehicle, createDocumentForUser, updateDocumentForUser, deleteDocumentWithHistory } from "./src/application/document-service.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -1579,7 +1579,7 @@ var worker_default = {
               reply = locale === "kk" ? "Құжат табылмады. Өзгерістер сақталмады." : locale === "en" ? "Document not found. Changes were not saved." : "Документ не найден. Изменения не сохранены.";
               keyboard = documentsKeyboard;
             } else {
-              await updateDocumentWithHistory(env.DB, current, userId, activeVehicleId, data);
+              await updateDocumentForUser(env.DB, current, userId, activeVehicleId, data);
               await clearUserState(env.DB, userId);
               const newExpiry = data.expiry_date ? data.expiry_date.split("-").reverse().join(".") : (locale === "kk" ? "Мерзімсіз" : locale === "en" ? "No expiry date" : "Без срока окончания");
               reply = (locale === "kk" ? "✅ Құжат жаңартылды. Бұрынғы нұсқасы тарихта сақталды.\n\nЖаңа мерзім: " : locale === "en" ? "✅ Document updated. The previous version is saved in history.\n\nNew expiry: " : "✅ Документ обновлён. Предыдущая версия сохранена в истории.\n\nНовый срок: ") + newExpiry;
@@ -1650,7 +1650,7 @@ var worker_default = {
             }
           } else if (state.step === "document_notes") {
             data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
-            await createDocument(env.DB, userId, activeVehicleId, data, updateId);
+            await createDocumentForUser(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             let displayDate = "\u0431\u0435\u0437 \u0441\u0440\u043E\u043A\u0430 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F";
             if (data.expiry_date) {
