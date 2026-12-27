@@ -2,7 +2,7 @@ import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/application/user-service.js";
-import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
+import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
@@ -1741,11 +1741,11 @@ var worker_default = {
             } else {
               data.vin = isStandardVin ? normalizedVin : vinInput;
               if (data.mode === "add") {
-                const { vehicleId: newVehicleId } = await createVehicleForUser(env.DB, userId, data);
+                const { vehicleId: newVehicleId } = await registerVehicleForUser(env.DB, userId, data);
                 if (!newVehicleId) throw new Error("Не удалось получить ID нового автомобиля.");
               } else {
                 const vehicleIdToUpdate = data.vehicle_id || activeVehicleId;
-                const updated = await updateVehicleForUser(env.DB, userId, vehicleIdToUpdate, data);
+                const updated = await updateVehicleForUserValidated(env.DB, userId, vehicleIdToUpdate, data);
                 if (!updated.meta || updated.meta.changes === 0) throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430.");
                 const oil = await getOilChangeSettings(env.DB, vehicleIdToUpdate, userId);
                 if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km && data.mileage >= Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km) - 500 && Number(oil.oil_change_notified) === 0) {
