@@ -109,3 +109,45 @@ export async function updateVehicleForUser(db, telegramId, vehicleId, vehicle) {
     telegramId
   ).run();
 }
+
+
+/**
+ * Delete a vehicle and its vehicle-scoped records using the legacy batch order.
+ * Historical document_history rows are intentionally retained, matching current behavior.
+ */
+export async function deleteVehicleAndRelatedRecords(db, vehicleId, telegramId) {
+  const target = await db.prepare(
+    "SELECT id FROM vehicles WHERE id = ? AND telegram_id = ?"
+  ).bind(vehicleId, telegramId).first();
+
+  if (!target) return { deleted: false, nextVehicle: null };
+
+  const activeLink = await db.prepare(
+    "SELECT vehicle_id FROM user_active_vehicle WHERE telegram_id = ?"
+  ).bind(telegramId).first();
+  const wasActive = activeLink && Number(activeLink.vehicle_id) === vehicleId;
+
+  await db.batch([
+    db.prepare("DELETE FROM expenses WHERE telegram_id = ? AND vehicle_id = ?").bind(telegramId, vehicleId),
+    db.prepare("DELETE FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?").bind(telegramId, vehicleId),
+    db.prepare("DELETE FROM reminders WHERE telegram_id = ? AND vehicle_id = ?").bind(telegramId, vehicleId),
+    db.prepare("DELETE FROM documents WHERE telegram_id = ? AND vehicle_id = ?").bind(telegramId, vehicleId),
+    db.prepare("DELETE FROM vehicle_photos WHERE telegram_id = ? AND vehicle_id = ?").bind(telegramId, vehicleId),
+    db.prepare("DELETE FROM user_active_vehicle WHERE telegram_id = ? AND vehicle_id = ?").bind(telegramId, vehicleId),
+    db.prepare("DELETE FROM vehicles WHERE id = ? AND telegram_id = ?").bind(vehicleId, telegramId)
+  ]);
+
+  let nextVehicle = null;
+  if (wasActive) {
+    nextVehicle = await db.prepare(
+      "SELECT id FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1"
+    ).bind(telegramId).first();
+    if (nextVehicle) {
+      await db.prepare(
+        "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
+      ).bind(telegramId, nextVehicle.id).run();
+    }
+  }
+
+  return { deleted: true, wasActive: Boolean(wasActive), nextVehicle };
+}
