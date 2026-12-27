@@ -71,3 +71,34 @@ export async function updateVehicleForUserValidated(db, telegramId, vehicleId, v
   assertVehicle(vehicle);
   return updateVehicleRecord(db, telegramId, vehicleId, vehicle);
 }
+
+
+import {
+  updateVehicleMileage as persistVehicleMileage,
+  updateLastOilChangeMileage as persistLastOilChangeMileage,
+  updateOilChangeInterval as persistOilChangeInterval
+} from "../data/vehicles.js";
+
+export async function updateCurrentMileageForUser(db, mileage, vehicleId, telegramId) {
+  if (!Number.isSafeInteger(mileage) || mileage < 0) {
+    throw new RangeError("Current mileage must be a nonnegative integer");
+  }
+  return persistVehicleMileage(db, mileage, vehicleId, telegramId);
+}
+
+export async function setLastOilChangeMileageForUser(db, mileage, vehicleId, telegramId, currentMileage) {
+  if (!Number.isSafeInteger(mileage) || mileage < 0) {
+    throw new RangeError("Last oil change mileage must be a nonnegative integer");
+  }
+  if (currentMileage !== null && currentMileage !== undefined && mileage > Number(currentMileage)) {
+    throw new RangeError("Last oil change mileage cannot exceed current mileage");
+  }
+  return persistLastOilChangeMileage(db, mileage, vehicleId, telegramId);
+}
+
+export async function setOilChangeIntervalForUser(db, interval, vehicleId, telegramId) {
+  if (!Number.isInteger(interval) || interval < 1000 || interval > 50000) {
+    throw new RangeError("Oil change interval must be between 1000 and 50000 km");
+  }
+  return persistOilChangeInterval(db, interval, vehicleId, telegramId);
+}
