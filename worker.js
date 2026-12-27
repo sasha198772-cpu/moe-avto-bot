@@ -2,6 +2,7 @@ import { parseMileage } from "./src/domain/parse-mileage.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState } from "./src/data/user-states.js";
 import { getUserState, clearUserState } from "./src/data/user-states.js";
+import { getActiveVehicle } from "./src/data/active-vehicle.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -218,20 +219,7 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
-      let activeVehicle = await env.DB.prepare(
-        "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
-      ).bind(userId).first();
-      if (!activeVehicle) {
-        const firstVehicle = await env.DB.prepare(
-          "SELECT id, brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1"
-        ).bind(userId).first();
-        if (firstVehicle) {
-          await env.DB.prepare(
-            "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
-          ).bind(userId, firstVehicle.id).run();
-          activeVehicle = firstVehicle;
-        }
-      }
+      const activeVehicle = await getActiveVehicle(env.DB, userId);
       const activeVehicleId = activeVehicle ? Number(activeVehicle.id) : null;
       const mainKeyboard = {
         keyboard: [
