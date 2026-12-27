@@ -53,7 +53,7 @@ The API delegates to the same application services and validation rules already 
 
 ## Required Worker configuration before an API smoke test
 
-Set `MINI_APP_ORIGIN` to the exact HTTPS origin hosting the Mini App, without a trailing slash. Keep `BOT_TOKEN` as a Worker secret. No D1 migration or schema change is required by this API foundation.
+Set `MINI_APP_ORIGIN` to the exact HTTPS origin hosting the Mini App, without a trailing slash. Keep `BOT_TOKEN` as a Worker secret. No D1 migration or schema change is required by this API foundation on the audited test schema. Before any production deployment, compare the complete live production schema with the tested schema; do not assume they are identical or run historical migrations automatically.
 
 Do not configure this variable on production until the Mini App hosting origin and security review are approved.
 
