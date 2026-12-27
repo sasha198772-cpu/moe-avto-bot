@@ -9,6 +9,7 @@ import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, ge
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/data/processed-updates.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpense, updateExpenseForOwnerAndVehicle, deleteExpenseForOwnerAndVehicle } from "./src/data/expenses.js";
+import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecord } from "./src/data/maintenance.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -658,9 +659,7 @@ var worker_default = {
         keyboard = mainKeyboard;
       } else if (text === "\u{1F527} \u041E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435") {
         await clearUserState(env.DB, userId);
-        const latestService = activeVehicleId ? await env.DB.prepare(
-          "SELECT service_name, service_date, mileage, cost FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 1"
-        ).bind(userId, activeVehicleId).first() : null;
+        const latestService = activeVehicleId ? await getLatestMaintenanceForVehicle(env.DB, userId, activeVehicleId) : null;
         const vehicleName = activeVehicle ? [activeVehicle.brand, activeVehicle.model].filter(Boolean).join(" ") : "";
         const vehicleYear = activeVehicle && activeVehicle.year ? " (" + activeVehicle.year + ")" : "";
         const currentMileage = activeVehicle && activeVehicle.mileage !== null && activeVehicle.mileage !== undefined
@@ -727,10 +726,7 @@ var worker_default = {
         reply = "\u2795 \u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438.\n\n\u041D\u0430\u043F\u0438\u0448\u0438, \u043A\u0430\u043A\u0443\u044E \u0440\u0430\u0431\u043E\u0442\u0443 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u043B\u0438.\n\n\u041D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u0437\u0430\u043C\u0435\u043D\u0430 \u043C\u0430\u0441\u043B\u0430 \u0438 \u043C\u0430\u0441\u043B\u044F\u043D\u043E\u0433\u043E \u0444\u0438\u043B\u044C\u0442\u0440\u0430.\n\n\u0414\u043B\u044F \u043E\u0442\u043C\u0435\u043D\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C /cancel.";
       } else if (text === "\u{1F4D6} \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare(
-          "SELECT service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
-        ).bind(userId, activeVehicleId).all();
-        const records = result.results || [];
+        const records = await listMaintenanceHistory(env.DB, userId, activeVehicleId);
         const historyText = locale === "kk"
           ? { title: "📖 ҚЫЗМЕТ КӨРСЕТУ ТАРИХЫ", subtitle: "Көлік бойынша соңғы қызмет көрсету жазбалары.", empty: "Әзірге жазбалар жоқ.", date: "Күні", mileage: "Жүріс", cost: "Құны", notes: "Ескерту" }
           : locale === "en"
@@ -757,9 +753,7 @@ var worker_default = {
         keyboard = maintenanceKeyboard;
       } else if (text === "\u{1F4CA} \u0418\u0442\u043E\u0433\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F") {
         await clearUserState(env.DB, userId);
-        const result = await env.DB.prepare(
-          "SELECT COUNT(*) AS record_count, COALESCE(SUM(cost), 0) AS total_cost, COUNT(cost) AS paid_count FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?"
-        ).bind(userId, activeVehicleId).first();
+        const result = await getMaintenanceTotals(env.DB, userId, activeVehicleId);
         const count = Number(result?.record_count || 0);
         const totalCost = Number(result?.total_cost || 0);
         const paidCount = Number(result?.paid_count || 0);
@@ -1918,18 +1912,7 @@ var worker_default = {
             }
           } else if (state.step === "service_notes") {
             data.notes = text.toLowerCase() === "\u043D\u0435\u0442" ? "" : text;
-            await env.DB.prepare(
-              "INSERT OR IGNORE INTO maintenance (telegram_id, vehicle_id, service_name, service_date, mileage, cost, notes, telegram_update_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            ).bind(
-              userId,
-              activeVehicleId,
-              data.service_name,
-              data.service_date,
-              data.mileage,
-              data.cost,
-              data.notes,
-              updateId
-            ).run();
+            await createMaintenanceRecord(env.DB, userId, activeVehicleId, data, updateId);
             await clearUserState(env.DB, userId);
             reply = "\u2705 \u0417\u0430\u043F\u0438\u0441\u044C \u043E\u0431 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430!\n\n\u0420\u0430\u0431\u043E\u0442\u0430: " + data.service_name + "\n\u0414\u0430\u0442\u0430: " + data.service_date + "\n\u041F\u0440\u043E\u0431\u0435\u0433: " + data.mileage + " \u043A\u043C\n\u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C: " + data.cost + " \u0442\u0433" + (data.notes ? "\n\u041F\u0440\u0438\u043C\u0435\u0447\u0430\u043D\u0438\u0435: " + data.notes : "");
             keyboard = maintenanceKeyboard;
