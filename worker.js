@@ -2188,7 +2188,9 @@ var worker_default = {
     }
   },
   async scheduled(controller, env) {
-    return runScheduled(controller, env);
+    return runScheduled(controller, env, {
+      sendMessage: (payload) => requestTelegramApi(env.BOT_TOKEN, "sendMessage", payload)
+    });
   }
 };
 export {
