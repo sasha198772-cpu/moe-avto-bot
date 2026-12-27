@@ -1,15 +1,16 @@
-name: Validate test worker
+name: Validate test and refactor workers
 
 on:
   push:
     branches:
       - test
+      - refactor/layers-test-20261227
   pull_request:
     branches:
       - test
 
 jobs:
-  syntax:
+  syntax-and-tests:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -19,4 +20,6 @@ jobs:
         with:
           node-version: 22
       - name: Check Worker JavaScript syntax
-        run: node --check worker.js
+        run: npm run check
+      - name: Run dependency-free tests
+        run: npm test
