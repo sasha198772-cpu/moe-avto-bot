@@ -47,3 +47,80 @@ test("scheduled workflow keeps cleanup and owner-linked notification queries", a
   assert.match(selects[3].sql, /JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id/);
   assert.match(selects[4].sql, /r.notified_on_day = 0/);
 });
+
+function createScheduledDb({ reminderRows = [] } = {}) {
+  const updates = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async all() {
+              if (sql.includes("FROM reminders r") && sql.includes("r.notified_before = 0")) {
+                return { results: reminderRows };
+              }
+              return { results: [] };
+            },
+            async first() { return null; },
+            async run() {
+              if (sql.startsWith("UPDATE reminders")) updates.push({ sql, values });
+              return { success: true };
+            }
+          };
+        },
+        async run() { return { success: true }; }
+      };
+    }
+  };
+  return { db, updates };
+}
+
+test("scheduled workflow sends upcoming reminder through injected Telegram sender and marks it sent", async () => {
+  const item = {
+    id: 71,
+    telegram_id: "test-user-1",
+    vehicle_id: 9,
+    title: "Проверить автомобиль",
+    reminder_date: "2099-01-01",
+    language: "ru"
+  };
+  const { db, updates } = createScheduledDb({ reminderRows: [item] });
+  const sent = [];
+
+  await runScheduled({}, { DB: db }, {
+    sendMessage: async (payload) => {
+      sent.push(payload);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+  });
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chat_id, item.telegram_id);
+  assert.match(sent[0].text, /Напоминание через 3 дня/);
+  assert.equal(updates.length, 1);
+  assert.match(updates[0].sql, /SET notified_before = 1/);
+  assert.deepEqual(updates[0].values, [item.id, item.telegram_id, item.vehicle_id]);
+});
+
+test("scheduled workflow does not mark reminder sent when Telegram rejects the message", async () => {
+  const item = {
+    id: 72,
+    telegram_id: "test-user-2",
+    vehicle_id: 10,
+    title: "Заменить масло",
+    reminder_date: "2099-01-01",
+    language: "ru"
+  };
+  const { db, updates } = createScheduledDb({ reminderRows: [item] });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await runScheduled({}, { DB: db }, {
+      sendMessage: async () => new Response(JSON.stringify({ ok: false, description: "blocked" }), { status: 200 })
+    });
+  } finally {
+    console.error = originalError;
+  }
+
+  assert.equal(updates.length, 0);
+});
