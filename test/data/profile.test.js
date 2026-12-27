@@ -4,7 +4,7 @@ import { getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinn
 
 test("profile query group returns vehicle list and all three owner counts", async () => {
   const calls=[];
-  const db={prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async all(){return {results:[{brand:"Mitsubishi"}]};},async first(){return {total:2};}};}};}};
+  const db={prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async all(){return {results:[{brand:"Mitsubishi"}]};},async first(){return {total:2};}};},async first(){return {total:5};}};}};
   const result=await getUserProfileData(db,"u1");
   assert.deepEqual(result.vehicles,[{brand:"Mitsubishi"}]);
   assert.deepEqual(result.expenseCount,{total:2});
