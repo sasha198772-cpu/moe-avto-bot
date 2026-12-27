@@ -471,7 +471,9 @@ var worker_default = {
         await clearUserState(env.DB, userId);
         reply = locale === "kk" ? "\u2699\uFE0F \u0411\u0430\u043F\u0442\u0430\u0443\u043B\u0430\u0440. \u049A\u0430\u0436\u0435\u0442\u0442\u0456 \u0431\u04E9\u043B\u0456\u043C\u0434\u0456 \u0442\u0430\u04A3\u0434\u0430\u04A3\u044B\u0437." : locale === "en" ? "\u2699\uFE0F Settings. Choose an option." : "\u2699\uFE0F Настройки. Выбери нужный раздел.";
         const profileVehiclePhoto = profileVehicleCard ? await getVehiclePhotoForOwner(env.DB, activeVehicleId, userId) : null;
-        replyPhoto = profileVehiclePhoto?.file_id || "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
+        replyPhoto = profileVehicleCard
+          ? (profileVehiclePhoto?.file_id || "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000")
+          : "https://images.unsplash.com/photo-1706493339271-87137fe71300?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxwaG90by1yZWxhdGVkfDM3fHx8ZW58MHx8fHx8&ixlib=rb-4.1.0&q=60&w=1600";
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C") {
         await clearUserState(env.DB, userId);
@@ -505,7 +507,7 @@ var worker_default = {
               "🧰 " + profileText.volume + ": " + (profileVehicleCard.engine_volume ?? "—") + " " + profileText.volume,
               "🔎 " + profileText.vin + ": " + (profileVehicleCard.vin || "—"),
               "🧭 " + profileText.mileage + ": " + (profileVehicleCard.mileage === null || profileVehicleCard.mileage === undefined ? "—" : Number(profileVehicleCard.mileage).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + " " + profileText.km)
-            ].join("\\n")
+            ].join("\n")
           : "";
         reply = profileText.title + "\n" + profileText.intro + "\n\n" +
           "━━━━━━━━━━━━━━\n" +
