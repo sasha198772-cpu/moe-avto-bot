@@ -9,6 +9,13 @@ export async function listVehiclesForUser(db, telegramId) {
   return result.results || [];
 }
 
+export async function listVehicleCardsForUser(db, telegramId) {
+  const result = await db.prepare(
+    "SELECT id, brand, model, year, engine, engine_volume, mileage, vin, oil_change_mileage, oil_change_interval_km FROM vehicles WHERE telegram_id = ? ORDER BY id"
+  ).bind(telegramId).all();
+  return result.results || [];
+}
+
 export async function setActiveVehicleForUser(db, telegramId, vehicleId) {
   const vehicle = await db.prepare(
     "SELECT id, brand, model FROM vehicles WHERE id = ? AND telegram_id = ?"
