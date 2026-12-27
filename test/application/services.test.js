@@ -9,6 +9,7 @@ import * as support from "../../src/application/support-service.js";
 import * as users from "../../src/application/user-service.js";
 import * as account from "../../src/application/account-service.js";
 import * as updates from "../../src/application/telegram-update-service.js";
+import * as conversationState from "../../src/telegram/conversation-state.js";
 
 test("application services expose the feature operations used by Telegram and future API adapters", () => {
   const required = [
@@ -18,7 +19,8 @@ test("application services expose the feature operations used by Telegram and fu
     [reminders, ["listUpcomingReminders","createReminderForUser","createReminder"]],
     [documents, ["listDocumentsForVehicle","getDocumentForOwnerAndVehicle","getDocumentHistoryForOwnerAndVehicle","createDocumentForUser","updateDocumentForUser","createDocument","updateDocumentWithHistory","deleteDocumentWithHistory"]],
     [support, ["listOpenTicketsForUser","createSupportTicket","getOpenTicketForUser","getUserSupportHistory","getAdminSupportHistory","addUserMessageToSupportTicket"]],
-    [users, ["getUserLanguage","setUserLanguage","getUserProfileData","saveUserState","getUserState","clearUserState"]],
+    [users, ["getUserLanguage","setUserLanguage","getUserProfileData"]],
+    [conversationState, ["saveUserState","getUserState","clearUserState","getActiveVehicleOrSupportWorkflowState"]],
     [account, ["deleteAccountData"]],
     [updates, ["claimProcessedUpdate","getProcessedUpdateResponse","saveProcessedUpdateResponse","releaseProcessedUpdateClaim"]]
   ];
