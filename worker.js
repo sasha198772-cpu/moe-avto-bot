@@ -4,6 +4,7 @@ import { saveUserState } from "./src/data/user-states.js";
 import { getUserState, clearUserState } from "./src/data/user-states.js";
 import { getActiveVehicle } from "./src/data/active-vehicle.js";
 import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser } from "./src/data/vehicles.js";
+import { saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/data/vehicle-photos.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -439,12 +440,10 @@ var worker_default = {
         if (uploadState && uploadState.step === "vehicle_photo_upload") {
           const uploadData = JSON.parse(uploadState.data || "{}");
           const targetVehicleId = Number(uploadData.vehicle_id);
-          const ownedVehicle = await env.DB.prepare("SELECT id FROM vehicles WHERE id = ? AND telegram_id = ?").bind(targetVehicleId, userId).first();
-          if (!ownedVehicle) {
+          const photoSaved = await saveVehiclePhotoForOwner(env.DB, targetVehicleId, userId, message.photo[message.photo.length - 1].file_id);
+          if (!photoSaved) {
             reply = locale === "kk" ? "Белсенді көлік табылмады. Қайтадан бастаңыз." : locale === "en" ? "Vehicle not found. Please try again." : "Автомобиль не найден. Попробуй начать заново.";
           } else {
-            const largestPhoto = message.photo[message.photo.length - 1];
-            await env.DB.prepare("INSERT INTO vehicle_photos (vehicle_id, telegram_id, file_id) VALUES (?, ?, ?) ON CONFLICT(vehicle_id) DO UPDATE SET telegram_id = excluded.telegram_id, file_id = excluded.file_id, updated_at = CURRENT_TIMESTAMP").bind(targetVehicleId, userId, largestPhoto.file_id).run();
             reply = locale === "kk" ? "✅ Көлік фотосы сақталды!" : locale === "en" ? "✅ Vehicle photo saved!" : "✅ Фотография автомобиля сохранена!";
           }
           await clearUserState(env.DB, userId);
@@ -851,7 +850,7 @@ var worker_default = {
         if (!activeVehicleId) {
           reply = locale === "kk" ? "Алдымен көлік қосыңыз." : locale === "en" ? "Add a vehicle first." : "Сначала добавь автомобиль.";
         } else {
-          const savedPhoto = await env.DB.prepare("SELECT file_id FROM vehicle_photos WHERE vehicle_id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+          const savedPhoto = await getVehiclePhotoForOwner(env.DB, activeVehicleId, userId);
           reply = savedPhoto
             ? (locale === "kk" ? "📸 Көлік фотосы сақталған. Оны ауыстыруға немесе өшіруге болады." : locale === "en" ? "📸 A vehicle photo is saved. You can replace or delete it." : "📸 Фотография автомобиля уже загружена. Её можно заменить или удалить.")
             : (locale === "kk" ? "📸 Бұл көлікке фото әлі жүктелмеген." : locale === "en" ? "📸 No photo has been uploaded for this vehicle yet." : "📸 Для этого автомобиля фотография ещё не загружена.");
@@ -871,7 +870,7 @@ var worker_default = {
         if (!activeVehicleId) {
           reply = locale === "kk" ? "Алдымен көлік қосыңыз." : locale === "en" ? "Add a vehicle first." : "Сначала добавь автомобиль.";
         } else {
-          const removed = await env.DB.prepare("DELETE FROM vehicle_photos WHERE vehicle_id = ? AND telegram_id = ?").bind(activeVehicleId, userId).run();
+          const removed = await deleteVehiclePhotoForOwner(env.DB, activeVehicleId, userId);
           reply = removed.meta && removed.meta.changes > 0
             ? (locale === "kk" ? "🗑 Көлік фотосы өшірілді." : locale === "en" ? "🗑 Vehicle photo deleted." : "🗑 Фотография автомобиля удалена.")
             : (locale === "kk" ? "Бұл көлікте сақталған фото жоқ." : locale === "en" ? "This vehicle has no saved photo." : "У этого автомобиля нет сохранённой фотографии.");
@@ -930,7 +929,7 @@ var worker_default = {
             "↩️ " + editVehicleText.cancel
           ].join("\n");
           replyParseMode = "HTML";
-          const savedVehiclePhoto = await env.DB.prepare("SELECT file_id FROM vehicle_photos WHERE vehicle_id = ? AND telegram_id = ?").bind(activeVehicleId, userId).first();
+          const savedVehiclePhoto = await getVehiclePhotoForOwner(env.DB, activeVehicleId, userId);
           replyPhoto = savedVehiclePhoto?.file_id || "https://images.unsplash.com/photo-1642777793779-0e67e065f79a?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000";
         } else {
           reply = "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u041D\u0430\u0436\u043C\u0438 \xAB\u2795 \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\xBB.";
