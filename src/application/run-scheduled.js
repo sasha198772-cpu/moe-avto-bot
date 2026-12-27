@@ -3,15 +3,15 @@
  * Extracted without changing query predicates, date calculations, notification
  * text, Telegram payloads, or sent-flag ordering.
  */
+import { cleanupExpiredProcessedUpdates } from "../data/processed-updates.js";
+
 export async function runScheduled(controller, env) {
     if (!env.BOT_TOKEN || !env.DB) {
       console.error("BOT_TOKEN \u0438\u043B\u0438 DB \u043D\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u044B \u0434\u043B\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439.");
       return;
     }
     try {
-      await env.DB.prepare(
-        "DELETE FROM processed_updates WHERE processed_at < datetime('now', '-30 days')"
-      ).run();
+      await cleanupExpiredProcessedUpdates(env.DB);
     } catch (error) {
       console.error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0441\u0442\u0430\u0440\u044B\u0435 processed_updates:", error);
     }
