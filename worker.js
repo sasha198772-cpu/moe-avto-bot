@@ -7,6 +7,7 @@ import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, ge
 import { saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/data/vehicle-photos.js";
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/data/support-tickets.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
+import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/data/processed-updates.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -39,16 +40,12 @@ var worker_default = {
       );
       if (Number.isInteger(update.update_id)) {
         updateId = update.update_id;
-        const dedupeResult = await env.DB.prepare(
-          "INSERT OR IGNORE INTO processed_updates (update_id) VALUES (?)"
-        ).bind(updateId).run();
+        const dedupeResult = await claimProcessedUpdate(env.DB, updateId);
         if (dedupeResult.meta && dedupeResult.meta.changes === 0) {
           if (!isPrivateMessage) {
             return new Response("OK");
           }
-          const cached = await env.DB.prepare(
-            "SELECT chat_id, response_text, response_markup, processed_at FROM processed_updates WHERE update_id = ?"
-          ).bind(updateId).first();
+          const cached = await getProcessedUpdateResponse(env.DB, updateId);
           if (!cached || !cached.response_text || !cached.chat_id || !cached.response_markup) {
             const claimedAt = cached && cached.processed_at ? Date.parse(cached.processed_at.replace(" ", "T") + "Z") : NaN;
             if (Number.isFinite(claimedAt) && Date.now() - claimedAt > 12e4) {
@@ -2312,9 +2309,7 @@ var worker_default = {
         }).join("\n");
       }
       if (updateId !== null) {
-        await env.DB.prepare(
-          "UPDATE processed_updates SET chat_id = ?, response_text = ?, response_markup = ? WHERE update_id = ?"
-        ).bind(String(chatId), (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId).run();
+        await saveProcessedUpdateResponse(env.DB, chatId, (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId);
       }
       updateHandled = true;
       await sendReply(reply, keyboard, replyParseMode, replyPhoto);
@@ -2324,9 +2319,7 @@ var worker_default = {
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
       if (updateClaimed && !updateHandled && updateId !== null) {
         try {
-          await env.DB.prepare(
-            "DELETE FROM processed_updates WHERE update_id = ?"
-          ).bind(updateId).run();
+          await releaseProcessedUpdateClaim(env.DB, updateId);
         } catch (cleanupError) {
           console.error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u044C update_id:", cleanupError);
         }
