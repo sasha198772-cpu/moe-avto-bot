@@ -43,7 +43,7 @@ Important implementation locations observed in the baseline bundle:
 - `sendReminder`: around line 2434
 - `sendDocumentNotice`: around line 2451
 
-The Worker mixes Telegram transport/UI, routing, business rules, and D1 queries. SQL is issued directly from webhook and scheduled flows. Some Telegram API requests bypass shared send helpers. Refactor these boundaries incrementally; do not perform a broad mechanical move.
+The original Worker mixed Telegram transport/UI, routing, business rules, and D1 queries. The current refactor has removed direct D1 queries from worker.js and src/application/run-scheduled.js; persistence is routed through focused data modules. Telegram HTTP calls are routed through a shared transport adapter while each caller retains its own response/error policy.
 
 ## Required invariants
 
@@ -173,3 +173,47 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 - The changed code is compared against the baseline behavior.
 - No D1 schema, secrets, webhook, Worker binding, or production configuration is changed.
 - Any uncovered behavior or uncertainty is reported rather than guessed.
+
+
+## Refactor implementation status (2026-12-27)
+
+### Extracted modules
+
+- src/domain/parse-mileage.js: legacy mileage parser.
+- src/telegram/escape-html.js: shared HTML escaping behavior.
+- src/telegram/api.js: low-level Telegram Bot API transport; response parsing and caller-specific failure policy remain at call sites.
+- src/data/user-states.js: user state read/write/clear and the existing workflow guard query.
+- src/data/active-vehicle.js: active vehicle lookup and first-vehicle fallback.
+- src/data/vehicles.js: owner-scoped vehicle listing, switching, detail reads, create/update, mileage/oil settings, and vehicle deletion batch.
+- src/data/vehicle-photos.js: owner-scoped vehicle photo save/read/delete.
+- src/data/user-preferences.js: language preference read/upsert.
+- src/data/profile.js: profile aggregate reads and pinned community statistics storage.
+- src/data/account.js: account deletion batch, preserving the existing retention list.
+- src/data/support-tickets.js: support ticket/message reads and writes.
+- src/data/processed-updates.js: Telegram update claim, cached response, release, and 30-day cleanup.
+- src/data/expenses.js: owner-and-vehicle scoped expense operations.
+- src/data/maintenance.js: owner-and-vehicle scoped maintenance operations.
+- src/data/reminders.js: owner-and-vehicle scoped reminder operations.
+- src/data/documents.js: owner-and-vehicle scoped documents, history, and atomic edit/delete batches.
+- src/data/scheduled-notifications.js: scheduler selection queries and sent-flag updates with whitelisted flag names.
+- src/application/run-scheduled.js: scheduled application workflow, preserving existing dates, messages, ordering, and error handling.
+
+### Current boundary
+
+- worker.js remains the Telegram webhook/router and response composer.
+- worker.js contains no direct env.DB.prepare or env.DB.batch calls.
+- src/application/run-scheduled.js contains no direct env.DB.prepare or env.DB.batch calls.
+- Both webhook and scheduler use the same Telegram transport adapter.
+- SQL statements and owner/vehicle predicates have been moved without schema changes.
+- Vehicle and account deletion batches preserve the existing operation order and retention behavior.
+- The test harness uses only Node's built-in test runner; no third-party dependency was added.
+
+### Explicitly not completed / future work
+
+- A dedicated application/use-case layer for every Telegram route has not yet been extracted; the route state machine and much of the presentation logic remain in worker.js.
+- The shared API contract and HTTP endpoints for a future Mini App have not been implemented.
+- End-to-end tests against a disposable local D1 or isolated test Worker have not been run. Current automated tests use focused D1/Telegram fakes and verify SQL, bindings, ordering, ownership predicates, and behavior at extracted boundaries.
+- No production/test Worker deployment, webhook change, database migration, schema change, secret change, or branch merge has been performed.
+- Historical/support/pinned-record retention semantics remain unchanged and still require a separate product/privacy decision before any cleanup behavior is changed.
+
+The current refactor is therefore a substantial data/transport/scheduler separation, not yet the final Mini App-ready application architecture. The next architecture stage is to move feature use cases and Telegram route orchestration out of worker.js, then define a shared application interface that both Telegram and Mini App adapters can call.
