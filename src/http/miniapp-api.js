@@ -1,0 +1,210 @@
+import { validateTelegramWebAppInitData } from "../telegram/webapp-auth.js";
+import {
+  getMiniAppBootstrap,
+  getMiniAppVehicleDashboard,
+  createMiniAppVehicle,
+  updateMiniAppVehicle,
+  switchMiniAppVehicle,
+  deleteMiniAppVehicle,
+  updateMiniAppMileage,
+  updateMiniAppOilSettings,
+  createMiniAppExpense,
+  updateMiniAppExpense,
+  deleteMiniAppExpense,
+  createMiniAppMaintenance,
+  createMiniAppReminder,
+  createMiniAppDocument,
+  getMiniAppDocumentHistory,
+  updateMiniAppDocument,
+  deleteMiniAppDocument,
+  updateMiniAppLanguage
+} from "../application/miniapp-service.js";
+
+const API_PREFIX = "/api/v1";
+const MAX_BODY_BYTES = 32 * 1024;
+
+function jsonResponse(data, status, origin) {
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Vary": "Origin"
+  };
+  if (origin) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, PUT, DELETE, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-Confirm-Delete";
+    headers["Access-Control-Max-Age"] = "600";
+  }
+  return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
+}
+
+async function readJsonBody(request) {
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!contentType.toLowerCase().startsWith("application/json")) {
+    throw Object.assign(new Error("Content-Type must be application/json"), { status: 415 });
+  }
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > MAX_BODY_BYTES) {
+    throw Object.assign(new Error("Request body is too large"), { status: 413 });
+  }
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    throw Object.assign(new Error("Request body is too large"), { status: 413 });
+  }
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw Object.assign(new Error("Invalid JSON body"), { status: 400 });
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw Object.assign(new Error("JSON body must be an object"), { status: 400 });
+  }
+  return value;
+}
+
+function parseId(value) {
+  if (!/^\d+$/.test(value || "")) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function routeNotFound() {
+  return Object.assign(new Error("Route not found"), { status: 404 });
+}
+
+async function dispatch(request, env, ownerId, url) {
+  const method = request.method.toUpperCase();
+  const parts = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean);
+  const body = ["POST", "PATCH"].includes(method) ? await readJsonBody(request) : null;
+
+  if (parts.length === 1 && parts[0] === "bootstrap" && method === "GET") {
+    return getMiniAppBootstrap(env.DB, ownerId);
+  }
+
+  if (parts.length === 1 && parts[0] === "me" && method === "GET") {
+    return getMiniAppBootstrap(env.DB, ownerId);
+  }
+
+  if (parts.length === 2 && parts[0] === "me" && parts[1] === "language" && method === "PATCH") {
+    await updateMiniAppLanguage(env.DB, ownerId, body.language);
+    return { updated: true };
+  }
+
+  if (parts.length === 1 && parts[0] === "vehicles" && method === "POST") {
+    return createMiniAppVehicle(env.DB, ownerId, body);
+  }
+
+  if (parts.length >= 2 && parts[0] === "vehicles") {
+    const vehicleId = parseId(parts[1]);
+    if (!vehicleId) throw routeNotFound();
+
+    if (parts.length === 3 && parts[2] === "dashboard" && method === "GET") {
+      return getMiniAppVehicleDashboard(env.DB, ownerId, vehicleId);
+    }
+    if (parts.length === 3 && parts[2] === "active" && method === "PUT") {
+      return switchMiniAppVehicle(env.DB, ownerId, vehicleId);
+    }
+    if (parts.length === 3 && parts[2] === "mileage" && method === "PATCH") {
+      await updateMiniAppMileage(env.DB, ownerId, vehicleId, body.mileage);
+      return { updated: true };
+    }
+    if (parts.length === 3 && parts[2] === "oil-settings" && method === "PATCH") {
+      return updateMiniAppOilSettings(env.DB, ownerId, vehicleId, body);
+    }
+    if (parts.length === 2 && method === "PATCH") {
+      return updateMiniAppVehicle(env.DB, ownerId, vehicleId, body);
+    }
+    if (parts.length === 2 && method === "DELETE") {
+      if (request.headers.get("X-Confirm-Delete") !== "true") {
+        throw Object.assign(new Error("Explicit vehicle deletion confirmation is required"), { status: 400 });
+      }
+      return deleteMiniAppVehicle(env.DB, ownerId, vehicleId);
+    }
+
+    if (parts.length === 3 && parts[2] === "expenses" && method === "POST") {
+      return createMiniAppExpense(env.DB, ownerId, vehicleId, body);
+    }
+    if (parts.length === 4 && parts[2] === "expenses") {
+      const expenseId = parseId(parts[3]);
+      if (!expenseId) throw routeNotFound();
+      if (method === "PATCH") return updateMiniAppExpense(env.DB, ownerId, vehicleId, expenseId, body);
+      if (method === "DELETE") return deleteMiniAppExpense(env.DB, ownerId, vehicleId, expenseId);
+    }
+
+    if (parts.length === 3 && parts[2] === "maintenance" && method === "POST") {
+      return createMiniAppMaintenance(env.DB, ownerId, vehicleId, body);
+    }
+    if (parts.length === 3 && parts[2] === "reminders" && method === "POST") {
+      return createMiniAppReminder(env.DB, ownerId, vehicleId, body.title, body.reminder_date);
+    }
+    if (parts.length === 3 && parts[2] === "documents" && method === "POST") {
+      return createMiniAppDocument(env.DB, ownerId, vehicleId, body);
+    }
+    if (parts.length === 5 && parts[2] === "documents" && parts[4] === "history" && method === "GET") {
+      const documentId = parseId(parts[3]);
+      if (!documentId) throw routeNotFound();
+      return getMiniAppDocumentHistory(env.DB, ownerId, vehicleId, documentId);
+    }
+    if (parts.length === 4 && parts[2] === "documents") {
+      const documentId = parseId(parts[3]);
+      if (!documentId) throw routeNotFound();
+      if (method === "PATCH") return updateMiniAppDocument(env.DB, ownerId, vehicleId, documentId, body);
+      if (method === "DELETE") return deleteMiniAppDocument(env.DB, ownerId, vehicleId, documentId);
+    }
+  }
+
+  throw routeNotFound();
+}
+
+export async function handleMiniAppApi(request, env) {
+  const url = new URL(request.url);
+  if (url.pathname !== API_PREFIX && !url.pathname.startsWith(API_PREFIX + "/")) {
+    return jsonResponse({ error: "Not found" }, 404);
+  }
+
+  const configuredOrigin = env.MINI_APP_ORIGIN;
+  const requestOrigin = request.headers.get("Origin");
+  if (!configuredOrigin) {
+    return jsonResponse({ error: "Mini App origin is not configured" }, 503);
+  }
+  if (!requestOrigin || requestOrigin !== configuredOrigin) {
+    return jsonResponse({ error: "Origin not allowed" }, 403);
+  }
+
+  if (request.method === "OPTIONS") {
+    return jsonResponse({}, 204, configuredOrigin);
+  }
+
+  if (!["GET", "POST", "PATCH", "PUT", "DELETE"].includes(request.method.toUpperCase())) {
+    return jsonResponse({ error: "Method not allowed" }, 405, configuredOrigin);
+  }
+
+  if (!env.DB || !env.BOT_TOKEN) {
+    return jsonResponse({ error: "Mini App API is not configured" }, 503, configuredOrigin);
+  }
+
+  try {
+    const authorization = request.headers.get("Authorization") || "";
+    if (!authorization.startsWith("tma ") || authorization.length <= 4) {
+      return jsonResponse({ error: "Telegram authorization required" }, 401, configuredOrigin);
+    }
+
+    const identity = await validateTelegramWebAppInitData(authorization.slice(4), env.BOT_TOKEN, {
+      maxAgeSeconds: 24 * 60 * 60
+    });
+    const result = await dispatch(request, env, String(identity.user.id), url);
+    return jsonResponse({ ok: true, data: result ?? null }, 200, configuredOrigin);
+  } catch (error) {
+    const status = Number.isInteger(error?.status)
+      ? error.status
+      : error?.name === "MiniAppNotFoundError"
+        ? 404
+        : error instanceof TypeError || error instanceof RangeError
+          ? 400
+          : 500;
+    if (status >= 500) console.error("Mini App API error:", error);
+    const message = status >= 500 ? "Internal server error" : error.message;
+    return jsonResponse({ ok: false, error: message }, status, configuredOrigin);
+  }
+}
