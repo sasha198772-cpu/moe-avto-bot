@@ -197,10 +197,19 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 - src/data/documents.js: owner-and-vehicle scoped documents, history, and atomic edit/delete batches.
 - src/data/scheduled-notifications.js: scheduler selection queries and sent-flag updates with whitelisted flag names.
 - src/application/run-scheduled.js: scheduled application workflow, preserving existing dates, messages, ordering, and error handling.
+- src/application/vehicle-service.js: shared vehicle/active-vehicle/photo service boundary.
+- src/application/expense-service.js: shared expense service boundary.
+- src/application/maintenance-service.js: shared maintenance service boundary.
+- src/application/reminder-service.js: shared reminder service boundary.
+- src/application/document-service.js: shared document/history service boundary.
+- src/application/support-service.js: shared support service boundary.
+- src/application/user-service.js: shared state, preferences, profile, and pinned stats service boundary.
+- src/application/account-service.js: shared account deletion boundary.
+- src/application/telegram-update-service.js: shared webhook idempotency boundary.
 
 ### Current boundary
 
-- worker.js remains the Telegram webhook/router and response composer.
+- worker.js remains the Telegram webhook/router and response composer; it imports feature operations through src/application service modules rather than reaching into D1 repositories directly.
 - worker.js contains no direct env.DB.prepare or env.DB.batch calls.
 - src/application/run-scheduled.js contains no direct env.DB.prepare or env.DB.batch calls.
 - Both webhook and scheduler use the same Telegram transport adapter.
@@ -210,7 +219,7 @@ The checked-in SQL migrations are older/incomplete relative to the live test sch
 
 ### Explicitly not completed / future work
 
-- A dedicated application/use-case layer for every Telegram route has not yet been extracted; the route state machine and much of the presentation logic remain in worker.js.
+- Feature-level application service boundaries now exist and are used by worker.js, but some validation and route orchestration still live in the Telegram state machine; those rules need a deliberate use-case extraction before a Mini App API is exposed.
 - The shared API contract and HTTP endpoints for a future Mini App have not been implemented.
 - End-to-end tests against a disposable local D1 or isolated test Worker have not been run. Current automated tests use focused D1/Telegram fakes and verify SQL, bindings, ordering, ownership predicates, and behavior at extracted boundaries.
 - No production/test Worker deployment, webhook change, database migration, schema change, secret change, or branch merge has been performed.
