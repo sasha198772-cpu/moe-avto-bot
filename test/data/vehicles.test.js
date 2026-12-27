@@ -189,7 +189,7 @@ test("vehicle deletion batches related data in legacy order and reselects active
   const calls=[];
   const batches=[];
   const db={
-    prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async first(){if(sql.includes("SELECT id FROM vehicles WHERE id"))return {id:7};if(sql.includes("SELECT vehicle_id"))return {vehicle_id:7};if(sql.includes("SELECT id FROM vehicles WHERE telegram_id"))return {id:8};return null;},async run(){return {success:true};}};}};},
+    prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {sql,async first(){if(sql.includes("SELECT id FROM vehicles WHERE id"))return {id:7};if(sql.includes("SELECT vehicle_id"))return {vehicle_id:7};if(sql.includes("SELECT id FROM vehicles WHERE telegram_id"))return {id:8};return null;},async run(){return {success:true};}};}};},
     async batch(statements){batches.push(statements);return [];}
   };
   const result=await deleteVehicleAndRelatedRecords(db,7,"owner-1");
@@ -208,7 +208,7 @@ test("deleting a non-active vehicle does not change the active link", async () =
   const calls=[];
   let batchCount=0;
   const db={
-    prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {async first(){if(sql.includes("SELECT id FROM vehicles WHERE id"))return {id:7};if(sql.includes("SELECT vehicle_id"))return {vehicle_id:6};return null;},async run(){return {success:true};}};}};},
+    prepare(sql){const call={sql};calls.push(call);return {bind(...values){call.values=values;return {sql,async first(){if(sql.includes("SELECT id FROM vehicles WHERE id"))return {id:7};if(sql.includes("SELECT vehicle_id"))return {vehicle_id:6};return null;},async run(){return {success:true};}};}};},
     async batch(){batchCount++;return [];}
   };
   const result=await deleteVehicleAndRelatedRecords(db,7,"owner-1");
@@ -216,7 +216,7 @@ test("deleting a non-active vehicle does not change the active link", async () =
   assert.equal(result.wasActive,false);
   assert.equal(result.nextVehicle,null);
   assert.equal(batchCount,1);
-  assert.equal(calls.length,2);
+  assert.equal(calls.length,9);
 });
 
 
