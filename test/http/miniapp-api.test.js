@@ -36,7 +36,9 @@ test("Mini App API answers CORS preflight without requiring a user session", asy
   const response = await handleMiniAppApi(request, { MINI_APP_ORIGIN: origin });
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);
-  assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/);\n  assert.match(response.headers.get("Access-Control-Allow-Headers"), /X-Confirm-Delete/);\n  assert.match(response.headers.get("Access-Control-Allow-Methods"), /PUT/);
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/);
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /X-Confirm-Delete/);
+  assert.match(response.headers.get("Access-Control-Allow-Methods"), /PUT/);
 });
 
 test("Mini App API requires Telegram authorization", async () => {
