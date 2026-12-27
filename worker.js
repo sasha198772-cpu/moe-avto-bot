@@ -9,6 +9,7 @@ import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, ge
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/data/processed-updates.js";
 import { getUserLanguage, setUserLanguage } from "./src/data/user-preferences.js";
+import { getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/data/profile.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpense, updateExpenseForOwnerAndVehicle, deleteExpenseForOwnerAndVehicle } from "./src/data/expenses.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecord } from "./src/data/maintenance.js";
 import { listUpcomingReminders, createReminder } from "./src/data/reminders.js";
@@ -380,18 +381,14 @@ var worker_default = {
       const updatePinnedUserStats = async () => {
         if (!isPrivateMessage) return;
         try {
-          const countRow = await env.DB.prepare(
-            "SELECT COUNT(DISTINCT telegram_id) AS total FROM vehicles WHERE telegram_id IS NOT NULL"
-          ).first();
+          const countRow = await countVehicleOwners(env.DB);
           const total = Number(countRow?.total || 0);
           const statsText = locale === "kk"
             ? "🚗 АВТО КӨМЕКШІ\n\n👥 Біздің қауымдастық\n" + total.toLocaleString("ru-RU") + " пайдаланушы\n\nКөлігіңізге күтім жасауға көмектесеміз."
             : locale === "en"
             ? "🚗 AUTO ASSISTANT\n\n👥 Our community\n" + total.toLocaleString("en-US") + " users\n\nHelping you take care of your vehicle."
             : "🚗 АВТО ПОМОЩНИК\n\n👥 Наше сообщество\n" + total.toLocaleString("ru-RU") + " пользователей\n\nПомогаем следить за твоим автомобилем.";
-          const saved = await env.DB.prepare(
-            "SELECT message_id FROM pinned_stats_messages WHERE telegram_id = ?"
-          ).bind(String(userId)).first();
+          const saved = await getPinnedStatsMessage(env.DB, userId);
           const callTelegram = async (method, payload) => {
             const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method, {
               method: "POST",
@@ -416,9 +413,7 @@ var worker_default = {
             throw new Error("Не удалось отправить статистику: " + (sent.result?.description || sent.response.status));
           }
           const messageId = Number(sent.result.result.message_id);
-          await env.DB.prepare(
-            "INSERT INTO pinned_stats_messages (telegram_id, chat_id, message_id, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(telegram_id) DO UPDATE SET chat_id = excluded.chat_id, message_id = excluded.message_id, updated_at = CURRENT_TIMESTAMP"
-          ).bind(String(userId), String(chatId), messageId).run();
+          await savePinnedStatsMessage(env.DB, userId, chatId, messageId);
           const pinned = await callTelegram("pinChatMessage", {
             chat_id: String(chatId),
             message_id: messageId,
@@ -488,14 +483,8 @@ var worker_default = {
         keyboard = settingsKeyboard;
       } else if (text === "\u{1F464} \u041C\u043E\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u044C") {
         await clearUserState(env.DB, userId);
-        const [vehicleResult, expenseCount, maintenanceCount, documentCount] = await Promise.all([
-          env.DB.prepare("SELECT brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ? ORDER BY id").bind(userId).all(),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM expenses WHERE telegram_id = ?").bind(userId).first(),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM maintenance WHERE telegram_id = ?").bind(userId).first(),
-          env.DB.prepare("SELECT COUNT(*) AS total FROM documents WHERE telegram_id = ?").bind(userId).first()
-        ]);
+        const { vehicles: profileVehicles, expenseCount, maintenanceCount, documentCount } = await getUserProfileData(env.DB, userId);
         const profileName = [message.from.first_name, message.from.last_name].filter(Boolean).join(" ") || "—";
-        const profileVehicles = vehicleResult.results || [];
         const languageName = locale === "kk" ? "Қазақша" : locale === "en" ? "English" : "Русский";
         const profileText = locale === "kk"
           ? {title:"👤 ЖЕКЕ ПРОФИЛЬ",intro:"Автокөлік көмекшісіндегі аккаунтыңыз туралы ақпарат",name:"Аты",language:"Тіл",vehicles:"🚘 АВТОКӨЛІКТЕР",expenses:"Шығындар",maintenance:"Қызмет көрсету жазбалары",documents:"Құжаттар",none:"Әзірге автокөлік қосылмаған",stats:"📊 ЖАЗБАЛАР МЕН ДЕРЕКТЕР",year:"Жылы",engine:"Қозғалтқыш",mileage:"Жүріс",volume:"л",km:"км"}
