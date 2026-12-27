@@ -5,6 +5,7 @@ on:
     branches:
       - test
       - refactor/layers-test-20261227
+      - refactor/miniapp-foundation-20261227
   pull_request:
     branches:
       - test
