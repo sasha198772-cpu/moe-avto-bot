@@ -3,7 +3,7 @@ import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/d
 import { escapeHtml } from "./src/telegram/escape-html.js";
 import { saveUserState, getUserState, clearUserState, getActiveVehicleOrSupportWorkflowState } from "./src/application/user-service.js";
 import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleMileageDetailsForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser, deleteVehicleAndRelatedRecords, listVehiclesForDeletion, getLastOilChangeMileage, saveVehiclePhotoForOwner, getVehiclePhotoForOwner, deleteVehiclePhotoForOwner } from "./src/application/vehicle-service.js";
-import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
+import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/application/telegram-update-service.js";
@@ -1075,13 +1075,14 @@ var worker_default = {
               reply = locale === "kk" ? "Тізімнен өтінішті таңдаңыз немесе /cancel жіберіңіз." : locale === "en" ? "Choose a ticket from the list or send /cancel." : "Выбери обращение из списка или отправь /cancel.";
               keyboard = { keyboard: (data.tickets || []).map(ticket => [{ text: ticket.label }]).concat([[{ text: "/cancel" }]]), resize_keyboard: true };
             } else {
-              const ticket = await getOpenTicketForUser(env.DB, Number(selected.id), userId);
+              const supportHistory = await getUserSupportHistory(env.DB, Number(selected.id), userId, 8);
+              const ticket = supportHistory && supportHistory.ticket;
               if (!ticket) {
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Өтініш табылмады немесе жабылған." : locale === "en" ? "Ticket not found or already closed." : "Обращение не найдено или уже закрыто.";
                 keyboard = mainKeyboard;
               } else {
-                const history = { results: await getSupportHistory(env.DB, ticket.id, 8) };
+                const history = { results: supportHistory.messages };
                 const transcript = (history.results || []).reverse().map(item => (item.sender_type === "admin" ? "👨‍🔧 Разработчик: " : "👤 Ты: ") + item.message_text).join("\n\n");
                 await saveState("support_user_reply", { ticket_id: Number(ticket.id) });
                 reply = "📨 Обращение #" + ticket.id + "\n\n" + (transcript || "История пока пуста.") + "\n\nМожешь написать сообщение или закрыть обращение.";
@@ -1117,7 +1118,7 @@ var worker_default = {
           } else if (state.step === "support_admin_select") {
             const selected = (data.tickets || []).find(ticket => ticket.label === text);
             if (selected) {
-              const history = { results: await getSupportHistory(env.DB, Number(selected.id), 12) };
+              const history = { results: await getAdminSupportHistory(env.DB, Number(selected.id), 12) };
               const transcript = (history.results || []).reverse().map(item => (item.sender_type === "admin" ? "👨‍🔧 Разработчик: " : "👤 Пользователь: ") + item.message_text).join("\n\n");
               await saveState("support_admin_reply", { ticket_id: Number(selected.id) });
               reply = "📨 Обращение #" + selected.id + "\n\n" + (transcript || "История пока пуста.") + "\n\n✍️ Напиши ответ. /close — закрыть, /cancel — выйти.";
