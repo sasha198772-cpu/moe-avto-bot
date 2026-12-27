@@ -6,7 +6,7 @@ import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehi
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
-import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/application/telegram-update-service.js";
+import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
 import { listExpensesForEdit, listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpenseForUser, updateExpenseForUser, deleteExpenseForOwnerAndVehicle } from "./src/application/expense-service.js";
