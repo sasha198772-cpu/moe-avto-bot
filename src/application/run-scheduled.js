@@ -4,6 +4,7 @@
  * text, Telegram payloads, or sent-flag ordering.
  */
 import { cleanupExpiredProcessedUpdates } from "../data/processed-updates.js";
+import { listDocumentsExpiringInFourteenDays, listDocumentsExpiringInThreeDays, listDocumentsExpiringToday, listRemindersInThreeDays, listRemindersToday, markReminderNotificationSent, markDocumentNotificationSent } from "../data/scheduled-notifications.js";
 
 export async function runScheduled(controller, env) {
     if (!env.BOT_TOKEN || !env.DB) {
@@ -38,9 +39,7 @@ export async function runScheduled(controller, env) {
       if (!response.ok || !result.ok) {
         throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435: " + (result.description || response.status));
       }
-      await env.DB.prepare(
-        "UPDATE reminders SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-      ).bind(item.id, item.telegram_id, item.vehicle_id).run();
+      await markReminderNotificationSent(env.DB, item, flagColumn);
     };
     const sendDocumentNotice = async (item, message, flagColumn) => {
       const response = await fetch(
@@ -55,9 +54,7 @@ export async function runScheduled(controller, env) {
       if (!response.ok || !result.ok) {
         throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u043E \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0435: " + (result.description || response.status));
       }
-      await env.DB.prepare(
-        "UPDATE documents SET " + flagColumn + " = 1 WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-      ).bind(item.id, item.telegram_id, item.vehicle_id).run();
+      await markDocumentNotificationSent(env.DB, item, flagColumn);
     };
     const localizedDocumentName = (name, lang) => {
       const names = {
@@ -69,10 +66,8 @@ export async function runScheduled(controller, env) {
       const values = names[name];
       return values ? values[lang === "kk" ? 0 : lang === "en" ? 2 : 1] : name;
     };
-    const documentsInFourteenDays = await env.DB.prepare(
-      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date, COALESCE(p.language, 'ru') AS language FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_14_days = 0"
-    ).bind(plusFourteen).all();
-    for (const item of documentsInFourteenDays.results || []) {
+    const documentsInFourteenDays = await listDocumentsExpiringInFourteenDays(env.DB, plusFourteen);
+    for (const item of documentsInFourteenDays) {
       try {
         const [year, month, day] = item.expiry_date.split("-");
         await sendDocumentNotice(
@@ -87,10 +82,8 @@ export async function runScheduled(controller, env) {
         console.error("Ошибка отправки 14-дневного уведомления о документе:", error);
       }
     }
-    const expiringDocuments = await env.DB.prepare(
-      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date, COALESCE(p.language, 'ru') AS language FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_before = 0"
-    ).bind(plusThree).all();
-    for (const item of expiringDocuments.results || []) {
+    const expiringDocuments = await listDocumentsExpiringInThreeDays(env.DB, plusThree);
+    for (const item of expiringDocuments) {
       try {
         const [year, month, day] = item.expiry_date.split("-");
         await sendDocumentNotice(
@@ -102,10 +95,8 @@ export async function runScheduled(controller, env) {
         console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043F\u0440\u0435\u0434\u0432\u0430\u0440\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0433\u043E \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F \u043E \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0435:", error);
       }
     }
-    const documentsDue = await env.DB.prepare(
-      "SELECT d.id, d.telegram_id, d.vehicle_id, d.document_type, d.expiry_date, COALESCE(p.language, 'ru') AS language FROM documents d JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = d.telegram_id WHERE d.expiry_date = ? AND d.notified_on_day = 0"
-    ).bind(today).all();
-    for (const item of documentsDue.results || []) {
+    const documentsDue = await listDocumentsExpiringToday(env.DB, today);
+    for (const item of documentsDue) {
       try {
         const [year, month, day] = item.expiry_date.split("-");
         await sendDocumentNotice(
@@ -117,10 +108,8 @@ export async function runScheduled(controller, env) {
         console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u0432 \u0434\u0435\u043D\u044C \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430:", error);
       }
     }
-    const upcoming = await env.DB.prepare(
-      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date, COALESCE(p.language, 'ru') AS language FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_before = 0"
-    ).bind(plusThree).all();
-    for (const item of upcoming.results || []) {
+    const upcoming = await listRemindersInThreeDays(env.DB, plusThree);
+    for (const item of upcoming) {
       try {
         const [year, month, day] = item.reminder_date.split("-");
         await sendReminder(
@@ -132,10 +121,8 @@ export async function runScheduled(controller, env) {
         console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043F\u0440\u0435\u0434\u0432\u0430\u0440\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0433\u043E \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F:", error);
       }
     }
-    const due = await env.DB.prepare(
-      "SELECT r.id, r.telegram_id, r.vehicle_id, r.title, r.reminder_date, COALESCE(p.language, 'ru') AS language FROM reminders r JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = r.telegram_id WHERE r.reminder_date = ? AND r.notified_on_day = 0"
-    ).bind(today).all();
-    for (const item of due.results || []) {
+    const due = await listRemindersToday(env.DB, today);
+    for (const item of due) {
       try {
         await sendReminder(
           item,
