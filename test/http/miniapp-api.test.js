@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { handleMiniAppApi } from "../../src/http/miniapp-api.js";
 
 const origin = "https://mini.example";
@@ -61,4 +62,56 @@ test("Mini App API rejects invalid Telegram signatures as unauthorized", async (
   });
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { ok: false, error: "Invalid Telegram Mini App initData" });
+});
+
+test("Mini App API derives the account owner only from verified Telegram initData", async () => {
+  const token = "123456:API_TEST_TOKEN";
+  const now = Math.floor(Date.now() / 1000);
+  const fields = {
+    auth_date: String(now),
+    user: JSON.stringify({ id: 987654321, first_name: "Mini App Test" })
+  };
+  const encoder = new TextEncoder();
+  const check = Object.entries(fields)
+    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\\n");
+  const firstKey = await webcrypto.subtle.importKey(
+    "raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const secret = await webcrypto.subtle.sign("HMAC", firstKey, encoder.encode(token));
+  const secondKey = await webcrypto.subtle.importKey(
+    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const digest = new Uint8Array(await webcrypto.subtle.sign("HMAC", secondKey, encoder.encode(check)));
+  const hash = Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
+  const initData = new URLSearchParams({ ...fields, hash }).toString();
+  let values;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          values = args;
+          return { async run() { return { success: true }; } };
+        }
+      };
+    }
+  };
+  const request = new Request("https://worker.example/api/v1/me/language", {
+    method: "PATCH",
+    headers: {
+      Origin: origin,
+      Authorization: `tma ${initData}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ language: "kk" })
+  });
+  const response = await handleMiniAppApi(request, {
+    MINI_APP_ORIGIN: origin,
+    BOT_TOKEN: token,
+    DB: db
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(values, ["987654321", "kk"]);
+  assert.deepEqual(await response.json(), { ok: true, data: { updated: true } });
 });
