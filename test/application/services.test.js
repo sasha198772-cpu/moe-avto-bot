@@ -13,10 +13,10 @@ import * as updates from "../../src/application/telegram-update-service.js";
 test("application services expose the feature operations used by Telegram and future API adapters", () => {
   const required = [
     [vehicles, ["getActiveVehicle","listVehiclesForUser","setActiveVehicleForUser","createVehicleForUser","updateVehicleForUser","deleteVehicleAndRelatedRecords","saveVehiclePhotoForOwner"]],
-    [expenses, ["listExpensesForEdit","listExpenseHistory","getExpenseTotals","createExpense","updateExpenseForOwnerAndVehicle","deleteExpenseForOwnerAndVehicle"]],
-    [maintenance, ["getLatestMaintenanceForVehicle","listMaintenanceHistory","getMaintenanceTotals","createMaintenanceRecord"]],
-    [reminders, ["listUpcomingReminders","createReminder"]],
-    [documents, ["listDocumentsForVehicle","getDocumentForOwnerAndVehicle","getDocumentHistoryForOwnerAndVehicle","createDocument","updateDocumentWithHistory","deleteDocumentWithHistory"]],
+    [expenses, ["listExpensesForEdit","listExpenseHistory","getExpenseTotals","createExpenseForUser","updateExpenseForUser","updateExpenseForOwnerAndVehicle","deleteExpenseForOwnerAndVehicle"]],
+    [maintenance, ["getLatestMaintenanceForVehicle","listMaintenanceHistory","getMaintenanceTotals","createMaintenanceRecordForUser","createMaintenanceRecord"]],
+    [reminders, ["listUpcomingReminders","createReminderForUser","createReminder"]],
+    [documents, ["listDocumentsForVehicle","getDocumentForOwnerAndVehicle","getDocumentHistoryForOwnerAndVehicle","createDocumentForUser","updateDocumentForUser","createDocument","updateDocumentWithHistory","deleteDocumentWithHistory"]],
     [support, ["listOpenTicketsForUser","createSupportTicket","getOpenTicketForUser","addUserMessageToSupportTicket"]],
     [users, ["getUserLanguage","setUserLanguage","getUserProfileData","saveUserState","getUserState","clearUserState"]],
     [account, ["deleteAccountData"]],
