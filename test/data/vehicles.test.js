@@ -80,3 +80,97 @@ test("setActiveVehicleForUser propagates database errors", async () => {
   const db = { prepare: () => ({ bind: () => ({ async first() { throw expected; } }) }) };
   await assert.rejects(setActiveVehicleForUser(db, "telegram-123", 7), (error) => error === expected);
 });
+
+
+test("vehicle detail and deletion lookups are owner-scoped", async () => {
+  const expected = { id: 7, brand: "Mitsubishi" };
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      const call = { sql };
+      calls.push(call);
+      return { bind(...values) { call.values = values; return { async first() { return expected; } }; } };
+    }
+  };
+
+  assert.equal(await getVehicleCardForUser(db, 7, "owner-1"), expected);
+  assert.equal(await getVehicleForDeletion(db, 7, "owner-1"), expected);
+  assert.equal(calls[0].values[0], 7);
+  assert.equal(calls[0].values[1], "owner-1");
+  assert.equal(calls[1].values[0], 7);
+  assert.equal(calls[1].values[1], "owner-1");
+  assert.match(calls[0].sql, /WHERE id = \? AND telegram_id = \?/);
+  assert.match(calls[1].sql, /WHERE id = \? AND telegram_id = \?/);
+});
+
+test("mileage and oil operations retain owner filters and exact bindings", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      const call = { sql };
+      calls.push(call);
+      return { bind(...values) {
+        call.values = values;
+        return {
+          async run() { return { success: true }; },
+          async first() { return { oil_change_mileage: 1000, oil_change_interval_km: 5000, oil_change_notified: 0 }; }
+        };
+      } };
+    }
+  };
+
+  await updateVehicleMileage(db, 320000, 7, "owner-1");
+  await getOilChangeSettings(db, 7, "owner-1");
+  await markOilChangeNotified(db, 7, "owner-1");
+  await updateLastOilChangeMileage(db, 319000, 7, "owner-1");
+  await updateOilChangeInterval(db, 8000, 7, "owner-1");
+
+  assert.deepEqual(calls.map(call => call.values), [
+    [320000, 7, "owner-1"],
+    [7, "owner-1"],
+    [7, "owner-1"],
+    [319000, 7, "owner-1"],
+    [8000, 7, "owner-1"]
+  ]);
+  for (const call of calls) assert.match(call.sql, /WHERE id = \? AND telegram_id = \?/);
+});
+
+test("createVehicleForUser inserts vehicle and activates the returned ID", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      const call = { sql };
+      calls.push(call);
+      return { bind(...values) {
+        call.values = values;
+        return { async run() {
+          return calls.length === 1 ? { meta: { last_row_id: 42 } } : { success: true };
+        } };
+      } };
+    }
+  };
+  const vehicle = { brand: "Mitsubishi", model: "Pajero", year: 1996, engine: "Diesel", engine_volume: 2.8, mileage: 319740, vin: "FRAME-123" };
+  const result = await createVehicleForUser(db, "owner-1", vehicle);
+
+  assert.equal(result.vehicleId, 42);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].values, ["owner-1", "Mitsubishi", "Pajero", 1996, "Diesel", 2.8, 319740, "FRAME-123"]);
+  assert.deepEqual(calls[1].values, ["owner-1", 42]);
+});
+
+test("createVehicleForUser does not activate a vehicle when D1 returns no inserted ID", async () => {
+  let calls = 0;
+  const db = { prepare: () => ({ bind: () => ({ async run() { calls++; return { meta: {} }; } }) }) };
+  const result = await createVehicleForUser(db, "owner-1", {});
+  assert.equal(result.vehicleId, undefined);
+  assert.equal(calls, 1);
+});
+
+test("updateVehicleForUser includes both vehicle ID and owner ID", async () => {
+  let captured;
+  const db = { prepare(sql) { return { bind(...values) { captured = { sql, values }; return { async run() { return { meta: { changes: 1 } }; } }; } }; } };
+  const vehicle = { brand: "Mitsubishi", model: "Pajero", year: 1996, engine: "Diesel", engine_volume: 2.8, mileage: 319740, vin: "FRAME-123" };
+  await updateVehicleForUser(db, "owner-1", 42, vehicle);
+  assert.deepEqual(captured.values, ["Mitsubishi", "Pajero", 1996, "Diesel", 2.8, 319740, "FRAME-123", 42, "owner-1"]);
+  assert.match(captured.sql, /WHERE id = \? AND telegram_id = \?/);
+});
