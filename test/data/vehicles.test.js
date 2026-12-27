@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listVehiclesForUser, setActiveVehicleForUser } from "../../src/data/vehicles.js";
+import { listVehiclesForUser, setActiveVehicleForUser, getVehicleCardForUser, getVehicleForDeletion, updateVehicleMileage, getOilChangeSettings, markOilChangeNotified, updateLastOilChangeMileage, updateOilChangeInterval, createVehicleForUser, updateVehicleForUser } from "../../src/data/vehicles.js";
 
 test("listVehiclesForUser returns only rows from the requested owner query", async () => {
   const rows = [{ id: 1, brand: "Mitsubishi", model: "Pajero" }];
