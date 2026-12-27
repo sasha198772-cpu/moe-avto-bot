@@ -1,3 +1,4 @@
+import { handleMiniAppApi } from "./src/http/miniapp-api.js";
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { escapeHtml } from "./src/telegram/escape-html.js";
@@ -21,6 +22,10 @@ var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
 var worker_default = {
   async fetch(request, env) {
+    const requestPath = new URL(request.url).pathname;
+    if (requestPath === "/api/v1" || requestPath.startsWith("/api/v1/")) {
+      return handleMiniAppApi(request, env);
+    }
     if (request.method === "GET") {
       return new Response("\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442!");
     }
