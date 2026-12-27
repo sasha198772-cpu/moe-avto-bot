@@ -1455,7 +1455,7 @@ var worker_default = {
               keyboard = remindersKeyboard;
             } else {
               const parsedDate = parseDayMonthYear(text);
-              const isoDate = parsedDate.isoDate;
+              const isoDate = parsedDate && parsedDate.isoDate;
               const today = getKazakhstanToday();
               if (!parsedDate) {
                 reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043D\u043E\u0432\u0430.";
@@ -1559,7 +1559,7 @@ var worker_default = {
                 reply = locale === "kk" ? "Күнді КК.АА.ЖЖЖЖ форматында енгізіңіз немесе «мерзімсіз» деп жазыңыз." : locale === "en" ? "Enter DD.MM.YYYY or write “no expiry”." : "Укажи дату в формате ДД.ММ.ГГГГ или напиши «без срока».";
               } else {
                 const parsedDate = parseDayMonthYear(text);
-                const isoDate = parsedDate.isoDate;
+                const isoDate = parsedDate && parsedDate.isoDate;
                 const today = getKazakhstanToday();
                 if (!parsedDate || isoDate < today) {
                   reply = locale === "kk" ? "Күн дұрыс емес немесе өтіп кеткен. Қайта енгізіңіз." : locale === "en" ? "The date is invalid or in the past. Please try again." : "Дата неверная или уже прошла. Попробуй ещё раз.";
@@ -1634,7 +1634,7 @@ var worker_default = {
                 keyboard = documentsKeyboard;
               } else {
                 const parsedDate = parseDayMonthYear(text);
-                const isoDate = parsedDate.isoDate;
+                const isoDate = parsedDate && parsedDate.isoDate;
                 const today = getKazakhstanToday();
                 if (!parsedDate) {
                   reply = "\u0422\u0430\u043A\u043E\u0439 \u0434\u0430\u0442\u044B \u043D\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0435\u0451 \u0438 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043D\u043E\u0432\u0430.";
