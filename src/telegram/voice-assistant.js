@@ -521,6 +521,16 @@ export async function buildVoiceAssistantResponse({
       keyboard: keyboards.main
     };
   }
+  if (command?.status === "ready" && command.intent === "set_language") {
+    return {
+      reply: locale === "kk"
+        ? "✅ Интерфейс тілі қазақшаға ауыстырылды."
+        : locale === "en"
+          ? "✅ The interface language has been changed to English."
+          : "✅ Язык интерфейса переключён на русский.",
+      keyboard: keyboards.main
+    };
+  }
   if (!command) return null;
 
   if (command.status === "needs_confirmation") {
