@@ -93,6 +93,34 @@ test("does not mistake a numeric thousands phrase for its multiplier-free number
   assert.equal(parseVoiceCommand("Expense 2 million fuel").data.amount, 2000000);
 });
 
+test("parses yesterday, day-before-yesterday and explicit expense dates", () => {
+  const yesterday = parseVoiceCommand("Вчера потратил 15 тысяч на бензин", "ru", "2026-12-28");
+  assert.equal(yesterday.status, "needs_confirmation");
+  assert.equal(yesterday.data.amount, 15000);
+  assert.equal(yesterday.data.expense_date, "27.12.2026");
+
+  const dayBefore = parseVoiceCommand("Позавчера оплатил 5000 бензин", "ru", "2026-12-28");
+  assert.equal(dayBefore.data.expense_date, "26.12.2026");
+
+  const explicit = parseVoiceCommand("Потратил 15000 бензин 25.12.2026", "ru", "2026-12-28");
+  assert.equal(explicit.status, "needs_confirmation");
+  assert.equal(explicit.data.amount, 15000);
+  assert.equal(explicit.data.expense_date, "25.12.2026");
+});
+
+test("asks for clarification instead of guessing vague expense dates", () => {
+  const result = parseVoiceCommand("На прошлой неделе потратил 5000 бензин", "ru", "2026-12-28");
+  assert.equal(result.status, "needs_clarification");
+  assert.ok(result.missing.includes("date"));
+  assert.equal(result.data.expense_date, undefined);
+});
+
+test("does not mistake an explicit date for the expense amount", () => {
+  const result = parseVoiceCommand("Расход 25.12.2026 15000 бензин", "ru", "2026-12-28");
+  assert.equal(result.data.amount, 15000);
+  assert.equal(result.data.expense_date, "25.12.2026");
+});
+
 test("parses Kazakh spoken mileage", () => {
   const result = parseVoiceCommand("Жүріс үш жүз жиырма мың");
   assert.equal(result.intent, "update_mileage");
