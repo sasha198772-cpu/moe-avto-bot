@@ -1241,6 +1241,27 @@ var worker_default = {
                 await updateCurrentMileageForUser(env.DB, mileage, activeVehicleId, userId);
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "✅ Ағымдағы жүріс жаңартылды: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Current mileage updated: " + mileage.toLocaleString("en-US") + " km." : "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.";
+                const oil = await getOilChangeSettings(env.DB, activeVehicleId, userId);
+                if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
+                  const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
+                  if (mileage >= nextOilMileage - 500 && Number(oil.oil_change_notified) === 0) {
+                    const notice = (locale === "kk" ? "🛢️ Май ауыстыру уақыты жақындады!" : locale === "en" ? "🛢️ Oil change is coming up!" : "🛢️ Скоро замена масла!") +
+                      "\n\n" + (locale === "kk" ? "Ағымдағы жүріс: " : locale === "en" ? "Current mileage: " : "Текущий пробег: ") + mileage.toLocaleString("ru-RU") + " км\n" +
+                      (locale === "kk" ? "Келесі ауыстыру: " : locale === "en" ? "Next change: " : "Следующая замена: ") + nextOilMileage.toLocaleString("ru-RU") + " км.\n" +
+                      (locale === "kk" ? "Май ауыстыруды жоспарлаңыз." : locale === "en" ? "Please plan the oil change." : "Пора запланировать замену масла.");
+                    try {
+                      const sent = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: chatId, text: notice });
+                      const sentResult = await sent.json();
+                      if (sent.ok && sentResult.ok) {
+                        await markOilChangeNotified(env.DB, activeVehicleId, userId);
+                      } else {
+                        console.warn("Не удалось отправить уведомление о замене масла:", sentResult.description || sent.status);
+                      }
+                    } catch (notificationError) {
+                      console.warn("Не удалось отправить уведомление о замене масла:", notificationError instanceof Error ? notificationError.name : "unknown error");
+                    }
+                  }
+                }
               }
               keyboard = mainKeyboard;
             } else {
