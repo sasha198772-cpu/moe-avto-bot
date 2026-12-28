@@ -51,6 +51,38 @@ export async function prepareVoiceMessage({
   let lockUserId = null;
   let lockToken = null;
 
+  const forwardedVoice = Boolean(message?.voice && (
+    message.forward_origin ||
+    message.forward_from ||
+    message.forward_from_chat ||
+    message.forward_sender_name ||
+    message.forward_date ||
+    message.forward_signature ||
+    message.is_automatic_forward
+  ));
+  if (forwardedVoice) {
+    return {
+      rawText: "",
+      voiceTranscript: null,
+      voiceInputError: locale === "kk"
+        ? "Қайта жіберілген дауыстық хабарламалар командалар үшін қабылданбайды. Дауысты өзіңіз тікелей жазыңыз."
+        : locale === "en"
+          ? "Forwarded voice messages cannot be used as commands. Please record and send your own voice message directly."
+          : "Пересланные голосовые сообщения нельзя использовать как команды. Запиши и отправь своё голосовое напрямую.",
+      voiceReviewStarted: false,
+      voiceReviewPrompt: false,
+      voiceReviewCancelled: false,
+      voiceReviewNeedsCorrectionText: false,
+      voiceBusy: false,
+      voiceDuplicate: false,
+      voiceOperationKey: null,
+      voiceReviewTranscript: null,
+      voiceConversationState: null,
+      lockUserId: null,
+      lockToken: null
+    };
+  }
+
   if (!message?.voice) {
     voiceBusy = await hasActiveVoiceProcessingLock(db, telegramId);
   } else {
