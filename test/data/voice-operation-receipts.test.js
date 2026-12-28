@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   isVoiceOperationApplied,
+  markVoiceInputAccepted,
+  releaseVoiceInputReceipt,
   createVoiceExpenseOnce,
   updateVoiceMileageOnce
 } from "../../src/data/voice-operation-receipts.js";
@@ -17,7 +19,9 @@ function mockBatchDb(results = []) {
         bind(...values) {
           call.values = values;
           return call;
-        }
+        },
+        async first() { return null; },
+        async run() { return { success: true }; }
       };
     },
     async batch(statements) {
@@ -40,27 +44,40 @@ test("applied voice operation lookup is scoped to the owner, key and retention w
   assert.deepEqual(captured.values, ["123", "voice-file-abc"]);
 });
 
-test("voice expense write uses an atomic receipt-gated insert", async () => {
-  const db = mockBatchDb([{}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }]);
+test("accepted voice input can be marked and later released when the user cancels", async () => {
+  const db = mockBatchDb();
+  await markVoiceInputAccepted(db, "123", "voice-file-abc");
+  await releaseVoiceInputReceipt(db, "123", "voice-file-abc");
+  assert.match(db.calls[0].sql, /VALUES \(\?, \?, 'input', NULL, 'applied'\)/);
+  assert.deepEqual(db.calls[0].values, ["123", "voice-file-abc"]);
+  assert.match(db.calls[1].sql, /operation_type = 'input' AND status = 'applied'/);
+  assert.deepEqual(db.calls[1].values, ["123", "voice-file-abc"]);
+});
+
+test("voice expense write converts accepted input receipt and inserts atomically", async () => {
+  const db = mockBatchDb([{}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }]);
   const result = await createVoiceExpenseOnce(db, "123", 7, {
     category: "Fuel", expense_date: "29.12.2026", amount: 15000, notes: ""
   }, "voice-file-abc", 901);
   assert.equal(result.applied, true);
   const batch = db.calls.at(-1).batch;
-  assert.equal(batch.length, 4);
+  assert.equal(batch.length, 5);
   assert.match(batch[1].sql, /INSERT OR IGNORE INTO voice_operation_receipts/);
-  assert.match(batch[2].sql, /INSERT OR IGNORE INTO expenses/);
-  assert.match(batch[2].sql, /EXISTS \(SELECT 1 FROM voice_operation_receipts/);
-  assert.match(batch[3].sql, /status = 'applied'.*EXISTS/);
-  assert.deepEqual(batch[2].values, ["123", 7, "Fuel", "29.12.2026", 15000, "", 901, "123", "voice-file-abc"]);
+  assert.match(batch[2].sql, /operation_type = 'input'/);
+  assert.match(batch[3].sql, /INSERT OR IGNORE INTO expenses/);
+  assert.match(batch[3].sql, /EXISTS \(SELECT 1 FROM voice_operation_receipts/);
+  assert.match(batch[4].sql, /status = 'applied'.*EXISTS/);
+  assert.deepEqual(batch[3].values, ["123", 7, "Fuel", "29.12.2026", 15000, "", 901, "123", "voice-file-abc"]);
 });
 
-test("voice mileage write is receipt-gated and duplicate batches report no application", async () => {
-  const db = mockBatchDb([{}, {}, { meta: { changes: 0 } }, { meta: { changes: 0 } }]);
+test("voice mileage write converts accepted input receipt and suppresses an applied duplicate", async () => {
+  const db = mockBatchDb([{}, {}, {}, { meta: { changes: 0 } }, { meta: { changes: 0 } }]);
   const result = await updateVoiceMileageOnce(db, "123", 7, 320000, "voice-file-abc");
   assert.equal(result.applied, false);
   const batch = db.calls.at(-1).batch;
-  assert.match(batch[2].sql, /UPDATE vehicles SET mileage/);
-  assert.match(batch[2].sql, /EXISTS \(SELECT 1 FROM voice_operation_receipts/);
-  assert.deepEqual(batch[2].values, [320000, 7, "123", "123", "voice-file-abc"]);
+  assert.equal(batch.length, 5);
+  assert.match(batch[2].sql, /operation_type = 'input'/);
+  assert.match(batch[3].sql, /UPDATE vehicles SET mileage/);
+  assert.match(batch[3].sql, /EXISTS \(SELECT 1 FROM voice_operation_receipts/);
+  assert.deepEqual(batch[3].values, [320000, 7, "123", "123", "voice-file-abc"]);
 });
