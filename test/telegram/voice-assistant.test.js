@@ -4,7 +4,8 @@ import {
   prepareVoiceMessage,
   parseVoiceAssistantCommand,
   handleVoiceAssistantConfirmation,
-  buildVoiceAssistantResponse
+  buildVoiceAssistantResponse,
+  handleVoiceCorrectionOffer
 } from "../../src/telegram/voice-assistant.js";
 
 function createDb({ review = null, applied = null, userState = null } = {}) {
@@ -392,4 +393,44 @@ test("voice command parsing stays behind the coordinator boundary", () => {
   assert.equal(parseVoiceAssistantCommand(null, "ru"), null);
   assert.equal(parseVoiceAssistantCommand("Пробег 320000", "ru", true), null);
   assert.equal(parseVoiceAssistantCommand("Пробег 320000", "ru").intent, "update_mileage");
+});
+
+ 
+test("corrected transcript proposes saving only a single changed word", async () => {
+  const db = createDb({ review: {
+    transcript: "Добавь расход 5000 gazo",
+    awaiting_correction: 1,
+    voice_file_unique_id: "voice-correction-1"
+  } });
+  const result = await prepareVoiceMessage({
+    db, telegramId: "123", updateId: 901,
+    message: { text: "Добавь расход 5000 бензин" }, locale: "ru"
+  });
+  assert.deepEqual(result.voiceCorrectionCandidate, { from_word: "gazo", to_word: "бензин" });
+  assert.equal(result.voiceTranscript, "Добавь расход 5000 бензин");
+});
+
+test("voice correction offer requires explicit Yes before saving", async () => {
+  const db = createDb();
+  const result = await handleVoiceCorrectionOffer({
+    db, telegramId: "123",
+    data: { from_word: "gazo", to_word: "бензин" },
+    text: "Да", locale: "ru",
+    keyboards: { main: "main", correctionOffer: "offer" }
+  });
+  assert.match(result.reply, /Правило сохранено/);
+  assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO voice_correction_dictionary")));
+  assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM user_states")));
+});
+
+test("declining a voice correction offer never writes a dictionary rule", async () => {
+  const db = createDb();
+  const result = await handleVoiceCorrectionOffer({
+    db, telegramId: "123",
+    data: { from_word: "gazo", to_word: "бензин" },
+    text: "Нет", locale: "ru",
+    keyboards: { main: "main", correctionOffer: "offer" }
+  });
+  assert.match(result.reply, /правило не сохранено/);
+  assert.equal(db.calls.some(call => call.sql.includes("INSERT INTO voice_correction_dictionary")), false);
 });
