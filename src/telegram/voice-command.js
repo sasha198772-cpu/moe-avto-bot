@@ -141,7 +141,7 @@ export function parseVoiceCommand(transcript, locale = "ru") {
     };
   }
 
-  if (hasAny(normalized, ["обслуживание", "ремонт", "замена масла", "заменил масло", "техобслуживание", "maintenance", "service"])) {
+  if (hasAny(normalized, ["обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло", "поменял масло", "техобслуживание", "maintenance", "service"])) {
     const serviceName = String(transcript).trim();
     return {
       intent: "add_maintenance",
