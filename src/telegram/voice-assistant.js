@@ -557,7 +557,7 @@ export async function buildVoiceAssistantResponse({
       keyboard: keyboards.main
     };
     const lines = rules.map((rule) => rule.id + ". «" + rule.from_word + "» → «" + rule.to_word + "»");
-    return { reply: (locale === "kk" ? "📖 Дауыстық түзетулер:\\n\\n" : locale === "en" ? "📖 Voice corrections:\\n\\n" : "📖 Словарь исправлений:\\n\\n") + lines.join("\\n") + (locale === "en" ? "\\n\\nDelete: “Delete correction 2”." : locale === "kk" ? "\\n\\nӨшіру: «Ережені өшір 2»." : "\\n\\nУдалить: «Удали правило 2»."),
+    return { reply: (locale === "kk" ? "📖 Дауыстық түзетулер:\n\n" : locale === "en" ? "📖 Voice corrections:\n\n" : "📖 Словарь исправлений:\n\n") + lines.join("\n") + (locale === "en" ? "\n\nDelete: “Delete correction 2”." : locale === "kk" ? "\n\nӨшіру: «Ережені өшір 2»." : "\n\nУдалить: «Удали правило 2»."),
       keyboard: keyboards.main
     };
   }
