@@ -89,3 +89,10 @@
 - Temporary transcript-review text expires after 10 minutes. Expired review text is deleted when the user next opens the voice inbox and is not passed to the command parser.
 - Speech-recognition and Telegram download errors are presented in the user's interface language (Russian, Kazakh or English), without exposing internal error details.
 - Expense amounts support common shorthand such as "15к", "15 тысяч", "15 тыс", "15 мың" and "15 thousand"; these are normalized before the confirmation card is built.
+
+
+## Language and date handling
+
+- A clear spoken target language (Russian, Kazakh or English) is applied immediately without an extra confirmation; a generic “change language” request still opens the existing language-selection menu.
+- Voice expense proposals understand today/yesterday/day-before-yesterday in Russian, Kazakh and English, plus explicit DD.MM.YYYY-style dates. The resolved date is displayed on the confirmation card and preserved through the final write.
+- Vague periods such as “last week” are not guessed; the assistant asks the user to repeat the command with a specific date.
