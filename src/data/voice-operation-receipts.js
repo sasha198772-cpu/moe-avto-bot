@@ -85,3 +85,10 @@ export async function updateVoiceMileageOnce(db, telegramId, vehicleId, mileage,
   }
   return { applied: false, reason: "not_applied" };
 }
+
+/** Physically remove duplicate-protection identifiers after the 30-day retention window. */
+export async function cleanupExpiredVoiceOperationReceipts(db) {
+  return db.prepare(
+    "DELETE FROM voice_operation_receipts WHERE created_at < datetime('now', '-30 days')"
+  ).run();
+}
