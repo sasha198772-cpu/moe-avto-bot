@@ -18,6 +18,7 @@ function mockBatchDb(results = []) {
       return {
         bind(...values) {
           call.values = values;
+          call.run = async () => ({ success: true });
           return call;
         },
         async first() { return null; },
