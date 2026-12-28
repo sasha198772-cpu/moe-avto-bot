@@ -108,15 +108,7 @@ var worker_default = {
       let {
         rawText,
         voiceTranscript,
-        voiceInputError,
-        voiceReviewStarted,
-        voiceReviewPrompt,
-        voiceReviewCancelled,
-        voiceReviewNeedsCorrectionText,
-        voiceBusy,
-        voiceDuplicate,
         voiceOperationKey,
-        voiceReviewTranscript,
         voiceConversationState
       } = voiceContext;
       voiceLockUserId = voiceContext.lockUserId;
