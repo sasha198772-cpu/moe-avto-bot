@@ -13,7 +13,7 @@ export async function createVoiceExpenseOnceForUser(db, telegramId, vehicleId, e
   if (!expense || typeof expense.category !== "string" || !expense.category.trim()) {
     throw new TypeError("Expense category is required");
   }
-  if (typeof expense.expense_date !== "string" || !/^\d{2}\.\d{2}\.\d{4}$/.test(expense.expense_date)) {
+  if (!parseDayMonthYear(expense.expense_date)) {
     throw new RangeError("Expense date must use DD.MM.YYYY");
   }
   if (!Number.isSafeInteger(Number(expense.amount)) || Number(expense.amount) <= 0) {
