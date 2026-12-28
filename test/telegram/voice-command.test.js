@@ -71,6 +71,28 @@ test("parses Russian spoken amounts", () => {
   assert.equal(result.status, "needs_confirmation");
 });
 
+test("parses numeric shorthand for thousands in Russian, Kazakh and English", () => {
+  for (const phrase of [
+    "Расход 15к на бензин",
+    "Потратил 15 тысяч на бензин",
+    "Расход 15 тыс бензин",
+    "Жанармайға 15 мың төледім",
+    "Paid 15k for gas",
+    "Spent 15 thousand on gasoline"
+  ]) {
+    const result = parseVoiceCommand(phrase);
+    assert.equal(result.intent, "add_expense", phrase);
+    assert.equal(result.status, "needs_confirmation", phrase);
+    assert.equal(result.data.amount, 15000, phrase);
+    assert.equal(result.data.category, "fuel", phrase);
+  }
+});
+
+test("does not mistake a numeric thousands phrase for its multiplier-free number", () => {
+  assert.equal(parseVoiceCommand("Расход 15 тысяч бензин").data.amount, 15000);
+  assert.equal(parseVoiceCommand("Expense 2 million fuel").data.amount, 2000000);
+});
+
 test("parses Kazakh spoken mileage", () => {
   const result = parseVoiceCommand("Жүріс үш жүз жиырма мың");
   assert.equal(result.intent, "update_mileage");
