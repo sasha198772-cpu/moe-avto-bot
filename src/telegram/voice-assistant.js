@@ -344,9 +344,15 @@ export async function handleVoiceAssistantConfirmation({
     const operationKey = data.operation_key || ("telegram-update-" + updateId);
     const writeResult = await updateMileage(db, telegramId, vehicleId, mileage, operationKey);
     await clearUserState(db, telegramId);
-    let reply = !writeResult.applied
-      ? (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама өзгеріс жасалмады." : locale === "en" ? "This voice command was already applied. No duplicate mileage update was made." : "Эта голосовая команда уже была выполнена. Повторное обновление пробега не выполнялось.")
-      : (locale === "kk" ? "✅ Ағымдағы жүріс жаңартылды: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Current mileage updated: " + mileage.toLocaleString("en-US") + " km." : "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.");
+    let reply = writeResult.reason === "lower_than_current"
+      ? (locale === "kk"
+        ? "⚠️ Жаңа жүріс мәні ағымдағы көрсеткіштен төмен (" + Number(writeResult.currentMileage).toLocaleString("ru-RU") + " км). Деректер өзгертілмеді. Одометр көрсеткішін тексеріп, дұрыс мәнді енгізіңіз."
+        : locale === "en"
+          ? "⚠️ The new mileage is lower than the current reading (" + Number(writeResult.currentMileage).toLocaleString("en-US") + " km). Nothing was changed. Please check the odometer and enter the correct reading."
+          : "⚠️ Новый пробег меньше текущего показания (" + Number(writeResult.currentMileage).toLocaleString("ru-RU") + " км). Данные не изменены. Проверь показание одометра и введи правильное значение.")
+      : !writeResult.applied
+        ? (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама өзгеріс жасалмады." : locale === "en" ? "This voice command was already applied. No duplicate mileage update was made." : "Эта голосовая команда уже была выполнена. Повторное обновление пробега не выполнялось.")
+        : (locale === "kk" ? "✅ Ағымдағы жүріс жаңартылды: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Current mileage updated: " + mileage.toLocaleString("en-US") + " km." : "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.");
 
     const oil = writeResult.applied ? await getOilSettings(db, vehicleId, telegramId) : null;
     if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
