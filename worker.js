@@ -11,6 +11,7 @@ import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
 import { transcribeTelegramVoice } from "./src/telegram/voice-input.js";
 import { parseVoiceCommand } from "./src/telegram/voice-command.js";
+import { getVoiceTranscriptReview, saveVoiceTranscriptReview, setVoiceTranscriptReviewCorrection, clearVoiceTranscriptReview } from "./src/data/voice-transcript-reviews.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -98,20 +99,60 @@ var worker_default = {
       let rawText = (message.text || "").trim();
       let voiceTranscript = null;
       let voiceInputError = null;
-      const voiceConversationState = message.voice ? await getUserState(env.DB, userId) : null;
+      let voiceReviewStarted = false;
+      let voiceReviewPrompt = false;
+      let voiceReviewCancelled = false;
+      let voiceReviewNeedsCorrectionText = false;
+      let voiceConversationState = message.voice ? await getUserState(env.DB, userId) : null;
+      const pendingVoiceReview = await getVoiceTranscriptReview(env.DB, userId);
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
       if (message.voice) {
-        try {
-          voiceTranscript = await transcribeTelegramVoice({
-            botToken: env.BOT_TOKEN,
-            voice: message.voice,
-            ai: env.AI,
-            language: locale
-          });
+        if (pendingVoiceReview) {
+          voiceReviewPrompt = true;
+          voiceReviewNeedsCorrectionText = Boolean(pendingVoiceReview.awaiting_correction);
+          rawText = "";
+        } else {
+          try {
+            const transcript = await transcribeTelegramVoice({
+              botToken: env.BOT_TOKEN,
+              voice: message.voice,
+              ai: env.AI,
+              language: locale
+            });
+            await saveVoiceTranscriptReview(env.DB, userId, transcript);
+            voiceReviewStarted = true;
+            rawText = "";
+          } catch (error) {
+            voiceInputError = error instanceof Error ? error.message : "Не удалось обработать голосовое сообщение.";
+            rawText = "";
+          }
+        }
+      } else if (pendingVoiceReview) {
+        const answer = rawText.trim().toLocaleLowerCase();
+        const continueLabels = ["продолжить", "жалғастыру", "continue"];
+        const editLabels = ["исправить", "түзету", "correct"];
+        const cancelLabels = ["отмена", "болдырмау", "cancel", "/cancel"];
+        if (continueLabels.includes(answer)) {
+          await clearVoiceTranscriptReview(env.DB, userId);
+          voiceTranscript = pendingVoiceReview.transcript;
           rawText = voiceTranscript;
-        } catch (error) {
-          voiceInputError = error instanceof Error ? error.message : "Не удалось обработать голосовое сообщение.";
+          voiceConversationState = await getUserState(env.DB, userId);
+        } else if (editLabels.includes(answer)) {
+          await setVoiceTranscriptReviewCorrection(env.DB, userId);
+          voiceReviewPrompt = true;
+          voiceReviewNeedsCorrectionText = true;
+          rawText = "";
+        } else if (cancelLabels.includes(answer)) {
+          await clearVoiceTranscriptReview(env.DB, userId);
+          voiceReviewCancelled = true;
+          rawText = "";
+        } else if (pendingVoiceReview.awaiting_correction) {
+          await clearVoiceTranscriptReview(env.DB, userId);
+          voiceTranscript = rawText;
+          voiceConversationState = await getUserState(env.DB, userId);
+        } else {
+          voiceReviewPrompt = true;
           rawText = "";
         }
       }
@@ -270,6 +311,14 @@ var worker_default = {
           [{ text: label("reminders") }, { text: label("documents") }],
           [{ text: label("mileage") }],
           [{ text: label("settings") }]
+        ],
+        resize_keyboard: true
+      };
+      const voiceReviewKeyboard = {
+        keyboard: [
+          [{ text: locale === "kk" ? "Жалғастыру" : locale === "en" ? "Continue" : "Продолжить" }],
+          [{ text: locale === "kk" ? "Түзету" : locale === "en" ? "Correct" : "Исправить" }],
+          [{ text: locale === "kk" ? "Болдырмау" : locale === "en" ? "Cancel" : "Отмена" }]
         ],
         resize_keyboard: true
       };
@@ -458,7 +507,22 @@ var worker_default = {
       let keyboard = mainKeyboard;
       let replyParseMode = null;
       let replyPhoto = null;
-      if (voiceInputError) {
+      if (voiceReviewStarted) {
+        reply = locale === "kk"
+          ? "🎙️ Танылған мәтін:\n\n«" + (await getVoiceTranscriptReview(env.DB, userId)).transcript + "»\n\nМәтінді тексеріңіз. Дұрыс болса — «Жалғастыру», түзету үшін — «Түзету», тоқтату үшін — «Болдырмау»."
+          : locale === "en"
+            ? "🎙️ Recognized text:\n\n“" + (await getVoiceTranscriptReview(env.DB, userId)).transcript + "”\n\nCheck the text. Choose “Continue” if it is correct, “Correct” to edit it, or “Cancel” to stop."
+            : "🎙️ Распознано:\n\n«" + (await getVoiceTranscriptReview(env.DB, userId)).transcript + "»\n\nПроверь текст. Если всё верно — «Продолжить», если нужно исправить — «Исправить», чтобы остановить — «Отмена».";
+        keyboard = voiceReviewKeyboard;
+      } else if (voiceReviewPrompt) {
+        reply = voiceReviewNeedsCorrectionText
+          ? (locale === "kk" ? "✍️ Дұрыс нұсқасын кәдімгі мәтінмен жіберіңіз. Дауыс хабарламасын қайта жазудың қажеті жоқ." : locale === "en" ? "✍️ Send the corrected wording as a normal text message. You don't need to record another voice note." : "✍️ Отправь правильную формулировку обычным текстовым сообщением. Записывать голосовое заново не нужно.")
+          : (locale === "kk" ? "Алдымен танылған мәтінді тексеріңіз: «Жалғастыру», «Түзету» немесе «Болдырмау» батырмасын басыңыз." : locale === "en" ? "Please review the recognized text first: choose “Continue”, “Correct”, or “Cancel”." : "Сначала проверь распознанный текст: нажми «Продолжить», «Исправить» или «Отмена».");
+        keyboard = voiceReviewKeyboard;
+      } else if (voiceReviewCancelled) {
+        reply = locale === "kk" ? "Дауыс командасы тоқтатылды. Ештеңе өзгертілген жоқ." : locale === "en" ? "Voice command cancelled. Nothing was changed." : "Голосовая команда отменена. Ничего не изменено.";
+        keyboard = mainKeyboard;
+      } else if (voiceInputError) {
         reply = voiceInputError;
         keyboard = mainKeyboard;
       } else if (text === canonicalByAction.voice_input) {
