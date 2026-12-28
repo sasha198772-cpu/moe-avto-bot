@@ -47,7 +47,12 @@ export async function transcribeTelegramVoice({
   }
 
   const telegramApi = "https://api.telegram.org/bot" + botToken;
-  const fileInfoResponse = await fetchImplementation(telegramApi + "/getFile?file_id=" + encodeURIComponent(voice.file_id));
+  let fileInfoResponse;
+  try {
+    fileInfoResponse = await fetchImplementation(telegramApi + "/getFile?file_id=" + encodeURIComponent(voice.file_id));
+  } catch {
+    throw new VoiceInputError("TELEGRAM_FILE_INFO", "Не удалось получить голосовое сообщение из Telegram.");
+  }
 
   if (!fileInfoResponse.ok) {
     throw new VoiceInputError("TELEGRAM_FILE_INFO", "Не удалось получить голосовое сообщение из Telegram.");
@@ -59,12 +64,22 @@ export async function transcribeTelegramVoice({
     throw new VoiceInputError("TELEGRAM_FILE_INFO", "Telegram не вернул файл голосового сообщения.");
   }
 
-  const audioResponse = await fetchImplementation(telegramApi + "/file/" + filePath);
+  let audioResponse;
+  try {
+    audioResponse = await fetchImplementation(telegramApi + "/file/" + filePath);
+  } catch {
+    throw new VoiceInputError("TELEGRAM_DOWNLOAD", "Не удалось скачать голосовое сообщение.");
+  }
   if (!audioResponse.ok) {
     throw new VoiceInputError("TELEGRAM_DOWNLOAD", "Не удалось скачать голосовое сообщение.");
   }
 
-  const audio = await audioResponse.arrayBuffer();
+  let audio;
+  try {
+    audio = await audioResponse.arrayBuffer();
+  } catch {
+    throw new VoiceInputError("TELEGRAM_DOWNLOAD", "Не удалось прочитать голосовое сообщение.");
+  }
   if (!audio.byteLength || audio.byteLength > MAX_VOICE_BYTES) {
     throw new VoiceInputError("INVALID_AUDIO_SIZE", "Не удалось обработать аудиофайл. Попробуйте записать короче.");
   }
@@ -77,7 +92,7 @@ export async function transcribeTelegramVoice({
       ...(language ? { language } : {})
     });
   } catch (error) {
-    console.error("Workers AI voice transcription failed:", error);
+    console.error("Workers AI voice transcription failed:", error instanceof Error ? error.name : "unknown error");
     throw new VoiceInputError("TRANSCRIPTION_FAILED", "Не получилось распознать речь. Попробуйте ещё раз или напишите текстом.");
   }
 
