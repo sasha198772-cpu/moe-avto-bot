@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseVoiceCommand } from "../../src/telegram/voice-command.js";
+
+test("parses a complete fuel expense but does not execute it", () => {
+  assert.deepEqual(parseVoiceCommand("Добавь расход 5000 бензин"), {
+    intent: "add_expense",
+    status: "needs_confirmation",
+    confidence: 0.85,
+    data: { amount: 5000, category: "fuel" },
+    missing: []
+  });
+});
+
+test("asks for missing expense amount and category", () => {
+  const result = parseVoiceCommand("Добавь расход");
+  assert.equal(result.intent, "add_expense");
+  assert.equal(result.status, "needs_clarification");
+  assert.deepEqual(result.missing, ["amount", "category"]);
+});
+
+test("parses mileage as a confirmation proposal", () => {
+  const result = parseVoiceCommand("Пробег 319 740 километров");
+  assert.equal(result.intent, "update_mileage");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.mileage, 319740);
+});
+
+test("does not accept voice vehicle registration", () => {
+  assert.equal(parseVoiceCommand("Добавь автомобиль Mitsubishi Pajero").status, "unsupported_voice");
+});
+
+test("routes destructive requests to the manual flow", () => {
+  assert.equal(parseVoiceCommand("Удали все данные").status, "requires_manual_flow");
+});
+
+test("recognizes read-only document and expense queries", () => {
+  assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
+  assert.equal(parseVoiceCommand("Итоги расходов").intent, "expense_totals");
+});
+
+test("unknown speech remains unrecognized", () => {
+  assert.equal(parseVoiceCommand("Привет как погода").status, "unrecognized");
+});
