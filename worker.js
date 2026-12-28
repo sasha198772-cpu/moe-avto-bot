@@ -12,6 +12,7 @@ import { requestTelegramApi } from "./src/telegram/api.js";
 import { transcribeTelegramVoice } from "./src/telegram/voice-input.js";
 import { parseVoiceCommand } from "./src/telegram/voice-command.js";
 import { getVoiceTranscriptReview, saveVoiceTranscriptReview, setVoiceTranscriptReviewCorrection, clearVoiceTranscriptReview } from "./src/data/voice-transcript-reviews.js";
+import { hasAppliedVoiceOperationForUser, createVoiceExpenseOnceForUser, updateVoiceMileageOnceForUser } from "./src/application/voice-operation-service.js";
 import { acquireVoiceProcessingLock, releaseVoiceProcessingLock, hasActiveVoiceProcessingLock } from "./src/data/voice-processing-locks.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
@@ -107,6 +108,8 @@ var worker_default = {
       let voiceReviewCancelled = false;
       let voiceReviewNeedsCorrectionText = false;
       let voiceBusy = false;
+      let voiceDuplicate = false;
+      let voiceOperationKey = null;
       if (!message.voice) {
         voiceBusy = await hasActiveVoiceProcessingLock(env.DB, userId);
       }
@@ -118,6 +121,8 @@ var worker_default = {
       let voiceConversationState = message.voice && !voiceBusy ? await getUserState(env.DB, userId) : null;
       const pendingVoiceReview = await getVoiceTranscriptReview(env.DB, userId);
       let voiceReviewTranscript = pendingVoiceReview?.transcript || null;
+      voiceOperationKey = pendingVoiceReview?.voice_file_unique_id || null;
+      const incomingVoiceOperationKey = message.voice ? String(message.voice.file_unique_id || ("telegram-update-" + updateId)) : null;
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
       if (message.voice && voiceBusy) {
@@ -127,6 +132,9 @@ var worker_default = {
           voiceReviewPrompt = true;
           voiceReviewNeedsCorrectionText = Boolean(pendingVoiceReview.awaiting_correction);
           rawText = "";
+        } else if (await hasAppliedVoiceOperationForUser(env.DB, userId, incomingVoiceOperationKey)) {
+          voiceDuplicate = true;
+          rawText = "";
         } else {
           try {
             const transcript = await transcribeTelegramVoice({
@@ -135,7 +143,8 @@ var worker_default = {
               ai: env.AI,
               language: locale
             });
-            await saveVoiceTranscriptReview(env.DB, userId, transcript);
+            await saveVoiceTranscriptReview(env.DB, userId, transcript, incomingVoiceOperationKey);
+            voiceOperationKey = incomingVoiceOperationKey;
             voiceReviewTranscript = transcript;
             voiceReviewStarted = true;
             rawText = "";
@@ -150,6 +159,7 @@ var worker_default = {
         const editLabels = ["исправить", "түзету", "correct"];
         const cancelLabels = ["отмена", "болдырмау", "cancel", "/cancel"];
         if (continueLabels.includes(answer)) {
+          voiceOperationKey = pendingVoiceReview.voice_file_unique_id || ("legacy-review-" + updateId);
           await clearVoiceTranscriptReview(env.DB, userId);
           voiceTranscript = pendingVoiceReview.transcript;
           rawText = voiceTranscript;
@@ -164,6 +174,7 @@ var worker_default = {
           voiceReviewCancelled = true;
           rawText = "";
         } else if (pendingVoiceReview.awaiting_correction) {
+          voiceOperationKey = pendingVoiceReview.voice_file_unique_id || ("legacy-review-" + updateId);
           await clearVoiceTranscriptReview(env.DB, userId);
           voiceTranscript = rawText;
           voiceConversationState = await getUserState(env.DB, userId);
@@ -530,6 +541,9 @@ var worker_default = {
             ? "⏳ Your previous voice request is still being processed. Please wait until it finishes."
             : "⏳ Предыдущая голосовая команда ещё обрабатывается. Пожалуйста, дождись её завершения.";
         keyboard = mainKeyboard;
+      } else if (voiceDuplicate) {
+        reply = locale === "kk" ? "Бұл дауыс жазбасы бұрын өңделген. Қайталама жазба жасалған жоқ." : locale === "en" ? "This exact voice recording was already processed. No duplicate entry was created." : "Эта голосовая запись уже обрабатывалась. Повторная запись не создана.";
+        keyboard = mainKeyboard;
       } else if (voiceReviewStarted) {
         reply = locale === "kk"
           ? "🎙️ Танылған мәтін:\n\n«" + voiceReviewTranscript + "»\n\nМәтінді тексеріңіз. Дұрыс болса — «Жалғастыру», түзету үшін — «Түзету», тоқтату үшін — «Болдырмау»."
@@ -559,6 +573,7 @@ var worker_default = {
         await saveState("voice_pending_confirmation", {
           intent: voiceCommand.intent,
           data: voiceCommand.data,
+          operation_key: voiceOperationKey,
           expires_at: Date.now() + 3 * 60 * 1000
         });
         if (voiceCommand.intent === "add_expense") {
