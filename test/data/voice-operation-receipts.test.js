@@ -50,9 +50,9 @@ test("voice expense write uses an atomic receipt-gated insert", async () => {
   assert.equal(batch.length, 4);
   assert.match(batch[1].sql, /INSERT OR IGNORE INTO voice_operation_receipts/);
   assert.match(batch[2].sql, /INSERT OR IGNORE INTO expenses/);
-  assert.match(batch[2].sql, /WHERE changes\(\) = 1/);
-  assert.match(batch[3].sql, /status = 'applied'.*changes\(\) = 1/);
-  assert.deepEqual(batch[2].values, ["123", 7, "Fuel", "29.12.2026", 15000, "", 901]);
+  assert.match(batch[2].sql, /EXISTS \(SELECT 1 FROM voice_operation_receipts/);
+  assert.match(batch[3].sql, /status = 'applied'.*EXISTS/);
+  assert.deepEqual(batch[2].values, ["123", 7, "Fuel", "29.12.2026", 15000, "", 901, "123", "voice-file-abc"]);
 });
 
 test("voice mileage write is receipt-gated and duplicate batches report no application", async () => {
@@ -61,6 +61,6 @@ test("voice mileage write is receipt-gated and duplicate batches report no appli
   assert.equal(result.applied, false);
   const batch = db.calls.at(-1).batch;
   assert.match(batch[2].sql, /UPDATE vehicles SET mileage/);
-  assert.match(batch[2].sql, /changes\(\) = 1/);
-  assert.deepEqual(batch[2].values, [320000, 7, "123"]);
+  assert.match(batch[2].sql, /EXISTS \(SELECT 1 FROM voice_operation_receipts/);
+  assert.deepEqual(batch[2].values, [320000, 7, "123", "123", "voice-file-abc"]);
 });
