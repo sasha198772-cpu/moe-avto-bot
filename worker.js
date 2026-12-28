@@ -488,6 +488,8 @@ var worker_default = {
           }
         },
         saveState,
+        db: env.DB,
+        telegramId: userId,
         getToday: getKazakhstanToday
       });
       if (voiceResponse) {
