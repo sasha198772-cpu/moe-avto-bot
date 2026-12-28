@@ -22,3 +22,12 @@ No third-party runtime dependency is required by the extracted modules.
 - docs/architecture/refactoring-plan.md — baseline, invariants, schema notes, extracted modules, remaining work, and safety boundaries.
 
 The current branch is an isolated refactor branch. It is not the configured production branch for the existing Cloudflare Worker. Do not deploy it or merge it without explicit approval.
+
+## Voice input (isolated test branch)
+
+- `src/telegram/voice-input.js` downloads Telegram voice notes and transcribes them through the Workers AI Whisper model.
+- `src/telegram/voice-command.js` converts recognized text into a deterministic intent proposal; it does not access D1 or write records.
+- The Worker routes supported read-only requests into existing sections and asks for explicit confirmation before voice-created expenses or mileage updates.
+- Voice-based vehicle registration and destructive account/vehicle actions are intentionally blocked.
+- Current voice command coverage is an initial slice; maintenance, reminders, and documents still use their existing guided flows.
+- The voice feature is developed on `feature/voice-input-test-2026-12-28`; it must be merged into the configured test branch before the test Worker can receive it. Do not merge to `main` or deploy the production Worker as part of this work.
