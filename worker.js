@@ -96,6 +96,8 @@ var worker_default = {
       }
       const chatId = message.chat.id;
       const userId = String(message.from.id);
+      let language = await getUserLanguage(env.DB, userId);
+      let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
       const voiceContext = await prepareVoiceMessage({
         db: env.DB,
         telegramId: userId,
