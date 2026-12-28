@@ -66,6 +66,51 @@ function parseSpokenNumber(value) {
   return found && Number.isSafeInteger(result) && result > 0 ? result : null;
 }
 
+function formatIsoDateAsLegacy(isoDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ""));
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (date.getUTCFullYear() !== Number(match[1]) || date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[3])) return null;
+  return match[3] + "." + match[2] + "." + match[1];
+}
+
+function resolveExpenseDate(transcript, todayIso) {
+  const normalized = normalizeTranscript(transcript);
+  const today = formatIsoDateAsLegacy(todayIso);
+  if (!today) return { date: null, needsClarification: false, explicitDate: null };
+
+  const explicit = String(transcript || "").match(/(?:^|\s)(\d{1,2}[./-]\d{1,2}[./-]\d{4})(?=\s|$)/);
+  if (explicit) {
+    const parts = explicit[1].split(/[./-]/);
+    const day = Number(parts[0]);
+    const month = Number(parts[1]);
+    const year = Number(parts[2]);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    const valid = parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+    return {
+      date: valid ? String(day).padStart(2, "0") + "." + String(month).padStart(2, "0") + "." + year : null,
+      needsClarification: !valid,
+      explicitDate: explicit[1]
+    };
+  }
+
+  if (hasAny(normalized, ["позавчера", "алдыңғы күні", "the day before yesterday"])) {
+    const date = new Date(Date.parse(todayIso + "T00:00:00Z") - 2 * 86400000);
+    return { date: date.toISOString().slice(8, 10) + "." + date.toISOString().slice(5, 7) + "." + date.toISOString().slice(0, 4), needsClarification: false, explicitDate: null };
+  }
+  if (hasAny(normalized, ["вчера", "кеше", "yesterday"])) {
+    const date = new Date(Date.parse(todayIso + "T00:00:00Z") - 86400000);
+    return { date: date.toISOString().slice(8, 10) + "." + date.toISOString().slice(5, 7) + "." + date.toISOString().slice(0, 4), needsClarification: false, explicitDate: null };
+  }
+  if (hasAny(normalized, ["сегодня", "бүгін", "today"])) {
+    return { date: today, needsClarification: false, explicitDate: null };
+  }
+  if (hasAny(normalized, ["прошлой неделе", "на прошлой неделе", "өткен аптада", "last week", "last month", "в прошлом месяце"])) {
+    return { date: null, needsClarification: true, explicitDate: null };
+  }
+  return { date: today, needsClarification: false, explicitDate: null };
+}
+
 function findAmount(value) {
   const thousandMatch = value.match(/(?:^|\s)(\d{1,6})\s*(тыс(?:яч(?:а|и)?)?|мың|мын|thousand|к|k)(?=\s|$)/u);
   if (thousandMatch) {
@@ -94,7 +139,7 @@ function findCategory(value) {
  * Deterministic first-pass intent parser. It never writes to D1 or executes actions.
  * Every mutating intent is returned as a proposal for a later confirmation flow.
  */
-export function parseVoiceCommand(transcript, locale = "ru") {
+export function parseVoiceCommand(transcript, locale = "ru", todayIso = null) {
   const normalized = normalizeTranscript(transcript);
   if (!normalized) return { intent: "unknown", status: "unrecognized", confidence: 0 };
 
@@ -157,16 +202,21 @@ export function parseVoiceCommand(transcript, locale = "ru") {
     "расход", "потратил", "потратила", "оплатил", "оплатила", "купил", "купила",
     "шығын", "төледім", "төледі", "құйдым", "spent", "paid", "bought", "purchase", "expense"
   ])) {
-    const amount = findAmount(normalized);
+    const expenseDate = resolveExpenseDate(transcript, todayIso);
+    const amountSource = expenseDate.explicitDate
+      ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
+      : normalized;
+    const amount = findAmount(amountSource);
     const category = detectedExpenseCategory;
     const missing = [];
     if (!amount) missing.push("amount");
     if (!category) missing.push("category");
+    if (expenseDate.needsClarification) missing.push("date");
     return {
       intent: "add_expense",
       status: missing.length ? "needs_clarification" : "needs_confirmation",
-      confidence: amount && category ? 0.85 : 0.65,
-      data: { amount, category },
+      confidence: amount && category && !expenseDate.needsClarification ? 0.85 : 0.65,
+      data: { amount, category, ...(expenseDate.date ? { expense_date: expenseDate.date } : {}) },
       missing
     };
   }
