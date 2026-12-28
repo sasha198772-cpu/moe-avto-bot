@@ -1,4 +1,4 @@
-name: Validate test and refactor workers
+name: Validate Worker code
 
 on:
   push:
@@ -6,9 +6,11 @@ on:
       - test
       - refactor/layers-test-20261227
       - refactor/miniapp-foundation-20261227
+      - feature/voice-input-test-2026-12-28
   pull_request:
     branches:
       - test
+      - refactor/miniapp-foundation-20261227
 
 jobs:
   syntax-and-tests:

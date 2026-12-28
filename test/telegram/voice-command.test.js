@@ -1,0 +1,180 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseVoiceCommand } from "../../src/telegram/voice-command.js";
+
+test("parses a complete fuel expense but does not execute it", () => {
+  assert.deepEqual(parseVoiceCommand("Добавь расход 5000 бензин"), {
+    intent: "add_expense",
+    status: "needs_confirmation",
+    confidence: 0.85,
+    data: { amount: 5000, category: "fuel" },
+    missing: []
+  });
+});
+
+test("asks for missing expense amount and category", () => {
+  const result = parseVoiceCommand("Добавь расход");
+  assert.equal(result.intent, "add_expense");
+  assert.equal(result.status, "needs_clarification");
+  assert.deepEqual(result.missing, ["amount", "category"]);
+});
+
+test("parses mileage as a confirmation proposal", () => {
+  const result = parseVoiceCommand("Пробег 319 740 километров");
+  assert.equal(result.intent, "update_mileage");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.mileage, 319740);
+});
+
+test("does not misread an incremental distance command as an absolute odometer value", () => {
+  const result = parseVoiceCommand("Прибавь к пробегу ещё 500 км");
+  assert.equal(result.intent, "increment_mileage");
+  assert.equal(result.status, "unsupported_mileage_mode");
+  assert.equal(result.data, undefined);
+});
+
+test("does not treat a spoken trip distance as a new odometer reading", () => {
+  const result = parseVoiceCommand("Вчера проехал 300 км");
+  assert.equal(result.intent, "increment_mileage");
+  assert.equal(result.status, "unsupported_mileage_mode");
+  assert.equal(parseVoiceCommand("Добавь 500 к пробегу").status, "unsupported_mileage_mode");
+  assert.equal(parseVoiceCommand("Add 500 km to the odometer").status, "unsupported_mileage_mode");
+});
+
+test("guards incremental mileage phrasing in English and Kazakh too", () => {
+  assert.equal(parseVoiceCommand("I drove 200 km").status, "unsupported_mileage_mode");
+  assert.equal(parseVoiceCommand("Тағы 500 шақырым жүрдім").status, "unsupported_mileage_mode");
+});
+
+test("does not accept voice vehicle registration", () => {
+  assert.equal(parseVoiceCommand("Добавь автомобиль Mitsubishi Pajero").status, "unsupported_voice");
+});
+
+test("routes destructive requests to the manual flow", () => {
+  assert.equal(parseVoiceCommand("Удали все данные").status, "requires_manual_flow");
+});
+
+test("recognizes read-only document and expense queries", () => {
+  assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
+  assert.equal(parseVoiceCommand("Итоги расходов").intent, "expense_totals");
+});
+
+test("unknown speech remains unrecognized", () => {
+  assert.equal(parseVoiceCommand("Привет как погода").status, "unrecognized");
+});
+
+test("parses Russian spoken amounts", () => {
+  const result = parseVoiceCommand("Добавь расход пять тысяч бензин");
+  assert.equal(result.intent, "add_expense");
+  assert.equal(result.data.amount, 5000);
+  assert.equal(result.data.category, "fuel");
+  assert.equal(result.status, "needs_confirmation");
+});
+
+test("parses numeric shorthand for thousands in Russian, Kazakh and English", () => {
+  for (const phrase of [
+    "Расход 15к на бензин",
+    "Потратил 15 тысяч на бензин",
+    "Расход 15 тыс бензин",
+    "Жанармайға 15 мың төледім",
+    "Paid 15k for gas",
+    "Spent 15 thousand on gasoline"
+  ]) {
+    const result = parseVoiceCommand(phrase);
+    assert.equal(result.intent, "add_expense", phrase);
+    assert.equal(result.status, "needs_confirmation", phrase);
+    assert.equal(result.data.amount, 15000, phrase);
+    assert.equal(result.data.category, "fuel", phrase);
+  }
+});
+
+test("does not mistake a numeric thousands phrase for its multiplier-free number", () => {
+  assert.equal(parseVoiceCommand("Расход 15 тысяч бензин").data.amount, 15000);
+  assert.equal(parseVoiceCommand("Expense 2 million fuel").data.amount, 2000000);
+});
+
+test("does not mistake fuel volume for the expense amount", () => {
+  assert.equal(parseVoiceCommand("Заправил 40 литров на 5000 бензин").data.amount, 5000);
+  assert.equal(parseVoiceCommand("Spent 35 liters for 6000 fuel").data.amount, 6000);
+});
+
+test("parses yesterday, day-before-yesterday and explicit expense dates", () => {
+  const yesterday = parseVoiceCommand("Вчера потратил 15 тысяч на бензин", "ru", "2026-12-28");
+  assert.equal(yesterday.status, "needs_confirmation");
+  assert.equal(yesterday.data.amount, 15000);
+  assert.equal(yesterday.data.expense_date, "27.12.2026");
+
+  const dayBefore = parseVoiceCommand("Позавчера оплатил 5000 бензин", "ru", "2026-12-28");
+  assert.equal(dayBefore.data.expense_date, "26.12.2026");
+
+  const explicit = parseVoiceCommand("Потратил 15000 бензин 25.12.2026", "ru", "2026-12-28");
+  assert.equal(explicit.status, "needs_confirmation");
+  assert.equal(explicit.data.amount, 15000);
+  assert.equal(explicit.data.expense_date, "25.12.2026");
+});
+
+test("asks for clarification instead of guessing vague expense dates", () => {
+  const result = parseVoiceCommand("На прошлой неделе потратил 5000 бензин", "ru", "2026-12-28");
+  assert.equal(result.status, "needs_clarification");
+  assert.ok(result.missing.includes("date"));
+  assert.equal(result.data.expense_date, undefined);
+});
+
+test("does not mistake an explicit date for the expense amount", () => {
+  const result = parseVoiceCommand("Расход 25.12.2026 15000 бензин", "ru", "2026-12-28");
+  assert.equal(result.data.amount, 15000);
+  assert.equal(result.data.expense_date, "25.12.2026");
+});
+
+test("parses Kazakh spoken mileage", () => {
+  const result = parseVoiceCommand("Жүріс үш жүз жиырма мың");
+  assert.equal(result.intent, "update_mileage");
+  assert.equal(result.data.mileage, 320000);
+});
+
+test("maintenance voice request is only a clarification proposal", () => {
+  const result = parseVoiceCommand("Запиши замену масла");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.status, "not_implemented");
+  assert.equal(result.missing, undefined);
+  assert.equal(result.data.service_name, "Запиши замену масла");
+});
+
+test("reminder voice request does not create a reminder without details", () => {
+  const result = parseVoiceCommand("Напомни мне");
+  assert.equal(result.intent, "add_reminder");
+  assert.equal(result.status, "not_implemented");
+});
+
+test("document voice request does not create a document without details", () => {
+  const result = parseVoiceCommand("Добавь документ");
+  assert.equal(result.intent, "add_document");
+  assert.equal(result.status, "not_implemented");
+});
+
+test("recognizes explicit target language changes without a confirmation step", () => {
+  assert.deepEqual(parseVoiceCommand("Переключи язык на казахский"), {
+    intent: "set_language", status: "ready", confidence: 0.95, data: { language: "kk" }
+  });
+  assert.equal(parseVoiceCommand("Switch language to English").data.language, "en");
+  assert.equal(parseVoiceCommand("Сменить язык на русский").data.language, "ru");
+  assert.equal(parseVoiceCommand("Сменить язык").intent, "change_language");
+});
+
+test("recognizes supported read-only reminder and document list intents", () => {
+  assert.equal(parseVoiceCommand("Покажи напоминания").intent, "reminder_list");
+  assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
+});
+
+
+test("voice parser applies confirmed correction rules before intent parsing", () => {
+  const result = parseVoiceCommand("Добавь расход 5000 gazo", "ru", null, [{ from_word: "gazo", to_word: "бензин" }]);
+  assert.equal(result.intent, "add_expense");
+  assert.equal(result.data.category, "fuel");
+});
+
+test("recognizes explicit voice correction dictionary management commands", () => {
+  assert.equal(parseVoiceCommand("Покажи словарь исправлений").intent, "list_voice_corrections");
+  assert.deepEqual(parseVoiceCommand("Запомни исправление бен на бензин").data, { from_word: "бен", to_word: "бензин" });
+  assert.deepEqual(parseVoiceCommand("Удали правило 4").data, { id: 4 });
+});
