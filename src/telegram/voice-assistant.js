@@ -28,6 +28,7 @@ import { getUserState, clearUserState } from "./conversation-state.js";
 import { getKazakhstanToday } from "../domain/dates.js";
 import { getOilChangeSettings, markOilChangeNotified } from "../application/vehicle-service.js";
 import { requestTelegramApi } from "./api.js";
+import { consumeVoiceRequestLimit } from "../data/voice-request-limits.js";
 
 const VOICE_INPUT_ERROR_MESSAGES = {
   NOT_CONFIGURED: {
@@ -141,6 +142,33 @@ export async function prepareVoiceMessage({
       lockUserId: null,
       lockToken: null
     };
+  }
+
+  if (message?.voice) {
+    const allowed = await consumeVoiceRequestLimit(db, telegramId);
+    if (!allowed) {
+      const language = ["kk", "ru", "en"].includes(locale) ? locale : "ru";
+      return {
+        rawText: "",
+        voiceTranscript: null,
+        voiceInputError: language === "kk"
+          ? "⏳ 5 минут ішінде ең көбі 10 дауыстық сұрау жіберуге болады. Біраздан кейін қайталап көріңіз."
+          : language === "en"
+            ? "⏳ You can send up to 10 voice requests every 5 minutes. Please try again later."
+            : "⏳ Можно отправить не более 10 голосовых запросов за 5 минут. Попробуй немного позже.",
+        voiceReviewStarted: false,
+        voiceReviewPrompt: false,
+        voiceReviewCancelled: false,
+        voiceReviewNeedsCorrectionText: false,
+        voiceBusy: false,
+        voiceDuplicate: false,
+        voiceOperationKey: null,
+        voiceReviewTranscript: null,
+        voiceConversationState: null,
+        lockUserId: null,
+        lockToken: null
+      };
+    }
   }
 
   if (message?.voice) {
