@@ -25,8 +25,10 @@ The current branch is an isolated refactor branch. It is not the configured prod
 
 ## Voice input (isolated test branch)
 
-- `src/telegram/voice-input.js` downloads Telegram voice notes and transcribes them through the Workers AI Whisper model.
+- `src/telegram/voice-assistant.js` is the dedicated voice feature coordinator: it manages the per-user processing lease, transcript review/correction, duplicate checks, and routes confirmed writes through the existing application services. `worker.js` only adapts the coordinator results to the bot menu and message presentation.
+- `src/telegram/voice-input.js` handles Telegram voice download and Workers AI Whisper transcription.
 - `src/telegram/voice-command.js` converts recognized text into a deterministic intent proposal; it does not access D1 or write records.
+- `src/data/voice-*` contains isolated persistence for transcript review, processing leases, and idempotency receipts. `src/application/voice-operation-service.js` validates voice write inputs and delegates to the same D1 data boundary.
 - The Worker routes supported read-only requests into existing sections and asks for explicit confirmation before voice-created expenses or mileage updates.
 - Voice-based vehicle registration and destructive account/vehicle actions are intentionally blocked.
 - Current voice command coverage is an initial slice; maintenance, reminders, and documents still use their existing guided flows.
