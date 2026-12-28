@@ -71,3 +71,17 @@ test("rejects an empty transcription", async () => {
     (error) => error instanceof VoiceInputError && error.code === "EMPTY_TRANSCRIPT"
   );
 });
+
+test("sanitizes Telegram download errors without exposing the bot token", async () => {
+  await assert.rejects(
+    transcribeTelegramVoice({
+      botToken: "secret-token-value",
+      voice: { file_id: "voice-id", duration: 5, file_size: 4 },
+      ai: { run: async () => ({ text: "ignored" }) },
+      fetchImplementation: async () => { throw new Error("request failed for https://api.telegram.org/botsecret-token-value/getFile"); }
+    }),
+    (error) => error instanceof VoiceInputError &&
+      error.code === "TELEGRAM_FILE_INFO" &&
+      !error.message.includes("secret-token-value")
+  );
+});
