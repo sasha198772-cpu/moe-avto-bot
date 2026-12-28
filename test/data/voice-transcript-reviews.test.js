@@ -29,7 +29,7 @@ function mockDb(result = null) {
 }
 
 test("voice transcript review is isolated by Telegram user", async () => {
-  const expected = { transcript: "Пробег 320000", awaiting_correction: 0, voice_file_unique_id: "voice-file-1" };
+  const expected = { transcript: "Пробег 320000", awaiting_correction: 0, voice_file_unique_id: "voice-file-1", created_at_epoch: 999 };
   const db = mockDb(expected);
   assert.equal(await getVoiceTranscriptReview(db, "123"), expected);
   assert.match(db.calls[0].sql, /WHERE telegram_id = \?/);
@@ -56,12 +56,51 @@ test("correction mode and clearing target only the requested user", async () => 
 
 
 test("ordinary message inbox state combines transcript and lock checks into one D1 read", async () => {
-  const expected = { transcript: "Пробег 320000", awaiting_correction: 1, voice_file_unique_id: "voice-file-1", voice_busy: 0 };
+  const expected = { transcript: "Пробег 320000", awaiting_correction: 1, voice_file_unique_id: "voice-file-1", created_at_epoch: 4999, voice_busy: 0 };
   const db = mockDb(expected);
   assert.equal(await getVoiceAssistantInboxState(db, "123", 5000), expected);
   assert.equal(db.calls.length, 1);
   assert.match(db.calls[0].sql, /voice_transcript_reviews/);
   assert.match(db.calls[0].sql, /voice_processing_locks/);
   assert.match(db.calls[0].sql, /expires_at > \?/);
-  assert.deepEqual(db.calls[0].values, ["123", "123", "123", "123", 5000]);
+  assert.deepEqual(db.calls[0].values, ["123", "123", "123", "123", "123", 5000000]);
+});
+
+test("expired voice transcript review is deleted and never returned", async () => {
+  const calls = [];
+  const db = {
+    calls,
+    prepare(sql) {
+      const call = { sql };
+      calls.push(call);
+      return { bind(...values) { call.values = values; return {
+        async first() { return { transcript: "old transcript", awaiting_correction: 0, voice_file_unique_id: "old-file", created_at_epoch: 100 }; },
+        async run() { call.ran = true; return { success: true }; }
+      }; } };
+    }
+  };
+  assert.equal(await getVoiceTranscriptReview(db, "123", 1000 * 1000), null);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].sql, /DELETE FROM voice_transcript_reviews/);
+  assert.deepEqual(calls[1].values, ["123"]);
+  assert.equal(calls[1].ran, true);
+});
+
+test("expired inbox transcript is cleared while the active lock state is preserved", async () => {
+  const calls = [];
+  const db = {
+    calls,
+    prepare(sql) {
+      const call = { sql };
+      calls.push(call);
+      return { bind(...values) { call.values = values; return {
+        async first() { return { transcript: "old transcript", awaiting_correction: 0, voice_file_unique_id: "old-file", created_at_epoch: 100, voice_busy: 1 }; },
+        async run() { call.ran = true; return { success: true }; }
+      }; } };
+    }
+  };
+  const result = await getVoiceAssistantInboxState(db, "123", 1000 * 1000);
+  assert.deepEqual(result, { voice_busy: 1 });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].sql, /DELETE FROM voice_transcript_reviews/);
 });
