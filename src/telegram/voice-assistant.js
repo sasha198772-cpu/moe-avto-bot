@@ -23,6 +23,59 @@ import { getKazakhstanToday } from "../domain/dates.js";
 import { getOilChangeSettings, markOilChangeNotified } from "../application/vehicle-service.js";
 import { requestTelegramApi } from "./api.js";
 
+const VOICE_INPUT_ERROR_MESSAGES = {
+  NOT_CONFIGURED: {
+    ru: "Голосовой ввод пока недоступен. Попробуй позже или воспользуйся кнопками.",
+    kk: "Дауыспен енгізу әзірге қолжетімсіз. Кейінірек қайталап көріңіз немесе батырмаларды пайдаланыңыз.",
+    en: "Voice input is currently unavailable. Please try later or use the buttons."
+  },
+  TOO_LONG: {
+    ru: "Голосовое сообщение слишком длинное. Запиши команду короче.",
+    kk: "Дауыстық хабарлама тым ұзақ. Команданы қысқаша жазып жіберіңіз.",
+    en: "The voice message is too long. Please record a shorter command."
+  },
+  TOO_LARGE: {
+    ru: "Голосовое сообщение слишком большое. Попробуй записать короче.",
+    kk: "Дауыстық хабарлама тым үлкен. Қысқалау жазып көріңіз.",
+    en: "The voice message is too large. Please record a shorter one."
+  },
+  TELEGRAM_FILE_INFO: {
+    ru: "Не удалось получить голосовое сообщение из Telegram. Отправь его ещё раз.",
+    kk: "Telegram-нан дауыстық хабарламаны алу мүмкін болмады. Қайта жіберіңіз.",
+    en: "Telegram could not provide the voice message. Please send it again."
+  },
+  TELEGRAM_DOWNLOAD: {
+    ru: "Не удалось скачать голосовое сообщение. Отправь его ещё раз.",
+    kk: "Дауыстық хабарламаны жүктеу мүмкін болмады. Қайта жіберіңіз.",
+    en: "The voice message could not be downloaded. Please send it again."
+  },
+  INVALID_AUDIO_SIZE: {
+    ru: "Не удалось обработать аудиофайл. Попробуй записать сообщение короче.",
+    kk: "Аудионы өңдеу мүмкін болмады. Қысқарақ хабарлама жазып көріңіз.",
+    en: "The audio file could not be processed. Please record a shorter message."
+  },
+  TRANSCRIPTION_FAILED: {
+    ru: "Не получилось распознать речь. Попробуй ещё раз или напиши текстом.",
+    kk: "Сөйлеуді тану мүмкін болмады. Қайта айтып көріңіз немесе мәтінмен жазыңыз.",
+    en: "Speech recognition failed. Please try again or send a text message."
+  },
+  EMPTY_TRANSCRIPT: {
+    ru: "Не удалось разобрать речь. Попробуй записать сообщение ещё раз.",
+    kk: "Сөйлеуді түсіну мүмкін болмады. Хабарламаны қайта жазып көріңіз.",
+    en: "No speech could be recognized. Please record the message again."
+  }
+};
+
+function localizeVoiceInputError(error, locale) {
+  const language = ["kk", "ru", "en"].includes(locale) ? locale : "ru";
+  return VOICE_INPUT_ERROR_MESSAGES[error?.code]?.[language] ||
+    (language === "kk"
+      ? "Дауыстық хабарламаны өңдеу мүмкін болмады. Қайта жіберіңіз немесе мәтінмен жазыңыз."
+      : language === "en"
+        ? "The voice message could not be processed. Please resend it or type your request."
+        : "Не удалось обработать голосовое сообщение. Отправь его ещё раз или напиши команду текстом.");
+}
+
 /**
  * Coordinates the Telegram voice-input lifecycle. The Worker only supplies
  * Telegram/Cloudflare dependencies and renders the returned presentation.
@@ -135,9 +188,7 @@ export async function prepareVoiceMessage({
         voiceReviewStarted = true;
         rawText = "";
       } catch (error) {
-        voiceInputError = error instanceof Error
-          ? error.message
-          : "Не удалось обработать голосовое сообщение.";
+        voiceInputError = localizeVoiceInputError(error, locale);
         rawText = "";
       }
     }
