@@ -1,4 +1,9 @@
 import { transcribeTelegramVoice } from "./voice-input.js";
+import {
+  listVoiceCorrectionRules,
+  saveVoiceCorrectionRule,
+  deleteVoiceCorrectionRule
+} from "../data/voice-correction-dictionary.js";
 import { parseVoiceCommand } from "./voice-command.js";
 import {
   getVoiceTranscriptReview,
@@ -254,9 +259,9 @@ export async function prepareVoiceMessage({
   }
 }
 
-export function parseVoiceAssistantCommand(transcript, locale, hasActiveConversation = false, todayIso = null) {
+export function parseVoiceAssistantCommand(transcript, locale, hasActiveConversation = false, todayIso = null, correctionRules = []) {
   return transcript && !hasActiveConversation
-    ? parseVoiceCommand(transcript, locale, todayIso)
+    ? parseVoiceCommand(transcript, locale, todayIso, correctionRules)
     : null;
 }
 
@@ -510,6 +515,34 @@ export async function buildVoiceAssistantResponse({
   }
   if (voiceInputError) {
     return { reply: voiceInputError, keyboard: keyboards.main };
+  }
+  if (command?.status === "ready" && command.intent === "list_voice_corrections") {
+    const rules = await listVoiceCorrectionRules(db, telegramId);
+    if (!rules.length) return {
+      reply: locale === "kk" ? "Әзірге түзету ережелері жоқ. Мысалы: «Түзетуді сақта ...»" : locale === "en" ? "Your correction dictionary is empty. Example: “Remember correction X as Y”." : "Пока словарь пуст. Чтобы добавить правило, напиши: «Запомни исправление X на Y».",
+      keyboard: keyboards.main
+    };
+    const lines = rules.map((rule) => rule.id + ". «" + rule.from_word + "» → «" + rule.to_word + "»");
+    return { reply: (locale === "kk" ? "📖 Дауыстық түзетулер:\\n\\n" : locale === "en" ? "📖 Voice corrections:\\n\\n" : "📖 Словарь исправлений:\\n\\n") + lines.join("\\n") + (locale === "en" ? "\\n\\nDelete: “Delete correction 2”." : locale === "kk" ? "\\n\\nӨшіру: «Ережені өшір 2»." : "\\n\\nУдалить: «Удали правило 2»."),
+      keyboard: keyboards.main
+    };
+  }
+  if (command?.status === "ready" && command.intent === "save_voice_correction") {
+    try {
+      await saveVoiceCorrectionRule(db, telegramId, command.data.from_word, command.data.to_word);
+      return { reply: locale === "kk" ? "✅ Түзету ережесі сақталды: «" + command.data.from_word + "» → «" + command.data.to_word + "»." : locale === "en" ? "✅ Correction saved: “" + command.data.from_word + "” → “" + command.data.to_word + "”." : "✅ Правило сохранено: «" + command.data.from_word + "» → «" + command.data.to_word + "».",
+        keyboard: keyboards.main };
+    } catch (error) {
+      return { reply: locale === "kk" ? "Түзетуді сақтау мүмкін болмады. Ереже өзгертілмеді." : locale === "en" ? "I couldn't save that correction. No rule was changed." : "Не удалось сохранить исправление. Правило не изменено.",
+        keyboard: keyboards.main };
+    }
+  }
+  if (command?.status === "ready" && command.intent === "delete_voice_correction") {
+    const result = await deleteVoiceCorrectionRule(db, telegramId, command.data.id);
+    return { reply: Number(result?.meta?.changes || 0) > 0
+      ? (locale === "kk" ? "✅ Түзету ережесі өшірілді." : locale === "en" ? "✅ Correction rule deleted." : "✅ Правило исправления удалено.")
+      : (locale === "kk" ? "Мұндай ереже табылмады. Сөздік өзгерген жоқ." : locale === "en" ? "I couldn't find that rule. The dictionary was not changed." : "Такое правило не найдено. Словарь не изменён."),
+      keyboard: keyboards.main };
   }
   if (text === voiceInputLabel) {
     return {
