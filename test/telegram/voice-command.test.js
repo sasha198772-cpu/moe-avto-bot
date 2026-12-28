@@ -42,3 +42,17 @@ test("recognizes read-only document and expense queries", () => {
 test("unknown speech remains unrecognized", () => {
   assert.equal(parseVoiceCommand("Привет как погода").status, "unrecognized");
 });
+
+test("parses Russian spoken amounts", () => {
+  const result = parseVoiceCommand("Добавь расход пять тысяч бензин");
+  assert.equal(result.intent, "add_expense");
+  assert.equal(result.data.amount, 5000);
+  assert.equal(result.data.category, "fuel");
+  assert.equal(result.status, "needs_confirmation");
+});
+
+test("parses Kazakh spoken mileage", () => {
+  const result = parseVoiceCommand("Жүріс үш жүз жиырма мың");
+  assert.equal(result.intent, "update_mileage");
+  assert.equal(result.data.mileage, 320000);
+});
