@@ -85,6 +85,24 @@ test("voice coordinator rejects forwarded recordings without transcribing or loc
   assert.equal(db.calls.length, 0);
 });
 
+test("voice input errors are localized to the selected interface language", async () => {
+  const expected = {
+    ru: "Голосовое сообщение слишком длинное",
+    kk: "Дауыстық хабарлама тым ұзақ",
+    en: "The voice message is too long"
+  };
+  for (const locale of ["ru", "kk", "en"]) {
+    const result = await prepareVoiceMessage({
+      db: createDb(), telegramId: "123", updateId: 55,
+      message: { voice: { file_id: "file", file_unique_id: "unique-" + locale, duration: 4 } },
+      locale, botToken: "token", ai: {},
+      transcribeVoice: async () => { throw Object.assign(new Error("internal details"), { code: "TOO_LONG" }); }
+    });
+    assert.match(result.voiceInputError, new RegExp(expected[locale]));
+    assert.doesNotMatch(result.voiceInputError, /internal details/);
+  }
+});
+
 test("voice coordinator rejects a previously accepted Telegram file without transcribing again", async () => {
   const db = createDb({ applied: { applied: 1 } });
   let transcriptions = 0;
