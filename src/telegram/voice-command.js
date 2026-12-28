@@ -48,12 +48,6 @@ function normalizeTranscript(value, correctionRules = []) {
   return normalized;
 }
 
-function parseSpokenNumber");
-    normalized = normalized.replace(new RegExp("(^|[^\\p{L}\\p{N}_])" + escaped + "(?=$|[^\\p{L}\\p{N}_])", "giu"), (_, prefix) => prefix + to);
-  }
-  return normalized;
-}
-
 function parseSpokenNumber(value) {
   const tokens = normalizeTranscript(value).split(" ");
   let current = 0;
