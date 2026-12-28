@@ -9,6 +9,27 @@ const CATEGORY_ALIASES = [
 
 const hasAny = (value, words) => words.some((word) => value.includes(word));
 
+const NUMBER_WORDS = {
+  ноль: 0, один: 1, одна: 1, одно: 1, одинна: 1, два: 2, две: 2, три: 3, четыре: 4,
+  пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10,
+  одиннадцать: 11, двенадцать: 12, тринадцать: 13, четырнадцать: 14, пятнадцать: 15,
+  шестнадцать: 16, семнадцать: 17, восемнадцать: 18, девятнадцать: 19,
+  двадцать: 20, тридцать: 30, сорок: 40, пятьдесят: 50, шестьдесят: 60,
+  семьдесят: 70, восемьдесят: 80, девяносто: 90,
+  сто: 100, двести: 200, триста: 300, четыреста: 400, пятьсот: 500,
+  шестьсот: 600, семьсот: 700, восемьсот: 800, девятьсот: 900,
+  бір: 1, екі: 2, үш: 3, төрт: 4, бес: 5, алты: 6, жеті: 7, сегіз: 8, тоғыз: 9,
+  он: 10, жиырма: 20, отыз: 30, қырық: 40, елу: 50, алпыс: 60,
+  жетпіс: 70, сексен: 80, тоқсан: 90, жүз: 100,
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+  eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+  fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+  nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+  seventy: 70, eighty: 80, ninety: 90, hundred: 100
+};
+const THOUSAND_WORDS = new Set(["тысяча", "тысячи", "тысяч", "тыс", "мың", "thousand"]);
+const MILLION_WORDS = new Set(["миллион", "миллиона", "миллионов", "million"]);
+
 function normalizeTranscript(value) {
   return String(value ?? "")
     .normalize("NFKC")
@@ -19,13 +40,38 @@ function normalizeTranscript(value) {
     .trim();
 }
 
+function parseSpokenNumber(value) {
+  const tokens = normalizeTranscript(value).split(" ");
+  let current = 0;
+  let total = 0;
+  let found = false;
+
+  for (const token of tokens) {
+    if (Object.hasOwn(NUMBER_WORDS, token)) {
+      current += NUMBER_WORDS[token];
+      found = true;
+    } else if (THOUSAND_WORDS.has(token)) {
+      total += (current || 1) * 1000;
+      current = 0;
+      found = true;
+    } else if (MILLION_WORDS.has(token)) {
+      total += (current || 1) * 1000000;
+      current = 0;
+      found = true;
+    }
+  }
+
+  const result = total + current;
+  return found && Number.isSafeInteger(result) && result > 0 ? result : null;
+}
+
 function findAmount(value) {
   const matches = value.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/g) || [];
   for (const match of matches) {
     const amount = Number(match.replace(/[^\d]/g, ""));
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
-  return null;
+  return parseSpokenNumber(value);
 }
 
 function findCategory(value) {
@@ -72,7 +118,8 @@ export function parseVoiceCommand(transcript, locale = "ru") {
 
   if (hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"])) {
     const numberMatch = normalized.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/);
-    const mileage = numberMatch ? parseMileage(numberMatch[1]) : NaN;
+    const numericMileage = numberMatch ? parseMileage(numberMatch[1]) : NaN;
+    const mileage = Number.isSafeInteger(numericMileage) ? numericMileage : parseSpokenNumber(normalized);
     return Number.isSafeInteger(mileage) && mileage >= 0
       ? { intent: "update_mileage", status: "needs_confirmation", confidence: 0.85, data: { mileage } }
       : { intent: "update_mileage", status: "needs_clarification", confidence: 0.65, missing: ["mileage"] };
