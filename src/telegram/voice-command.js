@@ -119,8 +119,8 @@ export function parseVoiceCommand(transcript, locale = "ru") {
 
   const incrementalDistanceLanguage = hasAny(normalized, [
     "проехал", "проехала", "накатал", "накатала", "прибавь", "добавь к пробегу",
-    "увеличь пробег", "drove", "drive", "add to mileage", "increase mileage",
-    "жүрдім", "жүріп өттім", "қосып жаз"
+    "увеличь пробег", "добавь", "добавить", "drove", "drive", "add", "increase mileage",
+    "жүрдім", "жүріп өттім", "қосып жаз", "қосу", "қос"
   ]);
   const distanceUnit = hasAny(normalized, ["км", "километр", "шақырым", "km", "kilometer"]);
   const mileageReference = hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"]);
