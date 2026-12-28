@@ -219,6 +219,29 @@ test("voice response builder returns null for ordinary non-voice messages", asyn
   assert.equal(result, null);
 });
 
+test("voice response builder releases the accepted file receipt if saving confirmation state fails", async () => {
+  const db = createDb();
+  const resultError = new Error("state save failed");
+  await assert.rejects(buildVoiceAssistantResponse({
+    context: { voiceOperationKey: "voice-file-failed" },
+    command: {
+      intent: "add_expense",
+      status: "needs_confirmation",
+      data: { category: "fuel", amount: 15000 }
+    },
+    text: "Заправка 15000",
+    locale: "ru",
+    voiceInputLabel: "🎙️ Голосовой ввод",
+    categoryLabels: { fuel: "⛽ Топливо" },
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    saveState: async () => { throw resultError; },
+    db,
+    telegramId: "123",
+    getToday: () => "2026-12-28"
+  }), /state save failed/);
+  assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM voice_operation_receipts")));
+});
+
 test("voice response builder creates a localized expense confirmation card", async () => {
   let saved;
   const result = await buildVoiceAssistantResponse({
