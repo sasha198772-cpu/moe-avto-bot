@@ -12,7 +12,7 @@ import { requestTelegramApi } from "./src/telegram/api.js";
 import { transcribeTelegramVoice } from "./src/telegram/voice-input.js";
 import { parseVoiceCommand } from "./src/telegram/voice-command.js";
 import { getVoiceTranscriptReview, saveVoiceTranscriptReview, setVoiceTranscriptReviewCorrection, clearVoiceTranscriptReview } from "./src/data/voice-transcript-reviews.js";
-import { hasAppliedVoiceOperationForUser, createVoiceExpenseOnceForUser, updateVoiceMileageOnceForUser } from "./src/application/voice-operation-service.js";
+import { hasAppliedVoiceOperationForUser, markVoiceInputAcceptedForUser, releaseVoiceInputReceiptForUser, createVoiceExpenseOnceForUser, updateVoiceMileageOnceForUser } from "./src/application/voice-operation-service.js";
 import { acquireVoiceProcessingLock, releaseVoiceProcessingLock, hasActiveVoiceProcessingLock } from "./src/data/voice-processing-locks.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
@@ -160,6 +160,7 @@ var worker_default = {
         const cancelLabels = ["отмена", "болдырмау", "cancel", "/cancel"];
         if (continueLabels.includes(answer)) {
           voiceOperationKey = pendingVoiceReview.voice_file_unique_id || ("legacy-review-" + updateId);
+          await markVoiceInputAcceptedForUser(env.DB, userId, voiceOperationKey);
           await clearVoiceTranscriptReview(env.DB, userId);
           voiceTranscript = pendingVoiceReview.transcript;
           rawText = voiceTranscript;
@@ -175,6 +176,7 @@ var worker_default = {
           rawText = "";
         } else if (pendingVoiceReview.awaiting_correction) {
           voiceOperationKey = pendingVoiceReview.voice_file_unique_id || ("legacy-review-" + updateId);
+          await markVoiceInputAcceptedForUser(env.DB, userId, voiceOperationKey);
           await clearVoiceTranscriptReview(env.DB, userId);
           voiceTranscript = rawText;
           voiceConversationState = await getUserState(env.DB, userId);
@@ -1299,6 +1301,7 @@ var worker_default = {
           if (state.step === "voice_pending_confirmation") {
             const expiresAt = Number(data.expires_at || 0);
             if (!expiresAt || Date.now() > expiresAt) {
+              await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
               await clearUserState(env.DB, userId);
               reply = locale === "kk"
                 ? "Растау уақыты аяқталды. Ештеңе сақталған жоқ. Команданы қайта жіберіңіз."
@@ -1311,6 +1314,7 @@ var worker_default = {
             const confirmed = ["да", "yes", "иә", "ия"].includes(answer);
             const declined = ["нет", "no", "жоқ", "отмена", "cancel"].includes(answer);
             if (declined) {
+              await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
               await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Әрекет тоқтатылды. Ештеңе сақталған жоқ." : locale === "en" ? "Cancelled. Nothing was saved." : "Отменил. Ничего не сохранено.";
               keyboard = mainKeyboard;
@@ -1318,6 +1322,7 @@ var worker_default = {
               reply = locale === "kk" ? "Растау үшін «Иә» немесе бас тарту үшін «Жоқ» деп жауап беріңіз." : locale === "en" ? "Reply “Yes” to confirm or “No” to cancel." : "Ответь «Да» для подтверждения или «Нет» для отмены.";
               keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
             } else if (!activeVehicleId) {
+              await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
               await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.";
               keyboard = vehiclesKeyboard;
@@ -1331,6 +1336,7 @@ var worker_default = {
               const category = categoryLabels[data.data?.category];
               const amount = Number(data.data?.amount);
               if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
+                await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.";
               } else {
@@ -1351,6 +1357,7 @@ var worker_default = {
             } else if (data.intent === "update_mileage") {
               const mileage = Number(data.data?.mileage);
               if (!Number.isSafeInteger(mileage) || mileage < 0) {
+                await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Жүріс мәнін тексеру мүмкін болмады. Деректер өзгертілмеді." : locale === "en" ? "I couldn't validate the mileage. Nothing was changed." : "Не удалось проверить пробег. Данные не изменены.";
               } else {
