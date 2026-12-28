@@ -11,7 +11,7 @@ function dbStub() {
       return { sql, bind(...values) { return { sql, values }; } };
     },
     async batch() {
-      return [{}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      return [{}, {}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
     }
   };
 }
