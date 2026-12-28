@@ -384,6 +384,8 @@ export async function buildVoiceAssistantResponse({
   keyboards,
   categoryLabels,
   saveState,
+  db,
+  telegramId,
   getToday = getKazakhstanToday
 }) {
   const {
@@ -454,12 +456,21 @@ export async function buildVoiceAssistantResponse({
   if (!command) return null;
 
   if (command.status === "needs_confirmation") {
-    await saveState("voice_pending_confirmation", {
-      intent: command.intent,
-      data: command.data,
-      operation_key: voiceOperationKey,
-      expires_at: Date.now() + 3 * 60 * 1000
-    });
+    try {
+      await saveState("voice_pending_confirmation", {
+        intent: command.intent,
+        data: command.data,
+        operation_key: voiceOperationKey,
+        expires_at: Date.now() + 3 * 60 * 1000
+      });
+    } catch (error) {
+      try {
+        await releaseVoiceAssistantOperation(db, telegramId, voiceOperationKey);
+      } catch (cleanupError) {
+        console.error("Failed to release voice receipt after confirmation-state error:", cleanupError instanceof Error ? cleanupError.name : "unknown error");
+      }
+      throw error;
+    }
     if (command.intent === "add_expense") {
       const today = getToday().split("-").reverse().join(".");
       return {
