@@ -31,7 +31,7 @@ function mockDb(result = null) {
 test("voice transcript review is isolated by Telegram user", async () => {
   const expected = { transcript: "Пробег 320000", awaiting_correction: 0, voice_file_unique_id: "voice-file-1", created_at_epoch: 999 };
   const db = mockDb(expected);
-  assert.equal(await getVoiceTranscriptReview(db, "123"), expected);
+  assert.equal(await getVoiceTranscriptReview(db, "123", 1000 * 1000), expected);
   assert.match(db.calls[0].sql, /WHERE telegram_id = \?/);
   assert.deepEqual(db.calls[0].values, ["123"]);
 });
@@ -58,7 +58,7 @@ test("correction mode and clearing target only the requested user", async () => 
 test("ordinary message inbox state combines transcript and lock checks into one D1 read", async () => {
   const expected = { transcript: "Пробег 320000", awaiting_correction: 1, voice_file_unique_id: "voice-file-1", created_at_epoch: 4999, voice_busy: 0 };
   const db = mockDb(expected);
-  assert.equal(await getVoiceAssistantInboxState(db, "123", 5000), expected);
+  assert.equal(await getVoiceAssistantInboxState(db, "123", 5000000), expected);
   assert.equal(db.calls.length, 1);
   assert.match(db.calls[0].sql, /voice_transcript_reviews/);
   assert.match(db.calls[0].sql, /voice_processing_locks/);
