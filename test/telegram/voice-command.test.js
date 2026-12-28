@@ -26,6 +26,18 @@ test("parses mileage as a confirmation proposal", () => {
   assert.equal(result.data.mileage, 319740);
 });
 
+test("does not misread an incremental distance command as an absolute odometer value", () => {
+  const result = parseVoiceCommand("Прибавь к пробегу ещё 500 км");
+  assert.equal(result.intent, "increment_mileage");
+  assert.equal(result.status, "unsupported_mileage_mode");
+  assert.equal(result.data, undefined);
+});
+
+test("does not treat a spoken trip distance as a new odometer reading", () => {
+  const result = parseVoiceCommand("Вчера проехал 300 км");
+  assert.equal(result.status, "unrecognized");
+});
+
 test("does not accept voice vehicle registration", () => {
   assert.equal(parseVoiceCommand("Добавь автомобиль Mitsubishi Pajero").status, "unsupported_voice");
 });
