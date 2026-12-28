@@ -99,3 +99,15 @@ test("voice mileage write returns a lower-than-current result and removes the pe
   assert.equal(result.currentMileage, 320000);
   assert.match(db.calls.at(-1).sql, /SELECT mileage FROM vehicles/);
 });
+
+test("expired voice operation identifiers are physically removed after 30 days", async () => {
+  let captured;
+  const db = {
+    prepare(sql) {
+      return { sql, async run() { captured = sql; return { success: true }; } };
+    }
+  };
+  const { cleanupExpiredVoiceOperationReceipts } = await import("../../src/data/voice-operation-receipts.js");
+  await cleanupExpiredVoiceOperationReceipts(db);
+  assert.match(captured, /DELETE FROM voice_operation_receipts WHERE created_at < datetime\('now', '-30 days'\)/);
+});
