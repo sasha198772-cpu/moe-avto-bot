@@ -514,6 +514,16 @@ export async function buildVoiceAssistantResponse({
       keyboard: keyboards.main
     };
   }
+  if (command.status === "not_implemented") {
+    return {
+      reply: locale === "kk"
+        ? "Бұл дауыстық әрекет әлі қосылған жоқ. Ештеңе өзгертілмеді. Әзірге осы бөлімнің батырмаларын пайдаланыңыз."
+        : locale === "en"
+          ? "This voice action is not connected yet. Nothing was changed. Please use the buttons in this section for now."
+          : "Это голосовое действие пока не подключено. Ничего не изменено. Пока воспользуйся кнопками соответствующего раздела.",
+      keyboard: keyboards.main
+    };
+  }
   if (command.status === "unsupported_voice") {
     return {
       reply: locale === "kk"
