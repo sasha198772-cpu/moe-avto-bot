@@ -19,6 +19,7 @@ function createDb({ review = null, applied = null, userState = null } = {}) {
           statement.values = values;
           return {
             async first() {
+              if (sql.includes("AS voice_busy")) return { ...(review || {}), voice_busy: 0 };
               if (sql.includes("SELECT transcript, awaiting_correction")) return review;
               if (sql.includes("SELECT 1 AS applied")) return applied;
               if (sql.includes("SELECT step, data FROM user_states")) return userState;
