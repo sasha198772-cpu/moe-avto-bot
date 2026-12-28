@@ -93,6 +93,11 @@ test("does not mistake a numeric thousands phrase for its multiplier-free number
   assert.equal(parseVoiceCommand("Expense 2 million fuel").data.amount, 2000000);
 });
 
+test("does not mistake fuel volume for the expense amount", () => {
+  assert.equal(parseVoiceCommand("Заправил 40 литров на 5000 бензин").data.amount, 5000);
+  assert.equal(parseVoiceCommand("Spent 35 liters for 6000 fuel").data.amount, 6000);
+});
+
 test("parses yesterday, day-before-yesterday and explicit expense dates", () => {
   const yesterday = parseVoiceCommand("Вчера потратил 15 тысяч на бензин", "ru", "2026-12-28");
   assert.equal(yesterday.status, "needs_confirmation");
