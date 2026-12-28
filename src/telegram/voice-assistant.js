@@ -41,6 +41,7 @@ export async function prepareVoiceMessage({
   let voiceReviewPrompt = false;
   let voiceReviewCancelled = false;
   let voiceReviewNeedsCorrectionText = false;
+  let voiceReviewTranscript = null;
   let voiceBusy = false;
   let voiceDuplicate = false;
   let voiceOperationKey = null;
