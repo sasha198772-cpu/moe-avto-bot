@@ -9,6 +9,8 @@ import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehi
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
+import { transcribeTelegramVoice } from "./src/telegram/voice-input.js";
+import { parseVoiceCommand } from "./src/telegram/voice-command.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -93,9 +95,26 @@ var worker_default = {
       }
       const chatId = message.chat.id;
       const userId = String(message.from.id);
-      const rawText = (message.text || "").trim();
+      let rawText = (message.text || "").trim();
+      let voiceTranscript = null;
+      let voiceInputError = null;
+      const voiceConversationState = message.voice ? await getUserState(env.DB, userId) : null;
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
+      if (message.voice) {
+        try {
+          voiceTranscript = await transcribeTelegramVoice({
+            botToken: env.BOT_TOKEN,
+            voice: message.voice,
+            ai: env.AI,
+            language: locale
+          });
+          rawText = voiceTranscript;
+        } catch (error) {
+          voiceInputError = error instanceof Error ? error.message : "Не удалось обработать голосовое сообщение.";
+          rawText = "";
+        }
+      }
       const skipKeyboard = getSkipKeyboard(locale);
       const vehicleEngineKeyboard = getVehicleEngineKeyboard(locale);
       const isSkipInput = (value) => isOptionalFieldSkip(value, locale);
@@ -143,7 +162,8 @@ var worker_default = {
         "license": ["\u{1FAAA} \u0416\u04AF\u0440\u0433\u0456\u0437\u0443\u0448\u0456 \u043A\u0443\u04D9\u043B\u0456\u0433\u0456", "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435", "\u{1FAAA} Driver's license"],
         "support": ["📩 Әзірлеушімен байланысу", "📩 Связаться с разработчиком", "📩 Contact developer"],
         "my_support": ["📂 Менің өтініштерім", "📂 Мои обращения", "📂 My tickets"],
-        "admin_support": ["🛠 Өтініштер (әкімші)", "🛠 Обращения", "🛠 Support inbox"]
+        "admin_support": ["🛠 Өтініштер (әкімші)", "🛠 Обращения", "🛠 Support inbox"],
+        "voice_input": ["🎙️ Дауыспен енгізу", "🎙️ Голосовой ввод", "🎙️ Voice input"]
       };
       const label = /* @__PURE__ */ __name2((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
       const actionByLabel = /* @__PURE__ */ new Map();
@@ -194,7 +214,8 @@ var worker_default = {
         license: "\u{1FAAA} \u0412\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0443\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D\u0438\u0435",
         support: "📩 Связаться с разработчиком",
         my_support: "📂 Мои обращения",
-        admin_support: "🛠 Обращения"
+        admin_support: "🛠 Обращения",
+        voice_input: "🎙️ Голосовой ввод"
       };
       let text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
       const answerAliases = /* @__PURE__ */ new Map([
@@ -225,6 +246,21 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
+      const voiceCommand = voiceTranscript && !voiceConversationState
+        ? parseVoiceCommand(voiceTranscript, locale)
+        : null;
+      const voiceActionByIntent = {
+        expense_totals: "expense_totals",
+        expense_history: "expense_history",
+        document_list: "document_list",
+        reminder_list: "reminder_list",
+        service_history: "service_history",
+        switch_vehicle: "switch_vehicle",
+        change_language: "language"
+      };
+      if (voiceCommand?.status === "ready" && voiceActionByIntent[voiceCommand.intent]) {
+        text = canonicalByAction[voiceActionByIntent[voiceCommand.intent]];
+      }
       const activeVehicle = await getActiveVehicle(env.DB, userId);
       const activeVehicleId = activeVehicle ? Number(activeVehicle.id) : null;
       const mainKeyboard = {
@@ -422,7 +458,86 @@ var worker_default = {
       let keyboard = mainKeyboard;
       let replyParseMode = null;
       let replyPhoto = null;
-      if (message.photo && message.photo.length) {
+      if (voiceInputError) {
+        reply = voiceInputError;
+        keyboard = mainKeyboard;
+      } else if (text === canonicalByAction.voice_input) {
+        reply = locale === "kk"
+          ? "🎙️ Микрофон белгішесін басып, дауыстық хабарлама жіберіңіз. Мысалы: «5000 теңгеге жанармай құйдым» немесе «Пробег 319740»."
+          : locale === "en"
+            ? "🎙️ Tap the microphone icon and send a voice message. For example: “I spent 5000 on fuel” or “Mileage 319740”."
+            : "🎙️ Нажми значок микрофона и отправь голосовое сообщение. Например: «Потратил 5000 на бензин» или «Пробег 319740».";
+        keyboard = mainKeyboard;
+      } else if (voiceCommand && voiceCommand.status === "needs_confirmation") {
+        await saveState("voice_pending_confirmation", {
+          intent: voiceCommand.intent,
+          data: voiceCommand.data
+        });
+        if (voiceCommand.intent === "add_expense") {
+          const categoryLabels = {
+            fuel: canonicalByAction.fuel,
+            repair: canonicalByAction.repair,
+            parts: canonicalByAction.parts,
+            other: canonicalByAction.other
+          };
+          const today = getKazakhstanToday().split("-").reverse().join(".");
+          reply = locale === "kk"
+            ? "Мына деректерді сақтайын ба?\n\nСанат: " + categoryLabels[voiceCommand.data.category] + "\nСома: " + Number(voiceCommand.data.amount).toLocaleString("ru-RU") + " тг\nКүні: " + today + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+            : locale === "en"
+              ? "Should I save this expense?\n\nCategory: " + categoryLabels[voiceCommand.data.category] + "\nAmount: " + Number(voiceCommand.data.amount).toLocaleString("en-US") + " KZT\nDate: " + today + "\n\nReply “Yes” to confirm or “No” to cancel."
+              : "Правильно понял? Сохранить расход?\n\nКатегория: " + categoryLabels[voiceCommand.data.category] + "\nСумма: " + Number(voiceCommand.data.amount).toLocaleString("ru-RU") + " тг\nДата: " + today + "\n\nОтветь «Да» для сохранения или «Нет» для отмены.";
+        } else {
+          reply = locale === "kk"
+            ? "Ағымдағы жүрісті " + Number(voiceCommand.data.mileage).toLocaleString("ru-RU") + " км етіп өзгертейін бе? Растау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+            : locale === "en"
+              ? "Should I update the current mileage to " + Number(voiceCommand.data.mileage).toLocaleString("en-US") + " km? Reply “Yes” to confirm or “No” to cancel."
+              : "Правильно понял? Обновить текущий пробег до " + Number(voiceCommand.data.mileage).toLocaleString("ru-RU") + " км? Ответь «Да» для подтверждения или «Нет» для отмены.";
+        }
+        keyboard = {
+          keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]],
+          resize_keyboard: true
+        };
+      } else if (voiceCommand && voiceCommand.status === "needs_clarification") {
+        const prompts = {
+          amount: locale === "kk" ? "сомасын" : locale === "en" ? "the amount" : "сумму",
+          category: locale === "kk" ? "санатын" : locale === "en" ? "the category" : "категорию",
+          mileage: locale === "kk" ? "жүрісті" : locale === "en" ? "the mileage" : "пробег",
+          service_date: locale === "kk" ? "қызмет күнін" : locale === "en" ? "the service date" : "дату обслуживания",
+          cost: locale === "kk" ? "құнын" : locale === "en" ? "the cost" : "стоимость",
+          title: locale === "kk" ? "атауын" : locale === "en" ? "a title" : "название",
+          date: locale === "kk" ? "күнін" : locale === "en" ? "the date" : "дату",
+          document_type: locale === "kk" ? "құжат түрін" : locale === "en" ? "the document type" : "тип документа",
+          expiry_date: locale === "kk" ? "аяқталу күнін" : locale === "en" ? "the expiry date" : "дату окончания"
+        };
+        const missing = (voiceCommand.missing || []).map((key) => prompts[key] || key);
+        reply = locale === "kk"
+          ? "Сөзіңізді түсіндім, бірақ нақтылау керек: " + missing.join(", ") + ". Қосымша мәлімет жіберіңіз."
+          : locale === "en"
+            ? "I understood the request, but need a little more detail: " + missing.join(", ") + ". Please clarify."
+            : "Я понял запрос, но нужно уточнить: " + missing.join(", ") + ". Напиши недостающие данные.";
+        keyboard = mainKeyboard;
+      } else if (voiceCommand && voiceCommand.status === "unsupported_voice") {
+        reply = locale === "kk"
+          ? "Көлікті дауыспен тіркемейміз: маркасы, моделі, жылы және VIN қате танылуы мүмкін. Бұл әрекетті батырмалар арқылы орындаңыз."
+          : locale === "en"
+            ? "Vehicle registration is not available by voice because the make, model, year and VIN could be misrecognized. Please use the buttons."
+            : "Добавление автомобиля голосом пока отключено: марка, модель, год и VIN могут распознаться неверно. Используй для этого кнопки.";
+        keyboard = vehiclesKeyboard;
+      } else if (voiceCommand && voiceCommand.status === "requires_manual_flow") {
+        reply = locale === "kk"
+          ? "Бұл маңызды әрекетті қауіпсіздік үшін тек батырмалар арқылы орындауға болады."
+          : locale === "en"
+            ? "For safety, this important action can only be completed through the buttons."
+            : "Это важное действие из соображений безопасности можно выполнить только через кнопки.";
+        keyboard = mainKeyboard;
+      } else if (voiceCommand && voiceCommand.status === "unrecognized") {
+        reply = locale === "kk"
+          ? "Сұрауды түсінбедім. Мысалы: «Шығын 5000 жанармай», «Жүріс 319740», «Құжаттарды көрсет» деп айтып көріңіз."
+          : locale === "en"
+            ? "I didn't understand. Try: “Expense 5000 fuel”, “Mileage 319740”, or “Show documents”."
+            : "Я пока не понял команду. Попробуй так: «Расход 5000 бензин», «Пробег 319740», «Покажи документы» или «Итоги расходов».";
+        keyboard = mainKeyboard;
+      } else if (message.photo && message.photo.length) {
         const uploadState = await getUserState(env.DB, userId);
         if (uploadState && uploadState.step === "vehicle_photo_upload") {
           const uploadData = JSON.parse(uploadState.data || "{}");
@@ -1075,10 +1190,65 @@ var worker_default = {
         replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
         keyboard = documentsKeyboard;
       } else {
-        const state = await getUserState(env.DB, userId);
+        const state = message.voice ? voiceConversationState : await getUserState(env.DB, userId);
         if (state) {
           const data = JSON.parse(state.data || "{}");
-          if (state.step === "vehicle_photo_upload") {
+          if (state.step === "voice_pending_confirmation") {
+            const answer = text.trim().toLowerCase();
+            const confirmed = ["да", "yes", "иә", "ия"].includes(answer);
+            const declined = ["нет", "no", "жоқ", "отмена", "cancel"].includes(answer);
+            if (declined) {
+              await clearUserState(env.DB, userId);
+              reply = locale === "kk" ? "Әрекет тоқтатылды. Ештеңе сақталған жоқ." : locale === "en" ? "Cancelled. Nothing was saved." : "Отменил. Ничего не сохранено.";
+              keyboard = mainKeyboard;
+            } else if (!confirmed) {
+              reply = locale === "kk" ? "Растау үшін «Иә» немесе бас тарту үшін «Жоқ» деп жауап беріңіз." : locale === "en" ? "Reply “Yes” to confirm or “No” to cancel." : "Ответь «Да» для подтверждения или «Нет» для отмены.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
+            } else if (!activeVehicleId) {
+              await clearUserState(env.DB, userId);
+              reply = locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.";
+              keyboard = vehiclesKeyboard;
+            } else if (data.intent === "add_expense") {
+              const categoryLabels = {
+                fuel: canonicalByAction.fuel,
+                repair: canonicalByAction.repair,
+                parts: canonicalByAction.parts,
+                other: canonicalByAction.other
+              };
+              const category = categoryLabels[data.data?.category];
+              const amount = Number(data.data?.amount);
+              if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
+                await clearUserState(env.DB, userId);
+                reply = locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.";
+              } else {
+                const expenseDate = getKazakhstanToday().split("-").reverse().join(".");
+                await createExpenseForUser(env.DB, userId, activeVehicleId, {
+                  category,
+                  expense_date: expenseDate,
+                  amount,
+                  notes: ""
+                }, updateId);
+                await clearUserState(env.DB, userId);
+                reply = locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amount.toLocaleString("en-US") + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + ".";
+              }
+              keyboard = expensesKeyboard;
+            } else if (data.intent === "update_mileage") {
+              const mileage = Number(data.data?.mileage);
+              if (!Number.isSafeInteger(mileage) || mileage < 0) {
+                await clearUserState(env.DB, userId);
+                reply = locale === "kk" ? "Жүріс мәнін тексеру мүмкін болмады. Деректер өзгертілмеді." : locale === "en" ? "I couldn't validate the mileage. Nothing was changed." : "Не удалось проверить пробег. Данные не изменены.";
+              } else {
+                await updateCurrentMileageForUser(env.DB, mileage, activeVehicleId, userId);
+                await clearUserState(env.DB, userId);
+                reply = locale === "kk" ? "✅ Ағымдағы жүріс жаңартылды: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Current mileage updated: " + mileage.toLocaleString("en-US") + " km." : "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.";
+              }
+              keyboard = mainKeyboard;
+            } else {
+              await clearUserState(env.DB, userId);
+              reply = locale === "kk" ? "Бұл әрекет әзірге қолжетімсіз. Ештеңе сақталған жоқ." : locale === "en" ? "This action is not available yet. Nothing was saved." : "Это действие пока не поддерживается. Ничего не сохранено.";
+              keyboard = mainKeyboard;
+            }
+          } else if (state.step === "vehicle_photo_upload") {
             reply = locale === "kk" ? "📸 Көлік фотосын сурет ретінде жіберіңіз немесе /cancel жіберіңіз." : locale === "en" ? "📸 Please send the vehicle image as a photo, or send /cancel." : "📸 Пришли фотографию автомобиля именно как фото или отправь /cancel.";
             keyboard = { keyboard: [[{ text: "/cancel" }]], resize_keyboard: true };
           } else if (state.step === "support_user_new") {
@@ -2206,6 +2376,15 @@ var worker_default = {
           }
           return line;
         }).join("\n");
+      }
+      if (keyboard && Array.isArray(keyboard.keyboard)) {
+        const voiceButtonText = label("voice_input");
+        const alreadyHasVoiceButton = keyboard.keyboard.some((row) =>
+          Array.isArray(row) && row.some((button) => button.text === voiceButtonText)
+        );
+        if (!alreadyHasVoiceButton) {
+          keyboard = { ...keyboard, keyboard: [...keyboard.keyboard, [{ text: voiceButtonText }]] };
+        }
       }
       if (updateId !== null) {
         await saveProcessedUpdateResponse(env.DB, chatId, (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId);
