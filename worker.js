@@ -573,7 +573,7 @@ var worker_default = {
             ? "For now, voice can set the full current odometer reading only. Adding a trip distance is not enabled yet; nothing was changed."
             : "Пока голосом можно указать только полное текущее показание одометра. Прибавление расстояния поездки ещё не подключено. Данные не изменены.";
         keyboard = mainKeyboard;
-
+      } else if (voiceCommand && voiceCommand.status === "requires_manual_flow") {
         reply = locale === "kk"
           ? "Бұл маңызды әрекетті қауіпсіздік үшін тек батырмалар арқылы орындауға болады."
           : locale === "en"
