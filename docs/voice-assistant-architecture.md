@@ -80,3 +80,12 @@
 5. До выпуска согласовать с владельцем каталог команд, тексты уведомлений, подтверждения, уточнения, сроки и получателей.
 
 Никакие миграции из этой ветки не применялись в Cloudflare. Merge и deployment требуют отдельного согласования.
+
+
+## Additional safeguards added during the final review
+
+- The voice odometer write is monotonic. The SQL update compares the proposed value with the currently stored mileage inside the same D1 batch; a lower value is rejected even if the odometer changed after the confirmation card was shown.
+- A rejected lower reading reports the current stored reading and removes the pending operation receipt so the user can correct the command and retry.
+- Temporary transcript-review text expires after 10 minutes. Expired review text is deleted when the user next opens the voice inbox and is not passed to the command parser.
+- Speech-recognition and Telegram download errors are presented in the user's interface language (Russian, Kazakh or English), without exposing internal error details.
+- Expense amounts support common shorthand such as "15к", "15 тысяч", "15 тыс", "15 мың" and "15 thousand"; these are normalized before the confirmation card is built.
