@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   prepareVoiceMessage,
-  parseVoiceAssistantCommand
+  parseVoiceAssistantCommand,
+  handleVoiceAssistantConfirmation
 } from "../../src/telegram/voice-assistant.js";
 
 function createDb({ review = null, applied = null, userState = null } = {}) {
@@ -122,6 +123,71 @@ test("voice coordinator releases its lease when setup fails after acquisition", 
   }), /simulated state read failure/);
   assert.ok(calls.some(call => call.sql.includes("INSERT INTO voice_processing_locks")));
   assert.ok(calls.some(call => call.sql.includes("DELETE FROM voice_processing_locks")));
+});
+
+test("voice confirmation expiry clears state and does not write data", async () => {
+  const db = createDb();
+  let writes = 0;
+  const result = await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: { intent: "add_expense", expires_at: 1, operation_key: "voice-id" },
+    text: "Да", locale: "ru", updateId: 6, botToken: "token",
+    categoryLabels: {}, keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    createExpense: async () => { writes += 1; return { applied: true }; }
+  });
+  assert.equal(result.keyboard, "main");
+  assert.match(result.reply, /истекло/);
+  assert.equal(writes, 0);
+});
+
+test("voice expense confirmation delegates the write and clears the pending state", async () => {
+  const db = createDb();
+  let writeArgs;
+  const result = await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "add_expense",
+      data: { category: "fuel", amount: 15000 },
+      operation_key: "voice-id",
+      expires_at: Date.now() + 180000
+    },
+    text: "Да", locale: "ru", updateId: 7, botToken: "token",
+    categoryLabels: { fuel: "⛽ Топливо" },
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    getToday: () => "2026-12-28",
+    createExpense: async (...args) => { writeArgs = args; return { applied: true }; }
+  });
+  assert.equal(result.keyboard, "expenses");
+  assert.match(result.reply, /15.000/);
+  assert.equal(writeArgs[0], db);
+  assert.equal(writeArgs[1], "123");
+  assert.equal(writeArgs[2], 7);
+  assert.equal(writeArgs[3].amount, 15000);
+  assert.equal(writeArgs[4], "voice-id");
+  assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM user_states")));
+});
+
+test("voice mileage confirmation delegates the update without changing reminder behavior", async () => {
+  const db = createDb();
+  let mileageArgs;
+  const result = await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "update_mileage",
+      data: { mileage: 320000 },
+      operation_key: "voice-mileage",
+      expires_at: Date.now() + 180000
+    },
+    text: "Да", locale: "en", updateId: 8, botToken: "token",
+    categoryLabels: {},
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    updateMileage: async (...args) => { mileageArgs = args; return { applied: true }; },
+    getOilSettings: async () => null
+  });
+  assert.equal(result.keyboard, "main");
+  assert.match(result.reply, /320,000 km/);
+  assert.equal(mileageArgs[3], 320000);
+  assert.equal(mileageArgs[4], "voice-mileage");
 });
 
 test("voice command parsing stays behind the coordinator boundary", () => {
