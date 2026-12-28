@@ -56,3 +56,31 @@ test("parses Kazakh spoken mileage", () => {
   assert.equal(result.intent, "update_mileage");
   assert.equal(result.data.mileage, 320000);
 });
+
+test("maintenance voice request is only a clarification proposal", () => {
+  const result = parseVoiceCommand("Запиши замену масла");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.status, "needs_clarification");
+  assert.deepEqual(result.missing, ["service_date", "mileage", "cost"]);
+  assert.equal(result.data.service_name, "Запиши замену масла");
+});
+
+test("reminder voice request does not create a reminder without details", () => {
+  const result = parseVoiceCommand("Напомни мне");
+  assert.equal(result.intent, "add_reminder");
+  assert.equal(result.status, "needs_clarification");
+  assert.deepEqual(result.missing, ["title", "date"]);
+});
+
+test("document voice request does not create a document without details", () => {
+  const result = parseVoiceCommand("Добавь документ");
+  assert.equal(result.intent, "add_document");
+  assert.equal(result.status, "needs_clarification");
+  assert.deepEqual(result.missing, ["document_type", "expiry_date"]);
+});
+
+test("recognizes service totals and reminder/document list intents without mutating data", () => {
+  assert.equal(parseVoiceCommand("Итоги обслуживания").intent, "unknown");
+  assert.equal(parseVoiceCommand("Покажи напоминания").intent, "reminder_list");
+  assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
+});
