@@ -254,9 +254,9 @@ export async function prepareVoiceMessage({
   }
 }
 
-export function parseVoiceAssistantCommand(transcript, locale, hasActiveConversation = false) {
+export function parseVoiceAssistantCommand(transcript, locale, hasActiveConversation = false, todayIso = null) {
   return transcript && !hasActiveConversation
-    ? parseVoiceCommand(transcript, locale)
+    ? parseVoiceCommand(transcript, locale, todayIso)
     : null;
 }
 
@@ -364,7 +364,7 @@ export async function handleVoiceAssistantConfirmation({
       };
     }
 
-    const expenseDate = getToday().split("-").reverse().join(".");
+    const expenseDate = data.data?.expense_date || getToday().split("-").reverse().join(".");
     const operationKey = data.operation_key || ("telegram-update-" + updateId);
     const writeResult = await createExpense(db, telegramId, vehicleId, {
       category,
@@ -540,7 +540,7 @@ export async function buildVoiceAssistantResponse({
       throw error;
     }
     if (command.intent === "add_expense") {
-      const today = getToday().split("-").reverse().join(".");
+      const today = command.data.expense_date || getToday().split("-").reverse().join(".");
       return {
         reply: locale === "kk"
           ? "Мына деректерді сақтайын ба?\n\nСанат: " + categoryLabels[command.data.category] + "\nСома: " + Number(command.data.amount).toLocaleString("ru-RU") + " тг\nКүні: " + today + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
