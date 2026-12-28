@@ -55,9 +55,10 @@ export async function prepareVoiceMessage({
     voiceBusy = !(await acquireVoiceProcessingLock(db, telegramId, lockToken));
   }
 
-  let voiceConversationState = message?.voice && !voiceBusy
-    ? await getUserState(db, telegramId)
-    : null;
+  try {
+    let voiceConversationState = message?.voice && !voiceBusy
+      ? await getUserState(db, telegramId)
+      : null;
   const pendingVoiceReview = await getVoiceTranscriptReview(db, telegramId);
   voiceOperationKey = pendingVoiceReview?.voice_file_unique_id || null;
   const incomingVoiceOperationKey = message?.voice
@@ -128,22 +129,32 @@ export async function prepareVoiceMessage({
     }
   }
 
-  return {
-    rawText,
-    voiceTranscript,
-    voiceInputError,
-    voiceReviewStarted,
-    voiceReviewPrompt,
-    voiceReviewCancelled,
-    voiceReviewNeedsCorrectionText,
-    voiceBusy,
-    voiceDuplicate,
-    voiceOperationKey,
-    voiceReviewTranscript: voiceReviewTranscript ?? pendingVoiceReview?.transcript ?? null,
-    voiceConversationState,
-    lockUserId,
-    lockToken
-  };
+    return {
+      rawText,
+      voiceTranscript,
+      voiceInputError,
+      voiceReviewStarted,
+      voiceReviewPrompt,
+      voiceReviewCancelled,
+      voiceReviewNeedsCorrectionText,
+      voiceBusy,
+      voiceDuplicate,
+      voiceOperationKey,
+      voiceReviewTranscript: voiceReviewTranscript ?? pendingVoiceReview?.transcript ?? null,
+      voiceConversationState,
+      lockUserId,
+      lockToken
+    };
+  } catch (error) {
+    if (lockUserId && lockToken) {
+      try {
+        await releaseVoiceProcessingLock(db, lockUserId, lockToken);
+      } catch (cleanupError) {
+        console.error("Failed to release voice processing lease after coordinator error:", cleanupError instanceof Error ? cleanupError.name : "unknown error");
+      }
+    }
+    throw error;
+  }
 }
 
 export function parseVoiceAssistantCommand(transcript, locale, hasActiveConversation = false) {
