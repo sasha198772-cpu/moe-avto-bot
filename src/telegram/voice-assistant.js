@@ -31,7 +31,8 @@ export async function prepareVoiceMessage({
   message,
   locale,
   botToken,
-  ai
+  ai,
+  transcribeVoice = transcribeTelegramVoice
 }) {
   let rawText = (message?.text || "").trim();
   let voiceTranscript = null;
@@ -75,7 +76,7 @@ export async function prepareVoiceMessage({
       rawText = "";
     } else {
       try {
-        const transcript = await transcribeTelegramVoice({
+        const transcript = await transcribeVoice({
           botToken,
           voice: message.voice,
           ai,
