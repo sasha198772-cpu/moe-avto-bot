@@ -246,7 +246,7 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
-      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState));
+      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState), getKazakhstanToday());
       if (voiceCommand && ["needs_clarification", "unsupported_voice", "unsupported_mileage_mode", "not_implemented", "requires_manual_flow", "unrecognized"].includes(voiceCommand.status)) {
         await releaseVoiceAssistantOperation(env.DB, userId, voiceOperationKey);
         voiceOperationKey = null;
