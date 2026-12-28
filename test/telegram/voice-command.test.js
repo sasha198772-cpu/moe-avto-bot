@@ -160,3 +160,16 @@ test("recognizes supported read-only reminder and document list intents", () => 
   assert.equal(parseVoiceCommand("Покажи напоминания").intent, "reminder_list");
   assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
 });
+
+
+test("voice parser applies confirmed correction rules before intent parsing", () => {
+  const result = parseVoiceCommand("Добавь расход 5000 бензин", "ru", null, [{ from_word: "бен", to_word: "бензин" }]);
+  assert.equal(result.intent, "add_expense");
+  assert.equal(result.data.category, "fuel");
+});
+
+test("recognizes explicit voice correction dictionary management commands", () => {
+  assert.equal(parseVoiceCommand("Покажи словарь исправлений").intent, "list_voice_corrections");
+  assert.deepEqual(parseVoiceCommand("Запомни исправление бен на бензин").data, { from_word: "бен", to_word: "бензин" });
+  assert.deepEqual(parseVoiceCommand("Удали правило 4").data, { id: 4 });
+});
