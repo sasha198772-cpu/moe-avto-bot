@@ -12,7 +12,7 @@ import { requestTelegramApi } from "./src/telegram/api.js";
 import { transcribeTelegramVoice } from "./src/telegram/voice-input.js";
 import { parseVoiceCommand } from "./src/telegram/voice-command.js";
 import { getVoiceTranscriptReview, saveVoiceTranscriptReview, setVoiceTranscriptReviewCorrection, clearVoiceTranscriptReview } from "./src/data/voice-transcript-reviews.js";
-import { acquireVoiceProcessingLock, releaseVoiceProcessingLock } from "./src/data/voice-processing-locks.js";
+import { acquireVoiceProcessingLock, releaseVoiceProcessingLock, hasActiveVoiceProcessingLock } from "./src/data/voice-processing-locks.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -107,6 +107,9 @@ var worker_default = {
       let voiceReviewCancelled = false;
       let voiceReviewNeedsCorrectionText = false;
       let voiceBusy = false;
+      if (!message.voice) {
+        voiceBusy = await hasActiveVoiceProcessingLock(env.DB, userId);
+      }
       if (message.voice) {
         voiceLockUserId = userId;
         voiceLockToken = String(updateId ?? crypto.randomUUID());
@@ -137,20 +140,11 @@ var worker_default = {
             voiceReviewStarted = true;
             rawText = "";
           } catch (error) {
-      if (voiceLockUserId && voiceLockToken) {
-        try {
-          await releaseVoiceProcessingLock(env.DB, voiceLockUserId, voiceLockToken);
-        } catch (lockCleanupError) {
-          console.error("Не удалось освободить блокировку голосовой команды:", lockCleanupError);
-        }
-        voiceLockUserId = null;
-        voiceLockToken = null;
-      }
             voiceInputError = error instanceof Error ? error.message : "Не удалось обработать голосовое сообщение.";
             rawText = "";
           }
         }
-      } else if (pendingVoiceReview) {
+      } else if (pendingVoiceReview && !voiceBusy) {
         const answer = rawText.trim().toLocaleLowerCase();
         const continueLabels = ["продолжить", "жалғастыру", "continue"];
         const editLabels = ["исправить", "түзету", "correct"];
@@ -2525,6 +2519,15 @@ var worker_default = {
       await updatePinnedUserStats();
       return new Response("OK");
     } catch (error) {
+      if (voiceLockUserId && voiceLockToken) {
+        try {
+          await releaseVoiceProcessingLock(env.DB, voiceLockUserId, voiceLockToken);
+        } catch (lockCleanupError) {
+          console.error("Не удалось освободить блокировку голосовой команды:", lockCleanupError);
+        }
+        voiceLockUserId = null;
+        voiceLockToken = null;
+      }
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
       if (updateClaimed && !updateHandled && updateId !== null) {
         try {
