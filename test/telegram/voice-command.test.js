@@ -147,6 +147,15 @@ test("document voice request does not create a document without details", () => 
   assert.equal(result.status, "not_implemented");
 });
 
+test("recognizes explicit target language changes without a confirmation step", () => {
+  assert.deepEqual(parseVoiceCommand("Переключи язык на казахский"), {
+    intent: "set_language", status: "ready", confidence: 0.95, data: { language: "kk" }
+  });
+  assert.equal(parseVoiceCommand("Switch language to English").data.language, "en");
+  assert.equal(parseVoiceCommand("Сменить язык на русский").data.language, "ru");
+  assert.equal(parseVoiceCommand("Сменить язык").intent, "change_language");
+});
+
 test("recognizes supported read-only reminder and document list intents", () => {
   assert.equal(parseVoiceCommand("Покажи напоминания").intent, "reminder_list");
   assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
