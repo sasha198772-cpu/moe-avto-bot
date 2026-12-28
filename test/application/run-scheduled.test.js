@@ -38,6 +38,7 @@ test("scheduled workflow keeps cleanup and owner-linked notification queries", a
   });
 
   assert.match(calls[0].sql, /DELETE FROM processed_updates WHERE processed_at < datetime\('now', '-30 days'\)/);
+  assert.match(calls[1].sql, /DELETE FROM voice_transcript_reviews WHERE created_at < datetime\('now', '-10 minutes'\)/);
   const selects = calls.filter(call => call.sql.startsWith("SELECT"));
   assert.equal(selects.length, 5);
   assert.equal(selects[0].values.length, 1);
