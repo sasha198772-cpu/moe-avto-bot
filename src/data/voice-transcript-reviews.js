@@ -55,3 +55,10 @@ export async function clearVoiceTranscriptReview(db, telegramId) {
     "DELETE FROM voice_transcript_reviews WHERE telegram_id = ?"
   ).bind(telegramId).run();
 }
+
+/** Periodic physical cleanup for reviews that expired even if the owner never returned. */
+export async function cleanupExpiredVoiceTranscriptReviews(db) {
+  return db.prepare(
+    "DELETE FROM voice_transcript_reviews WHERE created_at < datetime('now', '-10 minutes')"
+  ).run();
+}
