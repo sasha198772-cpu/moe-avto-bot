@@ -471,3 +471,32 @@ test("a second voice note cannot replace an unfinished transcript review", async
   assert.match(response.reply, /Сначала проверь распознанный текст/);
   assert.equal(response.keyboard, "review");
 });
+
+test("voice correction dictionary list renders real line breaks", async () => {
+  const db = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async all() {
+              return { results: [{ id: 1, from_word: "gazo", to_word: "бензин" }] };
+            }
+          };
+        }
+      };
+    }
+  };
+  const result = await buildVoiceAssistantResponse({
+    context: {},
+    command: { intent: "list_voice_corrections", status: "ready" },
+    text: "Покажи словарь исправлений",
+    locale: "ru",
+    voiceInputLabel: "🎤 Голосовой помощник",
+    keyboards: { main: "main" },
+    categoryLabels: {},
+    db,
+    telegramId: "123"
+  });
+  assert.match(result.reply, /\\n\\n|\n\n/);
+  assert.doesNotMatch(result.reply, /\\\\n/);
+});
