@@ -169,8 +169,22 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null) {
   if (hasAny(normalized, ["сменить автомобиль", "переключить автомобиль", "switch vehicle", "көлікті ауыстыру"])) {
     return { intent: "switch_vehicle", status: "ready", confidence: 0.9 };
   }
-  if (hasAny(normalized, ["сменить язык", "изменить язык", "change language", "тілді өзгерту"])) {
-    return { intent: "change_language", status: "ready", confidence: 0.9 };
+  const languageChangeRequested = hasAny(normalized, [
+    "сменить язык", "изменить язык", "переключить язык", "переключись на",
+    "change language", "switch language", "switch to", "тілді өзгерту",
+    "тілді ауыстыру", "тілге ауыс", "сөйле"
+  ]);
+  if (languageChangeRequested) {
+    const targetLanguage = hasAny(normalized, ["казахский", "казахша", "қазақша", "қазақ тілі", "kazakh"])
+      ? "kk"
+      : hasAny(normalized, ["русский", "по русски", "орысша", "russian"])
+        ? "ru"
+        : hasAny(normalized, ["английский", "по английски", "ағылшынша", "english"])
+          ? "en"
+          : null;
+    return targetLanguage
+      ? { intent: "set_language", status: "ready", confidence: 0.95, data: { language: targetLanguage } }
+      : { intent: "change_language", status: "ready", confidence: 0.9 };
   }
 
   const incrementalDistanceLanguage = hasAny(normalized, [
