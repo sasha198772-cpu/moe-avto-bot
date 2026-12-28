@@ -320,6 +320,46 @@ test("voice response builder creates a localized expense confirmation card", asy
   assert.equal(saved[1].expires_at > Date.now(), true);
 });
 
+test("voice expense confirmation card displays the parsed spoken date", async () => {
+  const result = await buildVoiceAssistantResponse({
+    context: { voiceOperationKey: "voice-date-1" },
+    command: {
+      intent: "add_expense",
+      status: "needs_confirmation",
+      data: { category: "fuel", amount: 15000, expense_date: "27.12.2026" }
+    },
+    text: "Вчера потратил 15 тысяч на бензин",
+    locale: "ru",
+    voiceInputLabel: "🎤 Голосовой помощник",
+    categoryLabels: { fuel: "⛽ Топливо" },
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    saveState: async () => {},
+    getToday: () => "2026-12-28"
+  });
+  assert.match(result.reply, /Дата: 27\.12\.2026/);
+  assert.doesNotMatch(result.reply, /Дата: 28\.12\.2026/);
+});
+
+test("confirmed voice expense persists the spoken date instead of replacing it with today", async () => {
+  const db = createDb();
+  let savedExpense;
+  await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "add_expense",
+      data: { category: "fuel", amount: 15000, expense_date: "27.12.2026" },
+      operation_key: "voice-date-write",
+      expires_at: Date.now() + 180000
+    },
+    text: "Да", locale: "ru", updateId: 88, botToken: "token",
+    categoryLabels: { fuel: "⛽ Топливо" },
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    getToday: () => "2026-12-28",
+    createExpense: async (...args) => { savedExpense = args[3]; return { applied: true }; }
+  });
+  assert.equal(savedExpense.expense_date, "27.12.2026");
+});
+
 test("voice response builder explains that unfinished intents are not active", async () => {
   const result = await buildVoiceAssistantResponse({
     context: {},
