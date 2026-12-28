@@ -38,3 +38,10 @@ test("rejects invalid or multi-word correction rules", async () => {
   const db = mockDb();
   await assert.rejects(saveVoiceCorrectionRule(db, "123", "two words", "diesel"), /Invalid/);
 });
+
+test("rejects rules that could rewrite negation or command-control words", async () => {
+  const db = mockDb();
+  await assert.rejects(saveVoiceCorrectionRule(db, "123", "не", "да"), /Invalid/);
+  await assert.rejects(saveVoiceCorrectionRule(db, "123", "gazo", "удали"), /Invalid/);
+  assert.equal(detectSingleWordCorrection("не бензин", "да бензин"), null);
+});
