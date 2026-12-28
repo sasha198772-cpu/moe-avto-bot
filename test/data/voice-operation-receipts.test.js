@@ -71,14 +71,31 @@ test("voice expense write converts accepted input receipt and inserts atomically
   assert.deepEqual(batch[3].values, ["123", 7, "Fuel", "29.12.2026", 15000, "", 901, "123", "voice-file-abc"]);
 });
 
-test("voice mileage write converts accepted input receipt and suppresses an applied duplicate", async () => {
-  const db = mockBatchDb([{}, {}, {}, { meta: { changes: 0 } }, { meta: { changes: 0 } }]);
+test("voice mileage write is monotonic and does not apply a duplicate receipt", async () => {
+  const db = mockBatchDb([{}, {}, { meta: { changes: 0 } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }]);
   const result = await updateVoiceMileageOnce(db, "123", 7, 320000, "voice-file-abc");
   assert.equal(result.applied, false);
+  assert.equal(result.reason, "already_applied");
   const batch = db.calls.at(-1).batch;
-  assert.equal(batch.length, 5);
+  assert.equal(batch.length, 6);
   assert.match(batch[2].sql, /operation_type = 'input'/);
   assert.match(batch[3].sql, /UPDATE vehicles SET mileage/);
-  assert.match(batch[3].sql, /EXISTS \(SELECT 1 FROM voice_operation_receipts/);
-  assert.deepEqual(batch[3].values, [320000, 7, "123", "123", "voice-file-abc"]);
+  assert.match(batch[3].sql, /CAST\(COALESCE\(mileage, 0\) AS INTEGER\) <= \?/);
+  assert.deepEqual(batch[3].values, [320000, 7, "123", 320000, "123", "voice-file-abc"]);
+  assert.match(batch[4].sql, /mileage\) AS INTEGER\) = \?/);
+  assert.match(batch[5].sql, /status = 'pending'/);
+});
+
+test("voice mileage write returns a lower-than-current result and removes the pending receipt", async () => {
+  const db = mockBatchDb([{}, {}, { meta: { changes: 1 } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }, { meta: { changes: 1 } }]);
+  db.prepare = function(sql) {
+    const call = { sql };
+    this.calls.push(call);
+    return { bind(...values) { call.values = values; return { async first() { return { mileage: 320000 }; }, run: async () => ({ success: true }) }; } };
+  };
+  const result = await updateVoiceMileageOnce(db, "123", 7, 319000, "voice-file-xyz");
+  assert.equal(result.applied, false);
+  assert.equal(result.reason, "lower_than_current");
+  assert.equal(result.currentMileage, 320000);
+  assert.match(db.calls.at(-1).sql, /SELECT mileage FROM vehicles/);
 });
