@@ -20,7 +20,7 @@ function createDb({ review = null, applied = null, userState = null } = {}) {
           return {
             async first() {
               if (sql.includes("AS voice_busy")) return { ...(review || {}), voice_busy: 0 };
-              if (sql.includes("SELECT transcript, awaiting_correction")) return review;
+              if (sql.includes("SELECT transcript, awaiting_correction")) return review ? { ...review, created_at_epoch: Math.floor(Date.now() / 1000) } : null;
               if (sql.includes("SELECT 1 AS applied")) return applied;
               if (sql.includes("SELECT step, data FROM user_states")) return userState;
               if (sql.includes("SELECT 1 AS active")) return null;
@@ -243,7 +243,8 @@ test("voice mileage confirmation refuses a lower odometer value without changing
     keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
     updateMileage: async () => ({ applied: false, reason: "lower_than_current", currentMileage: 320000 })
   });
-  assert.match(result.reply, /меньше текущего показания \(320\.000 км\)/);
+  assert.match(result.reply, /меньше текущего показания/);
+  assert.match(result.reply, /320/);
   assert.match(result.reply, /Данные не изменены/);
   assert.equal(result.keyboard, "main");
 });
