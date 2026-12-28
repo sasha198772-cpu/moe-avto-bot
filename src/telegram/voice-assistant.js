@@ -81,8 +81,7 @@ export async function prepareVoiceMessage({
         const transcript = await transcribeVoice({
           botToken,
           voice: message.voice,
-          ai,
-          language: locale
+          ai
         });
         await saveVoiceTranscriptReview(db, telegramId, transcript, incomingVoiceOperationKey);
         voiceOperationKey = incomingVoiceOperationKey;
