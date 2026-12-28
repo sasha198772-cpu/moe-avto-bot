@@ -434,3 +434,40 @@ test("declining a voice correction offer never writes a dictionary rule", async 
   assert.match(result.reply, /правило не сохранено/);
   assert.equal(db.calls.some(call => call.sql.includes("INSERT INTO voice_correction_dictionary")), false);
 });
+
+test("a second voice note cannot replace an unfinished transcript review", async () => {
+  const db = createDb({ review: {
+    transcript: "Пробег 320000",
+    awaiting_correction: 0,
+    voice_file_unique_id: "first-voice"
+  } });
+  let transcriptions = 0;
+  const context = await prepareVoiceMessage({
+    db, telegramId: "123", updateId: 902,
+    message: { voice: { file_id: "second-file", file_unique_id: "second-voice", duration: 3 } },
+    locale: "ru", botToken: "token", ai: {},
+    transcribeVoice: async () => {
+      transcriptions += 1;
+      return "Добавь расход 15000";
+    }
+  });
+
+  assert.equal(transcriptions, 0);
+  assert.equal(context.voiceReviewPrompt, true);
+  assert.equal(context.voiceReviewStarted, false);
+  assert.equal(context.voiceReviewTranscript, "Пробег 320000");
+  assert.equal(context.voiceOperationKey, "first-voice");
+
+  const response = await buildVoiceAssistantResponse({
+    context,
+    command: null,
+    text: "",
+    locale: "ru",
+    voiceInputLabel: "🎙️ Голосовой помощник",
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    categoryLabels: {},
+    saveState: async () => {}
+  });
+  assert.match(response.reply, /Сначала проверь распознанный текст/);
+  assert.equal(response.keyboard, "review");
+});
