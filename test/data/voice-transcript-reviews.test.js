@@ -28,7 +28,7 @@ function mockDb(result = null) {
 }
 
 test("voice transcript review is isolated by Telegram user", async () => {
-  const expected = { transcript: "Пробег 320000", awaiting_correction: 0 };
+  const expected = { transcript: "Пробег 320000", awaiting_correction: 0, voice_file_unique_id: "voice-file-1" };
   const db = mockDb(expected);
   assert.equal(await getVoiceTranscriptReview(db, "123"), expected);
   assert.match(db.calls[0].sql, /WHERE telegram_id = \?/);
@@ -37,9 +37,9 @@ test("voice transcript review is isolated by Telegram user", async () => {
 
 test("saving a transcript replaces only that user's temporary review", async () => {
   const db = mockDb();
-  await saveVoiceTranscriptReview(db, "123", "Пробег 320000");
+  await saveVoiceTranscriptReview(db, "123", "Пробег 320000", "voice-file-1");
   assert.match(db.calls[0].sql, /ON CONFLICT\(telegram_id\) DO UPDATE/);
-  assert.deepEqual(db.calls[0].values, ["123", "Пробег 320000"]);
+  assert.deepEqual(db.calls[0].values, ["123", "Пробег 320000", "voice-file-1"]);
   assert.equal(db.calls[0].ran, true);
 });
 
