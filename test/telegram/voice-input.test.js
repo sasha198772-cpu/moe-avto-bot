@@ -45,12 +45,12 @@ test("downloads Telegram voice and sends base64 audio to Workers AI", async () =
   assert.equal(calls.length, 2);
 });
 
-test("rejects voice notes longer than two minutes before downloading", async () => {
+test("rejects voice notes over the 10-second product limit plus technical margin before downloading", async () => {
   let calls = 0;
   await assert.rejects(
     transcribeTelegramVoice({
       botToken: "test-token",
-      voice: { file_id: "voice-id", duration: 121, file_size: 4 },
+      voice: { file_id: "voice-id", duration: 13, file_size: 4 },
       ai: { run: async () => ({ text: "ignored" }) },
       fetchImplementation: async () => { calls += 1; return new Response("{}"); }
     }),
