@@ -9,7 +9,7 @@ import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehi
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
-import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, createVoiceAssistantExpense, updateVoiceAssistantMileage } from "./src/telegram/voice-assistant.js";
+import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, createVoiceAssistantExpense, updateVoiceAssistantMileage, handleVoiceAssistantConfirmation } from "./src/telegram/voice-assistant.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -1244,105 +1244,30 @@ var worker_default = {
         if (state) {
           const data = JSON.parse(state.data || "{}");
           if (state.step === "voice_pending_confirmation") {
-            const expiresAt = Number(data.expires_at || 0);
-            if (!expiresAt || Date.now() > expiresAt) {
-              await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
-              await clearUserState(env.DB, userId);
-              reply = locale === "kk"
-                ? "Растау уақыты аяқталды. Ештеңе сақталған жоқ. Команданы қайта жіберіңіз."
-                : locale === "en"
-                  ? "The confirmation expired. Nothing was saved. Please send the command again."
-                  : "Время подтверждения истекло. Ничего не сохранено. Отправь команду повторно.";
-              keyboard = mainKeyboard;
-            } else {
-            const answer = text.trim().toLowerCase();
-            const confirmed = ["да", "yes", "иә", "ия"].includes(answer);
-            const declined = ["нет", "no", "жоқ", "отмена", "cancel"].includes(answer);
-            if (declined) {
-              await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
-              await clearUserState(env.DB, userId);
-              reply = locale === "kk" ? "Әрекет тоқтатылды. Ештеңе сақталған жоқ." : locale === "en" ? "Cancelled. Nothing was saved." : "Отменил. Ничего не сохранено.";
-              keyboard = mainKeyboard;
-            } else if (!confirmed) {
-              reply = locale === "kk" ? "Растау үшін «Иә» немесе бас тарту үшін «Жоқ» деп жауап беріңіз." : locale === "en" ? "Reply “Yes” to confirm or “No” to cancel." : "Ответь «Да» для подтверждения или «Нет» для отмены.";
-              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
-            } else if (!activeVehicleId) {
-              await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
-              await clearUserState(env.DB, userId);
-              reply = locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.";
-              keyboard = vehiclesKeyboard;
-            } else if (data.intent === "add_expense") {
-              const categoryLabels = {
+            const confirmation = await handleVoiceAssistantConfirmation({
+              db: env.DB,
+              telegramId: userId,
+              chatId,
+              vehicleId: activeVehicleId,
+              data,
+              text,
+              locale,
+              updateId,
+              botToken: env.BOT_TOKEN,
+              categoryLabels: {
                 fuel: canonicalByAction.fuel,
                 repair: canonicalByAction.repair,
                 parts: canonicalByAction.parts,
                 other: canonicalByAction.other
-              };
-              const category = categoryLabels[data.data?.category];
-              const amount = Number(data.data?.amount);
-              if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
-                await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
-                await clearUserState(env.DB, userId);
-                reply = locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.";
-              } else {
-                const expenseDate = getKazakhstanToday().split("-").reverse().join(".");
-                const operationKey = data.operation_key || ("telegram-update-" + updateId);
-                const writeResult = await createVoiceAssistantExpense(env.DB, userId, activeVehicleId, {
-                  category,
-                  expense_date: expenseDate,
-                  amount,
-                  notes: ""
-                }, operationKey, updateId);
-                await clearUserState(env.DB, userId);
-                reply = writeResult.applied
-                  ? (locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amount.toLocaleString("en-US") + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + ".")
-                  : (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама шығын қосылмады." : locale === "en" ? "This voice command was already applied. No duplicate expense was added." : "Эта голосовая команда уже была выполнена. Повторный расход не добавлен.");
+              },
+              keyboards: {
+                main: mainKeyboard,
+                vehicles: vehiclesKeyboard,
+                expenses: expensesKeyboard
               }
-              keyboard = expensesKeyboard;
-            } else if (data.intent === "update_mileage") {
-              const mileage = Number(data.data?.mileage);
-              if (!Number.isSafeInteger(mileage) || mileage < 0) {
-                await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
-                await clearUserState(env.DB, userId);
-                reply = locale === "kk" ? "Жүріс мәнін тексеру мүмкін болмады. Деректер өзгертілмеді." : locale === "en" ? "I couldn't validate the mileage. Nothing was changed." : "Не удалось проверить пробег. Данные не изменены.";
-              } else {
-                const operationKey = data.operation_key || ("telegram-update-" + updateId);
-                const writeResult = await updateVoiceAssistantMileage(env.DB, userId, activeVehicleId, mileage, operationKey);
-                await clearUserState(env.DB, userId);
-                if (!writeResult.applied) {
-                  reply = locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама өзгеріс жасалмады." : locale === "en" ? "This voice command was already applied. No duplicate mileage update was made." : "Эта голосовая команда уже была выполнена. Повторное обновление пробега не выполнялось.";
-                } else {
-                  reply = locale === "kk" ? "✅ Ағымдағы жүріс жаңартылды: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Current mileage updated: " + mileage.toLocaleString("en-US") + " km." : "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.";
-                }
-                const oil = writeResult.applied ? await getOilChangeSettings(env.DB, activeVehicleId, userId) : null;
-                if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
-                  const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
-                  if (mileage >= nextOilMileage - 500 && Number(oil.oil_change_notified) === 0) {
-                    const notice = (locale === "kk" ? "🛢️ Май ауыстыру уақыты жақындады!" : locale === "en" ? "🛢️ Oil change is coming up!" : "🛢️ Скоро замена масла!") +
-                      "\n\n" + (locale === "kk" ? "Ағымдағы жүріс: " : locale === "en" ? "Current mileage: " : "Текущий пробег: ") + mileage.toLocaleString("ru-RU") + " км\n" +
-                      (locale === "kk" ? "Келесі ауыстыру: " : locale === "en" ? "Next change: " : "Следующая замена: ") + nextOilMileage.toLocaleString("ru-RU") + " км.\n" +
-                      (locale === "kk" ? "Май ауыстыруды жоспарлаңыз." : locale === "en" ? "Please plan the oil change." : "Пора запланировать замену масла.");
-                    try {
-                      const sent = await requestTelegramApi(env.BOT_TOKEN, "sendMessage", { chat_id: chatId, text: notice });
-                      const sentResult = await sent.json();
-                      if (sent.ok && sentResult.ok) {
-                        await markOilChangeNotified(env.DB, activeVehicleId, userId);
-                      } else {
-                        console.warn("Не удалось отправить уведомление о замене масла:", sentResult.description || sent.status);
-                      }
-                    } catch (notificationError) {
-                      console.warn("Не удалось отправить уведомление о замене масла:", notificationError instanceof Error ? notificationError.name : "unknown error");
-                    }
-                  }
-                }
-              }
-              keyboard = mainKeyboard;
-            } else {
-              await clearUserState(env.DB, userId);
-              reply = locale === "kk" ? "Бұл әрекет әзірге қолжетімсіз. Ештеңе сақталған жоқ." : locale === "en" ? "This action is not available yet. Nothing was saved." : "Это действие пока не поддерживается. Ничего не сохранено.";
-              keyboard = mainKeyboard;
-            }
-            }
+            });
+            reply = confirmation.reply;
+            keyboard = confirmation.keyboard;
           } else if (state.step === "vehicle_photo_upload") {
             reply = locale === "kk" ? "📸 Көлік фотосын сурет ретінде жіберіңіз немесе /cancel жіберіңіз." : locale === "en" ? "📸 Please send the vehicle image as a photo, or send /cancel." : "📸 Пришли фотографию автомобиля именно как фото или отправь /cancel.";
             keyboard = { keyboard: [[{ text: "/cancel" }]], resize_keyboard: true };
