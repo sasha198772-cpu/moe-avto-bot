@@ -117,6 +117,21 @@ export function parseVoiceCommand(transcript, locale = "ru") {
     return { intent: "change_language", status: "ready", confidence: 0.9 };
   }
 
+  const incrementalDistanceLanguage = hasAny(normalized, [
+    "проехал", "проехала", "накатал", "накатала", "прибавь", "добавь к пробегу",
+    "увеличь пробег", "drove", "drive", "add to mileage", "increase mileage",
+    "жүрдім", "жүріп өттім", "қосып жаз"
+  ]);
+  const distanceUnit = hasAny(normalized, ["км", "километр", "шақырым", "km", "kilometer"]);
+  const mileageReference = hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"]);
+  if (incrementalDistanceLanguage && (distanceUnit || mileageReference)) {
+    return {
+      intent: "increment_mileage",
+      status: "unsupported_mileage_mode",
+      confidence: 0.8
+    };
+  }
+
   if (hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"])) {
     const numberMatch = normalized.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/);
     const numericMileage = numberMatch ? parseMileage(numberMatch[1]) : NaN;
