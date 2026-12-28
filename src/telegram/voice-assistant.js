@@ -507,10 +507,10 @@ export async function buildVoiceAssistantResponse({
     const missing = (command.missing || []).map((key) => prompts[key] || key);
     return {
       reply: locale === "kk"
-        ? "Сөзіңізді түсіндім, бірақ нақтылау керек: " + missing.join(", ") + ". Қосымша мәлімет жіберіңіз."
+        ? "Сөзіңізді түсіндім, бірақ нақтылау керек: " + missing.join(", ") + ". Осы мәліметтерді қосып, команданы толық қайталаңыз."
         : locale === "en"
-          ? "I understood the request, but need a little more detail: " + missing.join(", ") + ". Please clarify."
-          : "Я понял запрос, но нужно уточнить: " + missing.join(", ") + ". Напиши недостающие данные.",
+          ? "I understood the request, but need a little more detail: " + missing.join(", ") + ". Please repeat the full command with those details."
+          : "Я понял запрос, но нужно уточнить: " + missing.join(", ") + ". Повтори команду полностью, добавив эти данные.",
       keyboard: keyboards.main
     };
   }
