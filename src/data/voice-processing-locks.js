@@ -13,3 +13,10 @@ export async function releaseVoiceProcessingLock(db, telegramId, token) {
     "DELETE FROM voice_processing_locks WHERE telegram_id = ? AND token = ?"
   ).bind(String(telegramId), String(token)).run();
 }
+
+export async function hasActiveVoiceProcessingLock(db, telegramId, now = Date.now()) {
+  const row = await db.prepare(
+    "SELECT 1 AS active FROM voice_processing_locks WHERE telegram_id = ? AND expires_at > ?"
+  ).bind(String(telegramId), now).first();
+  return Boolean(row);
+}
