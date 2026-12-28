@@ -46,6 +46,24 @@ test("voice coordinator does not alter ordinary text messages", async () => {
   assert.equal(result.lockToken, null);
 });
 
+test("voice transcription auto-detects the spoken language independently of the interface locale", async () => {
+  const db = createDb();
+  let transcriptionOptions;
+  const result = await prepareVoiceMessage({
+    db, telegramId: "123", updateId: 5,
+    message: { voice: { file_id: "file", file_unique_id: "unique-new", duration: 4 } },
+    locale: "ru", botToken: "token", ai: {},
+    transcribeVoice: async options => {
+      transcriptionOptions = options;
+      return "Жүріс 320000";
+    }
+  });
+  assert.equal(transcriptionOptions.language, undefined);
+  assert.equal(result.voiceReviewStarted, true);
+  assert.equal(result.voiceReviewTranscript, "Жүріс 320000");
+  assert.equal(result.voiceOperationKey, "unique-new");
+});
+
 test("voice coordinator rejects a previously accepted Telegram file without transcribing again", async () => {
   const db = createDb({ applied: { applied: 1 } });
   let transcriptions = 0;
