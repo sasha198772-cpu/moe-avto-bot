@@ -266,6 +266,20 @@ test("voice response builder creates a localized expense confirmation card", asy
   assert.equal(saved[1].expires_at > Date.now(), true);
 });
 
+test("voice response builder explains that unfinished intents are not active", async () => {
+  const result = await buildVoiceAssistantResponse({
+    context: {},
+    command: { intent: "add_maintenance", status: "not_implemented" },
+    text: "Запиши замену масла",
+    locale: "ru",
+    voiceInputLabel: "🎙️ Голосовой ввод",
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    categoryLabels: {}, saveState: async () => {}
+  });
+  assert.match(result.reply, /пока не подключено/);
+  assert.equal(result.keyboard, "main");
+});
+
 test("voice response builder clearly blocks unsupported incremental mileage", async () => {
   const result = await buildVoiceAssistantResponse({
     context: {},
