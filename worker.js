@@ -9,7 +9,7 @@ import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehi
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
-import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, createVoiceAssistantExpense, updateVoiceAssistantMileage, handleVoiceAssistantConfirmation } from "./src/telegram/voice-assistant.js";
+import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, handleVoiceAssistantConfirmation, buildVoiceAssistantResponse } from "./src/telegram/voice-assistant.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -474,119 +474,33 @@ var worker_default = {
       let keyboard = mainKeyboard;
       let replyParseMode = null;
       let replyPhoto = null;
-      if (voiceBusy) {
-        reply = locale === "kk"
-          ? "⏳ Алдыңғы дауыстық сұрауыңыз әлі өңделіп жатыр. Аяқталғанша күте тұрыңыз."
-          : locale === "en"
-            ? "⏳ Your previous voice request is still being processed. Please wait until it finishes."
-            : "⏳ Предыдущая голосовая команда ещё обрабатывается. Пожалуйста, дождись её завершения.";
-        keyboard = mainKeyboard;
-      } else if (voiceDuplicate) {
-        reply = locale === "kk" ? "Бұл дауыс жазбасы бұрын өңделген. Қайталама жазба жасалған жоқ." : locale === "en" ? "This exact voice recording was already processed. No duplicate entry was created." : "Эта голосовая запись уже обрабатывалась. Повторная запись не создана.";
-        keyboard = mainKeyboard;
-      } else if (voiceReviewStarted) {
-        reply = locale === "kk"
-          ? "🎙️ Танылған мәтін:\n\n«" + voiceReviewTranscript + "»\n\nМәтінді тексеріңіз. Дұрыс болса — «Жалғастыру», түзету үшін — «Түзету», тоқтату үшін — «Болдырмау»."
-          : locale === "en"
-            ? "🎙️ Recognized text:\n\n“" + voiceReviewTranscript + "”\n\nCheck the text. Choose “Continue” if it is correct, “Correct” to edit it, or “Cancel” to stop."
-            : "🎙️ Распознано:\n\n«" + voiceReviewTranscript + "»\n\nПроверь текст. Если всё верно — «Продолжить», если нужно исправить — «Исправить», чтобы остановить — «Отмена».";
-        keyboard = voiceReviewKeyboard;
-      } else if (voiceReviewPrompt) {
-        reply = voiceReviewNeedsCorrectionText
-          ? (locale === "kk" ? "✍️ Дұрыс нұсқасын кәдімгі мәтінмен жіберіңіз. Дауыс хабарламасын қайта жазудың қажеті жоқ." : locale === "en" ? "✍️ Send the corrected wording as a normal text message. You don't need to record another voice note." : "✍️ Отправь правильную формулировку обычным текстовым сообщением. Записывать голосовое заново не нужно.")
-          : (locale === "kk" ? "Алдымен танылған мәтінді тексеріңіз: «Жалғастыру», «Түзету» немесе «Болдырмау» батырмасын басыңыз." : locale === "en" ? "Please review the recognized text first: choose “Continue”, “Correct”, or “Cancel”." : "Сначала проверь распознанный текст: нажми «Продолжить», «Исправить» или «Отмена».");
-        keyboard = voiceReviewKeyboard;
-      } else if (voiceReviewCancelled) {
-        reply = locale === "kk" ? "Дауыс командасы тоқтатылды. Ештеңе өзгертілген жоқ." : locale === "en" ? "Voice command cancelled. Nothing was changed." : "Голосовая команда отменена. Ничего не изменено.";
-        keyboard = mainKeyboard;
-      } else if (voiceInputError) {
-        reply = voiceInputError;
-        keyboard = mainKeyboard;
-      } else if (text === canonicalByAction.voice_input) {
-        reply = locale === "kk"
-          ? "🎙️ Микрофон белгішесін басып, дауыстық хабарлама жіберіңіз. Мысалы: «5000 теңгеге жанармай құйдым» немесе «Пробег 319740»."
-          : locale === "en"
-            ? "🎙️ Tap the microphone icon and send a voice message. For example: “I spent 5000 on fuel” or “Mileage 319740”."
-            : "🎙️ Нажми значок микрофона и отправь голосовое сообщение. Например: «Потратил 5000 на бензин» или «Пробег 319740».";
-        keyboard = mainKeyboard;
-      } else if (voiceCommand && voiceCommand.status === "needs_confirmation") {
-        await saveState("voice_pending_confirmation", {
-          intent: voiceCommand.intent,
-          data: voiceCommand.data,
-          operation_key: voiceOperationKey,
-          expires_at: Date.now() + 3 * 60 * 1000
-        });
-        if (voiceCommand.intent === "add_expense") {
-          const categoryLabels = {
-            fuel: canonicalByAction.fuel,
-            repair: canonicalByAction.repair,
-            parts: canonicalByAction.parts,
-            other: canonicalByAction.other
-          };
-          const today = getKazakhstanToday().split("-").reverse().join(".");
-          reply = locale === "kk"
-            ? "Мына деректерді сақтайын ба?\n\nСанат: " + categoryLabels[voiceCommand.data.category] + "\nСома: " + Number(voiceCommand.data.amount).toLocaleString("ru-RU") + " тг\nКүні: " + today + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
-            : locale === "en"
-              ? "Should I save this expense?\n\nCategory: " + categoryLabels[voiceCommand.data.category] + "\nAmount: " + Number(voiceCommand.data.amount).toLocaleString("en-US") + " KZT\nDate: " + today + "\n\nReply “Yes” to confirm or “No” to cancel."
-              : "Правильно понял? Сохранить расход?\n\nКатегория: " + categoryLabels[voiceCommand.data.category] + "\nСумма: " + Number(voiceCommand.data.amount).toLocaleString("ru-RU") + " тг\nДата: " + today + "\n\nОтветь «Да» для сохранения или «Нет» для отмены.";
-        } else {
-          reply = locale === "kk"
-            ? "Ағымдағы жүрісті " + Number(voiceCommand.data.mileage).toLocaleString("ru-RU") + " км етіп өзгертейін бе? Растау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
-            : locale === "en"
-              ? "Should I update the current mileage to " + Number(voiceCommand.data.mileage).toLocaleString("en-US") + " km? Reply “Yes” to confirm or “No” to cancel."
-              : "Правильно понял? Обновить текущий пробег до " + Number(voiceCommand.data.mileage).toLocaleString("ru-RU") + " км? Ответь «Да» для подтверждения или «Нет» для отмены.";
-        }
-        keyboard = {
-          keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]],
-          resize_keyboard: true
-        };
-      } else if (voiceCommand && voiceCommand.status === "needs_clarification") {
-        const prompts = {
-          amount: locale === "kk" ? "сомасын" : locale === "en" ? "the amount" : "сумму",
-          category: locale === "kk" ? "санатын" : locale === "en" ? "the category" : "категорию",
-          mileage: locale === "kk" ? "жүрісті" : locale === "en" ? "the mileage" : "пробег",
-          service_date: locale === "kk" ? "қызмет күнін" : locale === "en" ? "the service date" : "дату обслуживания",
-          cost: locale === "kk" ? "құнын" : locale === "en" ? "the cost" : "стоимость",
-          title: locale === "kk" ? "атауын" : locale === "en" ? "a title" : "название",
-          date: locale === "kk" ? "күнін" : locale === "en" ? "the date" : "дату",
-          document_type: locale === "kk" ? "құжат түрін" : locale === "en" ? "the document type" : "тип документа",
-          expiry_date: locale === "kk" ? "аяқталу күнін" : locale === "en" ? "the expiry date" : "дату окончания"
-        };
-        const missing = (voiceCommand.missing || []).map((key) => prompts[key] || key);
-        reply = locale === "kk"
-          ? "Сөзіңізді түсіндім, бірақ нақтылау керек: " + missing.join(", ") + ". Қосымша мәлімет жіберіңіз."
-          : locale === "en"
-            ? "I understood the request, but need a little more detail: " + missing.join(", ") + ". Please clarify."
-            : "Я понял запрос, но нужно уточнить: " + missing.join(", ") + ". Напиши недостающие данные.";
-        keyboard = mainKeyboard;
-      } else if (voiceCommand && voiceCommand.status === "unsupported_voice") {
-        reply = locale === "kk"
-          ? "Көлікті дауыспен тіркемейміз: маркасы, моделі, жылы және VIN қате танылуы мүмкін. Бұл әрекетті батырмалар арқылы орындаңыз."
-          : locale === "en"
-            ? "Vehicle registration is not available by voice because the make, model, year and VIN could be misrecognized. Please use the buttons."
-            : "Добавление автомобиля голосом пока отключено: марка, модель, год и VIN могут распознаться неверно. Используй для этого кнопки.";
-        keyboard = vehiclesKeyboard;
-      } else if (voiceCommand && voiceCommand.status === "unsupported_mileage_mode") {
-        reply = locale === "kk"
-          ? "Қазір дауыспен тек одометрдегі толық жүріс мәнін жаңарта аламын. Жүрген қашықтықты қосу әзірге қолжетімсіз; деректер өзгертілген жоқ."
-          : locale === "en"
-            ? "For now, voice can set the full current odometer reading only. Adding a trip distance is not enabled yet; nothing was changed."
-            : "Пока голосом можно указать только полное текущее показание одометра. Прибавление расстояния поездки ещё не подключено. Данные не изменены.";
-        keyboard = mainKeyboard;
-      } else if (voiceCommand && voiceCommand.status === "requires_manual_flow") {
-        reply = locale === "kk"
-          ? "Бұл маңызды әрекетті қауіпсіздік үшін тек батырмалар арқылы орындауға болады."
-          : locale === "en"
-            ? "For safety, this important action can only be completed through the buttons."
-            : "Это важное действие из соображений безопасности можно выполнить только через кнопки.";
-        keyboard = mainKeyboard;
-      } else if (voiceCommand && voiceCommand.status === "unrecognized") {
-        reply = locale === "kk"
-          ? "Сұрауды түсінбедім. Мысалы: «Шығын 5000 жанармай», «Жүріс 319740», «Құжаттарды көрсет» деп айтып көріңіз."
-          : locale === "en"
-            ? "I didn't understand. Try: “Expense 5000 fuel”, “Mileage 319740”, or “Show documents”."
-            : "Я пока не понял команду. Попробуй так: «Расход 5000 бензин», «Пробег 319740», «Покажи документы» или «Итоги расходов».";
-        keyboard = mainKeyboard;
+      const voiceResponse = await buildVoiceAssistantResponse({
+        context: voiceContext,
+        command: voiceCommand,
+        text,
+        locale,
+        voiceInputLabel: canonicalByAction.voice_input,
+        categoryLabels: {
+          fuel: canonicalByAction.fuel,
+          repair: canonicalByAction.repair,
+          parts: canonicalByAction.parts,
+          other: canonicalByAction.other
+        },
+        keyboards: {
+          main: mainKeyboard,
+          review: voiceReviewKeyboard,
+          vehicles: vehiclesKeyboard,
+          confirmation: {
+            keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]],
+            resize_keyboard: true
+          }
+        },
+        saveState,
+        getToday: getKazakhstanToday
+      });
+      if (voiceResponse) {
+        reply = voiceResponse.reply;
+        keyboard = voiceResponse.keyboard;
       } else if (message.photo && message.photo.length) {
         const uploadState = await getUserState(env.DB, userId);
         if (uploadState && uploadState.step === "vehicle_photo_upload") {
