@@ -4,6 +4,7 @@
  * text, Telegram payloads, or sent-flag ordering.
  */
 import { cleanupExpiredProcessedUpdates } from "../data/processed-updates.js";
+import { cleanupExpiredVoiceTranscriptReviews } from "../data/voice-transcript-reviews.js";
 import { listDocumentsExpiringInFourteenDays, listDocumentsExpiringInThreeDays, listDocumentsExpiringToday, listRemindersInThreeDays, listRemindersToday, markReminderNotificationSent, markDocumentNotificationSent } from "../data/scheduled-notifications.js";
 
 export async function runScheduled(controller, env, { sendMessage } = {}) {
@@ -15,6 +16,11 @@ export async function runScheduled(controller, env, { sendMessage } = {}) {
       await cleanupExpiredProcessedUpdates(env.DB);
     } catch (error) {
       console.error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0441\u0442\u0430\u0440\u044B\u0435 processed_updates:", error);
+    }
+    try {
+      await cleanupExpiredVoiceTranscriptReviews(env.DB);
+    } catch (error) {
+      console.error("Не удалось очистить просроченные голосовые расшифровки:", error instanceof Error ? error.name : "unknown error");
     }
     const localDateParts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Almaty",
