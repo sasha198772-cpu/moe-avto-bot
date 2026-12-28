@@ -1,0 +1,48 @@
+/**
+ * Idempotency receipts for confirmed voice writes.
+ * Only a Telegram file_unique_id is retained; no audio or transcript is stored.
+ */
+
+export async function isVoiceOperationApplied(db, telegramId, operationKey) {
+  if (!operationKey) return false;
+  const row = await db.prepare(
+    "SELECT 1 AS applied FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND status = 'applied' AND created_at >= datetime('now', '-30 days')"
+  ).bind(String(telegramId), String(operationKey)).first();
+  return Boolean(row);
+}
+
+export async function createVoiceExpenseOnce(db, telegramId, vehicleId, expense, operationKey, updateId) {
+  const results = await db.batch([
+    db.prepare(
+      "DELETE FROM voice_operation_receipts WHERE created_at < datetime('now', '-30 days')"
+    ),
+    db.prepare(
+      "INSERT OR IGNORE INTO voice_operation_receipts (telegram_id, operation_key, operation_type, vehicle_id, status) VALUES (?, ?, 'expense', ?, 'pending')"
+    ).bind(String(telegramId), String(operationKey), Number(vehicleId)),
+    db.prepare(
+      "INSERT OR IGNORE INTO expenses (telegram_id, vehicle_id, category, expense_date, amount, notes, telegram_update_id) SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1"
+    ).bind(String(telegramId), Number(vehicleId), expense.category, expense.expense_date, expense.amount, expense.notes || "", updateId),
+    db.prepare(
+      "UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND status = 'pending' AND changes() = 1"
+    ).bind(String(telegramId), String(operationKey))
+  ]);
+  return { applied: Number(results?.[3]?.meta?.changes || 0) === 1 };
+}
+
+export async function updateVoiceMileageOnce(db, telegramId, vehicleId, mileage, operationKey) {
+  const results = await db.batch([
+    db.prepare(
+      "DELETE FROM voice_operation_receipts WHERE created_at < datetime('now', '-30 days')"
+    ),
+    db.prepare(
+      "INSERT OR IGNORE INTO voice_operation_receipts (telegram_id, operation_key, operation_type, vehicle_id, status) VALUES (?, ?, 'mileage', ?, 'pending')"
+    ).bind(String(telegramId), String(operationKey), Number(vehicleId)),
+    db.prepare(
+      "UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ? AND changes() = 1"
+    ).bind(Number(mileage), Number(vehicleId), String(telegramId)),
+    db.prepare(
+      "UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND status = 'pending' AND changes() = 1"
+    ).bind(String(telegramId), String(operationKey))
+  ]);
+  return { applied: Number(results?.[3]?.meta?.changes || 0) === 1 };
+}
