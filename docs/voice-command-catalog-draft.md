@@ -101,3 +101,10 @@
 ## Граница выпуска
 
 Работа продолжается только в ветке `feature/voice-input-test-2026-12-28`. Перед любым merge в ветку, подключённую к тестовому Worker, и перед любым действием в Cloudflare нужно остановиться и получить отдельное согласование владельца проекта.
+
+
+## Safety rules verified in the implementation
+
+- A confirmed voice odometer update is monotonic: it cannot lower the stored vehicle mileage. The D1 update checks the current value inside the atomic write batch, so a stale read cannot bypass the guard.
+- A lower proposed value is rejected with the current reading shown to the user; the pending idempotency receipt is released so the user can correct and retry.
+- An unconfirmed transcript review is temporary. It expires after 10 minutes; expired text is deleted when the user next interacts with the voice inbox and is never resumed as a command.
