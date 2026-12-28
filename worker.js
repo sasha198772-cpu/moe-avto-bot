@@ -12,6 +12,7 @@ import { requestTelegramApi } from "./src/telegram/api.js";
 import { transcribeTelegramVoice } from "./src/telegram/voice-input.js";
 import { parseVoiceCommand } from "./src/telegram/voice-command.js";
 import { getVoiceTranscriptReview, saveVoiceTranscriptReview, setVoiceTranscriptReviewCorrection, clearVoiceTranscriptReview } from "./src/data/voice-transcript-reviews.js";
+import { acquireVoiceProcessingLock, releaseVoiceProcessingLock } from "./src/data/voice-processing-locks.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -47,6 +48,8 @@ var worker_default = {
     let updateId = null;
     let updateClaimed = false;
     let updateHandled = false;
+    let voiceLockUserId = null;
+    let voiceLockToken = null;
     try {
       const update = await request.json();
       const message = update.message;
@@ -103,12 +106,20 @@ var worker_default = {
       let voiceReviewPrompt = false;
       let voiceReviewCancelled = false;
       let voiceReviewNeedsCorrectionText = false;
-      let voiceConversationState = message.voice ? await getUserState(env.DB, userId) : null;
+      let voiceBusy = false;
+      if (message.voice) {
+        voiceLockUserId = userId;
+        voiceLockToken = String(updateId ?? crypto.randomUUID());
+        voiceBusy = !(await acquireVoiceProcessingLock(env.DB, userId, voiceLockToken));
+      }
+      let voiceConversationState = message.voice && !voiceBusy ? await getUserState(env.DB, userId) : null;
       const pendingVoiceReview = await getVoiceTranscriptReview(env.DB, userId);
       let voiceReviewTranscript = pendingVoiceReview?.transcript || null;
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
-      if (message.voice) {
+      if (message.voice && voiceBusy) {
+        rawText = "";
+      } else if (message.voice) {
         if (pendingVoiceReview) {
           voiceReviewPrompt = true;
           voiceReviewNeedsCorrectionText = Boolean(pendingVoiceReview.awaiting_correction);
@@ -126,6 +137,15 @@ var worker_default = {
             voiceReviewStarted = true;
             rawText = "";
           } catch (error) {
+      if (voiceLockUserId && voiceLockToken) {
+        try {
+          await releaseVoiceProcessingLock(env.DB, voiceLockUserId, voiceLockToken);
+        } catch (lockCleanupError) {
+          console.error("Не удалось освободить блокировку голосовой команды:", lockCleanupError);
+        }
+        voiceLockUserId = null;
+        voiceLockToken = null;
+      }
             voiceInputError = error instanceof Error ? error.message : "Не удалось обработать голосовое сообщение.";
             rawText = "";
           }
@@ -509,7 +529,14 @@ var worker_default = {
       let keyboard = mainKeyboard;
       let replyParseMode = null;
       let replyPhoto = null;
-      if (voiceReviewStarted) {
+      if (voiceBusy) {
+        reply = locale === "kk"
+          ? "⏳ Алдыңғы дауыстық сұрауыңыз әлі өңделіп жатыр. Аяқталғанша күте тұрыңыз."
+          : locale === "en"
+            ? "⏳ Your previous voice request is still being processed. Please wait until it finishes."
+            : "⏳ Предыдущая голосовая команда ещё обрабатывается. Пожалуйста, дождись её завершения.";
+        keyboard = mainKeyboard;
+      } else if (voiceReviewStarted) {
         reply = locale === "kk"
           ? "🎙️ Танылған мәтін:\n\n«" + voiceReviewTranscript + "»\n\nМәтінді тексеріңіз. Дұрыс болса — «Жалғастыру», түзету үшін — «Түзету», тоқтату үшін — «Болдырмау»."
           : locale === "en"
@@ -2490,6 +2517,11 @@ var worker_default = {
       }
       updateHandled = true;
       await sendReply(reply, keyboard, replyParseMode, replyPhoto);
+      if (voiceLockUserId && voiceLockToken) {
+        await releaseVoiceProcessingLock(env.DB, voiceLockUserId, voiceLockToken);
+        voiceLockUserId = null;
+        voiceLockToken = null;
+      }
       await updatePinnedUserStats();
       return new Response("OK");
     } catch (error) {
