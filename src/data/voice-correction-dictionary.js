@@ -52,9 +52,12 @@ export async function saveVoiceCorrectionRule(db, telegramId, fromWord, toWord) 
   const from = cleanWord(fromWord);
   const to = cleanWord(toWord);
   if (!from || !to || from.toLocaleLowerCase() === to.toLocaleLowerCase()) throw new Error("Invalid voice correction rule");
+  // SQLite's built-in lower() is ASCII-only unless ICU is enabled. Normalize
+  // in JavaScript so Cyrillic/Kazakh case variants share one canonical key.
+  const canonicalFrom = from.toLowerCase();
   const existing = await db.prepare(
-    "SELECT id FROM voice_correction_dictionary WHERE telegram_id = ? AND lower(from_word) = lower(?)"
-  ).bind(String(telegramId), from).first();
+    "SELECT id FROM voice_correction_dictionary WHERE telegram_id = ? AND from_word = ?"
+  ).bind(String(telegramId), canonicalFrom).first();
   if (existing) {
     return db.prepare(
       "UPDATE voice_correction_dictionary SET to_word = ?, created_at = CURRENT_TIMESTAMP WHERE telegram_id = ? AND id = ?"
@@ -66,7 +69,7 @@ export async function saveVoiceCorrectionRule(db, telegramId, fromWord, toWord) 
   if (Number(count?.total || 0) >= MAX_RULES_PER_USER) throw new Error("Voice correction dictionary is full");
   return db.prepare(
     "INSERT INTO voice_correction_dictionary (telegram_id, from_word, to_word) VALUES (?, ?, ?)"
-  ).bind(String(telegramId), from, to).run();
+  ).bind(String(telegramId), canonicalFrom, to).run();
 }
 
 export async function deleteVoiceCorrectionRule(db, telegramId, ruleId) {
