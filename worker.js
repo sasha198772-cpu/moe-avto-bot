@@ -105,6 +105,7 @@ var worker_default = {
       let voiceReviewNeedsCorrectionText = false;
       let voiceConversationState = message.voice ? await getUserState(env.DB, userId) : null;
       const pendingVoiceReview = await getVoiceTranscriptReview(env.DB, userId);
+      let voiceReviewTranscript = pendingVoiceReview?.transcript || null;
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
       if (message.voice) {
@@ -121,6 +122,7 @@ var worker_default = {
               language: locale
             });
             await saveVoiceTranscriptReview(env.DB, userId, transcript);
+            voiceReviewTranscript = transcript;
             voiceReviewStarted = true;
             rawText = "";
           } catch (error) {
@@ -509,10 +511,10 @@ var worker_default = {
       let replyPhoto = null;
       if (voiceReviewStarted) {
         reply = locale === "kk"
-          ? "🎙️ Танылған мәтін:\n\n«" + (await getVoiceTranscriptReview(env.DB, userId)).transcript + "»\n\nМәтінді тексеріңіз. Дұрыс болса — «Жалғастыру», түзету үшін — «Түзету», тоқтату үшін — «Болдырмау»."
+          ? "🎙️ Танылған мәтін:\n\n«" + voiceReviewTranscript + "»\n\nМәтінді тексеріңіз. Дұрыс болса — «Жалғастыру», түзету үшін — «Түзету», тоқтату үшін — «Болдырмау»."
           : locale === "en"
-            ? "🎙️ Recognized text:\n\n“" + (await getVoiceTranscriptReview(env.DB, userId)).transcript + "”\n\nCheck the text. Choose “Continue” if it is correct, “Correct” to edit it, or “Cancel” to stop."
-            : "🎙️ Распознано:\n\n«" + (await getVoiceTranscriptReview(env.DB, userId)).transcript + "»\n\nПроверь текст. Если всё верно — «Продолжить», если нужно исправить — «Исправить», чтобы остановить — «Отмена».";
+            ? "🎙️ Recognized text:\n\n“" + voiceReviewTranscript + "”\n\nCheck the text. Choose “Continue” if it is correct, “Correct” to edit it, or “Cancel” to stop."
+            : "🎙️ Распознано:\n\n«" + voiceReviewTranscript + "»\n\nПроверь текст. Если всё верно — «Продолжить», если нужно исправить — «Исправить», чтобы остановить — «Отмена».";
         keyboard = voiceReviewKeyboard;
       } else if (voiceReviewPrompt) {
         reply = voiceReviewNeedsCorrectionText
