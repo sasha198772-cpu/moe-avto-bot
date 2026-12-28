@@ -22,6 +22,7 @@ test("voice expense service validates values and idempotency context", async () 
   const result = await createVoiceExpenseOnceForUser(db, "123", 7, valid, "file-id", 900);
   assert.equal(result.applied, true);
   await assert.rejects(createVoiceExpenseOnceForUser(db, "123", 7, { ...valid, amount: 0 }, "file-id", 900));
+  await assert.rejects(createVoiceExpenseOnceForUser(db, "123", 7, { ...valid, expense_date: "31.02.2026" }, "file-id", 900));
   await assert.rejects(createVoiceExpenseOnceForUser(db, "123", 7, valid, "", 900));
 });
 
