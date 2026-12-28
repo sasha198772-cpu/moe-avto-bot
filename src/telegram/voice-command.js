@@ -30,14 +30,25 @@ const NUMBER_WORDS = {
 const THOUSAND_WORDS = new Set(["тысяча", "тысячи", "тысяч", "тыс", "мың", "thousand"]);
 const MILLION_WORDS = new Set(["миллион", "миллиона", "миллионов", "million"]);
 
-function normalizeTranscript(value) {
-  return String(value ?? "")
+function normalizeTranscript(value, correctionRules = []) {
+  let normalized = String(value ?? "")
     .normalize("NFKC")
     .toLocaleLowerCase()
     .replace(/[ё]/g, "е")
     .replace(/[.,!?;:()[\]{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  for (const rule of correctionRules) {
+    const from = String(rule?.from_word || "").trim();
+    const to = String(rule?.to_word || "").trim();
+    if (!from || !to || from === to) continue;
+    const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, "\\    .trim();
+}
+
+function parseSpokenNumber");
+    normalized = normalized.replace(new RegExp("(^|[^\\p{L}\\p{N}_])" + escaped + "(?=$|[^\\p{L}\\p{N}_])", "giu"), (_, prefix) => prefix + to);
+  }
+  return normalized;
 }
 
 function parseSpokenNumber(value) {
@@ -139,9 +150,27 @@ function findCategory(value) {
  * Deterministic first-pass intent parser. It never writes to D1 or executes actions.
  * Every mutating intent is returned as a proposal for a later confirmation flow.
  */
-export function parseVoiceCommand(transcript, locale = "ru", todayIso = null) {
-  const normalized = normalizeTranscript(transcript);
+export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, correctionRules = []) {
+  const normalized = normalizeTranscript(transcript, correctionRules);
   if (!normalized) return { intent: "unknown", status: "unrecognized", confidence: 0 };
+
+  if (hasAny(normalized, ["покажи словарь исправлений", "мои исправления", "список исправлений", "show my voice corrections", "list voice corrections"])) {
+    return { intent: "list_voice_corrections", status: "ready", confidence: 0.99 };
+  }
+  const saveCorrection = String(transcript || "").match(/^(?:запомни|сохрани) исправление\\s+(.+?)\\s+(?:на|как|->|=>)\\s+(.+)$/iu)
+    || String(transcript || "").match(/^remember correction\\s+(.+?)\\s+(?:as|to|->|=>)\\s+(.+)$/iu);
+  if (saveCorrection) {
+    const fromWord = saveCorrection[1].trim();
+    const toWord = saveCorrection[2].trim();
+    if (/^[\\p{L}\\p{N}_-]{2,40}$/u.test(fromWord) && /^[\\p{L}\\p{N}_-]{2,40}$/u.test(toWord) && normalizeTranscript(fromWord) !== normalizeTranscript(toWord)) {
+      return { intent: "save_voice_correction", status: "ready", confidence: 0.99, data: { from_word: fromWord, to_word: toWord } };
+    }
+  }
+  const deleteCorrection = normalized.match(/^(?:удали|удалить) правило(?: исправления)? номер?\\s*(\\d+)$/u)
+    || normalized.match(/^delete correction(?: rule)?\\s*(\\d+)$/u);
+  if (deleteCorrection) {
+    return { intent: "delete_voice_correction", status: "ready", confidence: 0.99, data: { id: Number(deleteCorrection[1]) } };
+  }
 
   if (hasAny(normalized, ["добавить автомобиль", "добавь автомобиль", "add vehicle", "көлік қос"])) {
     return { intent: "vehicle_registration", status: "unsupported_voice", confidence: 1 };
