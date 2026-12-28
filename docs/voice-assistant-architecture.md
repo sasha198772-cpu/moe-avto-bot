@@ -96,3 +96,13 @@
 - A clear spoken target language (Russian, Kazakh or English) is applied immediately without an extra confirmation; a generic “change language” request still opens the existing language-selection menu.
 - Voice expense proposals understand today/yesterday/day-before-yesterday in Russian, Kazakh and English, plus explicit DD.MM.YYYY-style dates. The resolved date is displayed on the confirmation card and preserved through the final write.
 - Vague periods such as “last week” are not guessed; the assistant asks the user to repeat the command with a specific date.
+
+
+## Персональный словарь исправлений
+
+- Правила хранятся отдельно по Telegram ID в \`voice_correction_dictionary\`; автомобиль к ним не привязан.
+- Сохраняются только короткие подстановки одного слова. Аудио, полные расшифровки и история команд не сохраняются.
+- Парсер применяет подтверждённые правила локально до разбора команды; дополнительный AI-вызов не требуется.
+- Доступны команды: «Покажи словарь исправлений», «Запомни исправление X на Y», «Удали правило 2». Сохранение требует явной команды пользователя.
+- Автоматическое предложение сохранить однозначную однословную поправку после экрана исправления будет подключено отдельным UX-этапом; сложные фразовые изменения не превращаются в правила.
+- Лимит словаря — 100 правил на пользователя; одинаковый исходный токен обновляет существующее правило вместо создания дубликата.
