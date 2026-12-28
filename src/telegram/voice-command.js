@@ -48,7 +48,8 @@ function parseSpokenNumber(value) {
 
   for (const token of tokens) {
     if (Object.hasOwn(NUMBER_WORDS, token)) {
-      current += NUMBER_WORDS[token];
+      const number = NUMBER_WORDS[token];
+      current = number === 100 ? (current || 1) * 100 : current + number;
       found = true;
     } else if (THOUSAND_WORDS.has(token)) {
       total += (current || 1) * 1000;
