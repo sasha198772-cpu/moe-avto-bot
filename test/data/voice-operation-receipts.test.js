@@ -82,7 +82,7 @@ test("voice mileage write is monotonic and does not apply a duplicate receipt", 
   assert.match(batch[3].sql, /UPDATE vehicles SET mileage/);
   assert.match(batch[3].sql, /CAST\(COALESCE\(mileage, 0\) AS INTEGER\) <= \?/);
   assert.deepEqual(batch[3].values, [320000, 7, "123", 320000, "123", "voice-file-abc"]);
-  assert.match(batch[4].sql, /mileage\) AS INTEGER\) = \?/);
+  assert.match(batch[4].sql, /CAST\(COALESCE\(mileage, 0\) AS INTEGER\) = \?/);
   assert.match(batch[5].sql, /status = 'pending'/);
 });
 
