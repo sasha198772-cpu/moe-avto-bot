@@ -249,6 +249,20 @@ test("voice mileage confirmation refuses a lower odometer value without changing
   assert.equal(result.keyboard, "main");
 });
 
+test("voice response builder confirms a direct language switch in the selected language", async () => {
+  const result = await buildVoiceAssistantResponse({
+    context: {},
+    command: { intent: "set_language", status: "ready", data: { language: "en" } },
+    text: "Switch language to English",
+    locale: "en",
+    voiceInputLabel: "🎤 Voice assistant",
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    categoryLabels: {}, saveState: async () => {}
+  });
+  assert.match(result.reply, /changed to English/);
+  assert.equal(result.keyboard, "main");
+});
+
 test("voice response builder returns null for ordinary non-voice messages", async () => {
   const result = await buildVoiceAssistantResponse({
     context: {}, command: null, text: "Открыть профиль", locale: "ru",
