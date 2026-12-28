@@ -497,6 +497,6 @@ test("voice correction dictionary list renders real line breaks", async () => {
     db,
     telegramId: "123"
   });
-  assert.match(result.reply, /\\n\\n|\n\n/);
-  assert.doesNotMatch(result.reply, /\\\\n/);
+  assert.match(result.reply, /\n\n/);
+  assert.doesNotMatch(result.reply, /\\n/);
 });
