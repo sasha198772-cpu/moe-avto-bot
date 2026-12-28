@@ -4,14 +4,14 @@
  */
 export async function getVoiceTranscriptReview(db, telegramId) {
   return db.prepare(
-    "SELECT transcript, awaiting_correction FROM voice_transcript_reviews WHERE telegram_id = ?"
+    "SELECT transcript, awaiting_correction, voice_file_unique_id FROM voice_transcript_reviews WHERE telegram_id = ?"
   ).bind(telegramId).first();
 }
 
-export async function saveVoiceTranscriptReview(db, telegramId, transcript) {
+export async function saveVoiceTranscriptReview(db, telegramId, transcript, voiceFileUniqueId) {
   return db.prepare(
-    "INSERT INTO voice_transcript_reviews (telegram_id, transcript, awaiting_correction) VALUES (?, ?, 0) ON CONFLICT(telegram_id) DO UPDATE SET transcript = excluded.transcript, awaiting_correction = 0, created_at = CURRENT_TIMESTAMP"
-  ).bind(telegramId, transcript).run();
+    "INSERT INTO voice_transcript_reviews (telegram_id, transcript, awaiting_correction, voice_file_unique_id) VALUES (?, ?, 0, ?) ON CONFLICT(telegram_id) DO UPDATE SET transcript = excluded.transcript, awaiting_correction = 0, voice_file_unique_id = excluded.voice_file_unique_id, created_at = CURRENT_TIMESTAMP"
+  ).bind(telegramId, transcript, String(voiceFileUniqueId)).run();
 }
 
 export async function setVoiceTranscriptReviewCorrection(db, telegramId) {
