@@ -37,6 +37,8 @@ test("does not treat a spoken trip distance as a new odometer reading", () => {
   const result = parseVoiceCommand("Вчера проехал 300 км");
   assert.equal(result.intent, "increment_mileage");
   assert.equal(result.status, "unsupported_mileage_mode");
+  assert.equal(parseVoiceCommand("Добавь 500 к пробегу").status, "unsupported_mileage_mode");
+  assert.equal(parseVoiceCommand("Add 500 km to the odometer").status, "unsupported_mileage_mode");
 });
 
 test("guards incremental mileage phrasing in English and Kazakh too", () => {
