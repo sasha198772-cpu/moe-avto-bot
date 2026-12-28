@@ -1335,14 +1335,17 @@ var worker_default = {
                 reply = locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.";
               } else {
                 const expenseDate = getKazakhstanToday().split("-").reverse().join(".");
-                await createExpenseForUser(env.DB, userId, activeVehicleId, {
+                const operationKey = data.operation_key || ("telegram-update-" + updateId);
+                const writeResult = await createVoiceExpenseOnceForUser(env.DB, userId, activeVehicleId, {
                   category,
                   expense_date: expenseDate,
                   amount,
                   notes: ""
-                }, updateId);
+                }, operationKey, updateId);
                 await clearUserState(env.DB, userId);
-                reply = locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amount.toLocaleString("en-US") + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + ".";
+                reply = writeResult.applied
+                  ? (locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amount.toLocaleString("en-US") + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + ".")
+                  : (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама шығын қосылмады." : locale === "en" ? "This voice command was already applied. No duplicate expense was added." : "Эта голосовая команда уже была выполнена. Повторный расход не добавлен.");
               }
               keyboard = expensesKeyboard;
             } else if (data.intent === "update_mileage") {
@@ -1351,10 +1354,15 @@ var worker_default = {
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Жүріс мәнін тексеру мүмкін болмады. Деректер өзгертілмеді." : locale === "en" ? "I couldn't validate the mileage. Nothing was changed." : "Не удалось проверить пробег. Данные не изменены.";
               } else {
-                await updateCurrentMileageForUser(env.DB, mileage, activeVehicleId, userId);
+                const operationKey = data.operation_key || ("telegram-update-" + updateId);
+                const writeResult = await updateVoiceMileageOnceForUser(env.DB, userId, activeVehicleId, mileage, operationKey);
                 await clearUserState(env.DB, userId);
-                reply = locale === "kk" ? "✅ Ағымдағы жүріс жаңартылды: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Current mileage updated: " + mileage.toLocaleString("en-US") + " km." : "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.";
-                const oil = await getOilChangeSettings(env.DB, activeVehicleId, userId);
+                if (!writeResult.applied) {
+                  reply = locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама өзгеріс жасалмады." : locale === "en" ? "This voice command was already applied. No duplicate mileage update was made." : "Эта голосовая команда уже была выполнена. Повторное обновление пробега не выполнялось.";
+                } else {
+                  reply = locale === "kk" ? "✅ Ағымдағы жүріс жаңартылды: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Current mileage updated: " + mileage.toLocaleString("en-US") + " km." : "✅ Текущий пробег обновлён: " + mileage.toLocaleString("ru-RU") + " км.";
+                }
+                const oil = writeResult.applied ? await getOilChangeSettings(env.DB, activeVehicleId, userId) : null;
                 if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
                   const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
                   if (mileage >= nextOilMileage - 500 && Number(oil.oil_change_notified) === 0) {
