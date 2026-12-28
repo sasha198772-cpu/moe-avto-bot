@@ -67,26 +67,25 @@ function parseSpokenNumber(value) {
 }
 
 function findAmount(value) {
-  const thousandMatch = value.match(/(?:^|\\s)(\\d{1,6})\\s*(тыс(?:яч(?:а|и)?)?|мың|мын|thousand|к|k)(?=\\s|$)/u);
+  const thousandMatch = value.match(/(?:^|\s)(\d{1,6})\s*(тыс(?:яч(?:а|и)?)?|мың|мын|thousand|к|k)(?=\s|$)/u);
   if (thousandMatch) {
     const amount = Number(thousandMatch[1]) * 1000;
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
 
-  const millionMatch = value.match(/(?:^|\\s)(\\d{1,4})\\s*(млн(?:а|ов)?|миллион(?:а|ов)?|million)(?=\\s|$)/u);
+  const millionMatch = value.match(/(?:^|\s)(\d{1,4})\s*(млн(?:а|ов)?|миллион(?:а|ов)?|million)(?=\s|$)/u);
   if (millionMatch) {
     const amount = Number(millionMatch[1]) * 1000000;
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
 
-  const matches = value.match(/(?:^|\\s)(\\d{1,3}(?:[\\s.]\\d{3})+|\\d+)(?:\\s|$)/g) || [];
+  const matches = value.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/g) || [];
   for (const match of matches) {
-    const amount = Number(match.replace(/[^\\d]/g, ""));
+    const amount = Number(match.replace(/[^\d]/g, ""));
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
   return parseSpokenNumber(value);
 }
-
 function findCategory(value) {
   return CATEGORY_ALIASES.find(({ words }) => hasAny(value, words))?.category || null;
 }
