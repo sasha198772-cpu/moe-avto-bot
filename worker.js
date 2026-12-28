@@ -566,7 +566,14 @@ var worker_default = {
             ? "Vehicle registration is not available by voice because the make, model, year and VIN could be misrecognized. Please use the buttons."
             : "Добавление автомобиля голосом пока отключено: марка, модель, год и VIN могут распознаться неверно. Используй для этого кнопки.";
         keyboard = vehiclesKeyboard;
-      } else if (voiceCommand && voiceCommand.status === "requires_manual_flow") {
+      } else if (voiceCommand && voiceCommand.status === "unsupported_mileage_mode") {
+        reply = locale === "kk"
+          ? "Қазір дауыспен тек одометрдегі толық жүріс мәнін жаңарта аламын. Жүрген қашықтықты қосу әзірге қолжетімсіз; деректер өзгертілген жоқ."
+          : locale === "en"
+            ? "For now, voice can set the full current odometer reading only. Adding a trip distance is not enabled yet; nothing was changed."
+            : "Пока голосом можно указать только полное текущее показание одометра. Прибавление расстояния поездки ещё не подключено. Данные не изменены.";
+        keyboard = mainKeyboard;
+
         reply = locale === "kk"
           ? "Бұл маңызды әрекетті қауіпсіздік үшін тек батырмалар арқылы орындауға болады."
           : locale === "en"
