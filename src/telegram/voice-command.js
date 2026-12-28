@@ -132,12 +132,18 @@ function findAmount(value) {
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
 
-  const matches = value.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/g) || [];
+  // A quantity such as "40 liters" is not the money amount. Remove
+  // numeric volume quantities before looking for the expense amount.
+  const withoutVolumeQuantities = value.replace(
+    /(?:^|\\s)\\d+(?:[.,]\\d+)?\\s*(?:л|литр(?:а|ов|ы)?|литров|l|liters?|litres?)(?=$|\\s|[.,!?])/giu,
+    " "
+  );
+  const matches = withoutVolumeQuantities.match(/(?:^|\\s)(\\d{1,3}(?:[\\s.]\\d{3})+|\\d+)(?:\\s|$)/g) || [];
   for (const match of matches) {
-    const amount = Number(match.replace(/[^\d]/g, ""));
+    const amount = Number(match.replace(/[^\\d]/g, ""));
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
-  return parseSpokenNumber(value);
+  return parseSpokenNumber(withoutVolumeQuantities);
 }
 function findCategory(value) {
   return CATEGORY_ALIASES.find(({ words }) => hasAny(value, words))?.category || null;
