@@ -247,6 +247,14 @@ var worker_default = {
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
       const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState), getKazakhstanToday());
+      if (voiceCommand?.status === "ready" && voiceCommand.intent === "set_language") {
+        const targetLanguage = voiceCommand.data?.language;
+        if (["kk", "ru", "en"].includes(targetLanguage)) {
+          await setUserLanguage(env.DB, userId, targetLanguage);
+          language = targetLanguage;
+          locale = targetLanguage;
+        }
+      }
       if (voiceCommand && ["needs_clarification", "unsupported_voice", "unsupported_mileage_mode", "not_implemented", "requires_manual_flow", "unrecognized"].includes(voiceCommand.status)) {
         await releaseVoiceAssistantOperation(env.DB, userId, voiceOperationKey);
         voiceOperationKey = null;
