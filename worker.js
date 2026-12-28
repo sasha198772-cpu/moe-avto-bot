@@ -9,11 +9,7 @@ import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehi
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
-import { transcribeTelegramVoice } from "./src/telegram/voice-input.js";
-import { parseVoiceCommand } from "./src/telegram/voice-command.js";
-import { getVoiceTranscriptReview, saveVoiceTranscriptReview, setVoiceTranscriptReviewCorrection, clearVoiceTranscriptReview } from "./src/data/voice-transcript-reviews.js";
-import { hasAppliedVoiceOperationForUser, markVoiceInputAcceptedForUser, releaseVoiceInputReceiptForUser, createVoiceExpenseOnceForUser, updateVoiceMileageOnceForUser } from "./src/application/voice-operation-service.js";
-import { acquireVoiceProcessingLock, releaseVoiceProcessingLock, hasActiveVoiceProcessingLock } from "./src/data/voice-processing-locks.js";
+import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, createVoiceAssistantExpense, updateVoiceAssistantMileage } from "./src/telegram/voice-assistant.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -100,91 +96,31 @@ var worker_default = {
       }
       const chatId = message.chat.id;
       const userId = String(message.from.id);
-      let rawText = (message.text || "").trim();
-      let voiceTranscript = null;
-      let voiceInputError = null;
-      let voiceReviewStarted = false;
-      let voiceReviewPrompt = false;
-      let voiceReviewCancelled = false;
-      let voiceReviewNeedsCorrectionText = false;
-      let voiceBusy = false;
-      let voiceDuplicate = false;
-      let voiceOperationKey = null;
-      if (!message.voice) {
-        voiceBusy = await hasActiveVoiceProcessingLock(env.DB, userId);
-      }
-      if (message.voice) {
-        voiceLockUserId = userId;
-        voiceLockToken = String(updateId ?? crypto.randomUUID());
-        voiceBusy = !(await acquireVoiceProcessingLock(env.DB, userId, voiceLockToken));
-      }
-      let voiceConversationState = message.voice && !voiceBusy ? await getUserState(env.DB, userId) : null;
-      const pendingVoiceReview = await getVoiceTranscriptReview(env.DB, userId);
-      let voiceReviewTranscript = pendingVoiceReview?.transcript || null;
-      voiceOperationKey = pendingVoiceReview?.voice_file_unique_id || null;
-      const incomingVoiceOperationKey = message.voice ? String(message.voice.file_unique_id || ("telegram-update-" + updateId)) : null;
-      let language = await getUserLanguage(env.DB, userId);
-      let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
-      if (message.voice && voiceBusy) {
-        rawText = "";
-      } else if (message.voice) {
-        if (pendingVoiceReview) {
-          voiceReviewPrompt = true;
-          voiceReviewNeedsCorrectionText = Boolean(pendingVoiceReview.awaiting_correction);
-          rawText = "";
-        } else if (await hasAppliedVoiceOperationForUser(env.DB, userId, incomingVoiceOperationKey)) {
-          voiceDuplicate = true;
-          rawText = "";
-        } else {
-          try {
-            const transcript = await transcribeTelegramVoice({
-              botToken: env.BOT_TOKEN,
-              voice: message.voice,
-              ai: env.AI,
-              language: locale
-            });
-            await saveVoiceTranscriptReview(env.DB, userId, transcript, incomingVoiceOperationKey);
-            voiceOperationKey = incomingVoiceOperationKey;
-            voiceReviewTranscript = transcript;
-            voiceReviewStarted = true;
-            rawText = "";
-          } catch (error) {
-            voiceInputError = error instanceof Error ? error.message : "Не удалось обработать голосовое сообщение.";
-            rawText = "";
-          }
-        }
-      } else if (pendingVoiceReview && !voiceBusy) {
-        const answer = rawText.trim().toLocaleLowerCase();
-        const continueLabels = ["продолжить", "жалғастыру", "continue"];
-        const editLabels = ["исправить", "түзету", "correct"];
-        const cancelLabels = ["отмена", "болдырмау", "cancel", "/cancel"];
-        if (continueLabels.includes(answer)) {
-          voiceOperationKey = pendingVoiceReview.voice_file_unique_id || ("legacy-review-" + updateId);
-          await markVoiceInputAcceptedForUser(env.DB, userId, voiceOperationKey);
-          await clearVoiceTranscriptReview(env.DB, userId);
-          voiceTranscript = pendingVoiceReview.transcript;
-          rawText = voiceTranscript;
-          voiceConversationState = await getUserState(env.DB, userId);
-        } else if (editLabels.includes(answer)) {
-          await setVoiceTranscriptReviewCorrection(env.DB, userId);
-          voiceReviewPrompt = true;
-          voiceReviewNeedsCorrectionText = true;
-          rawText = "";
-        } else if (cancelLabels.includes(answer)) {
-          await clearVoiceTranscriptReview(env.DB, userId);
-          voiceReviewCancelled = true;
-          rawText = "";
-        } else if (pendingVoiceReview.awaiting_correction) {
-          voiceOperationKey = pendingVoiceReview.voice_file_unique_id || ("legacy-review-" + updateId);
-          await markVoiceInputAcceptedForUser(env.DB, userId, voiceOperationKey);
-          await clearVoiceTranscriptReview(env.DB, userId);
-          voiceTranscript = rawText;
-          voiceConversationState = await getUserState(env.DB, userId);
-        } else {
-          voiceReviewPrompt = true;
-          rawText = "";
-        }
-      }
+      const voiceContext = await prepareVoiceMessage({
+        db: env.DB,
+        telegramId: userId,
+        updateId,
+        message,
+        locale,
+        botToken: env.BOT_TOKEN,
+        ai: env.AI
+      });
+      let {
+        rawText,
+        voiceTranscript,
+        voiceInputError,
+        voiceReviewStarted,
+        voiceReviewPrompt,
+        voiceReviewCancelled,
+        voiceReviewNeedsCorrectionText,
+        voiceBusy,
+        voiceDuplicate,
+        voiceOperationKey,
+        voiceReviewTranscript,
+        voiceConversationState
+      } = voiceContext;
+      voiceLockUserId = voiceContext.lockUserId;
+      voiceLockToken = voiceContext.lockToken;
       const skipKeyboard = getSkipKeyboard(locale);
       const vehicleEngineKeyboard = getVehicleEngineKeyboard(locale);
       const isSkipInput = (value) => isOptionalFieldSkip(value, locale);
@@ -316,9 +252,11 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
-      const voiceCommand = voiceTranscript && !voiceConversationState
-        ? parseVoiceCommand(voiceTranscript, locale)
-        : null;
+      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState));
+      if (voiceCommand && ["needs_clarification", "unsupported_voice", "requires_manual_flow", "unrecognized"].includes(voiceCommand.status)) {
+        await releaseVoiceAssistantOperation(env.DB, userId, voiceOperationKey);
+        voiceOperationKey = null;
+      }
       const voiceActionByIntent = {
         expense_totals: "expense_totals",
         expense_history: "expense_history",
@@ -1301,7 +1239,7 @@ var worker_default = {
           if (state.step === "voice_pending_confirmation") {
             const expiresAt = Number(data.expires_at || 0);
             if (!expiresAt || Date.now() > expiresAt) {
-              await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
+              await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
               await clearUserState(env.DB, userId);
               reply = locale === "kk"
                 ? "Растау уақыты аяқталды. Ештеңе сақталған жоқ. Команданы қайта жіберіңіз."
@@ -1314,7 +1252,7 @@ var worker_default = {
             const confirmed = ["да", "yes", "иә", "ия"].includes(answer);
             const declined = ["нет", "no", "жоқ", "отмена", "cancel"].includes(answer);
             if (declined) {
-              await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
+              await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
               await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Әрекет тоқтатылды. Ештеңе сақталған жоқ." : locale === "en" ? "Cancelled. Nothing was saved." : "Отменил. Ничего не сохранено.";
               keyboard = mainKeyboard;
@@ -1322,7 +1260,7 @@ var worker_default = {
               reply = locale === "kk" ? "Растау үшін «Иә» немесе бас тарту үшін «Жоқ» деп жауап беріңіз." : locale === "en" ? "Reply “Yes” to confirm or “No” to cancel." : "Ответь «Да» для подтверждения или «Нет» для отмены.";
               keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
             } else if (!activeVehicleId) {
-              await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
+              await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
               await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.";
               keyboard = vehiclesKeyboard;
@@ -1336,13 +1274,13 @@ var worker_default = {
               const category = categoryLabels[data.data?.category];
               const amount = Number(data.data?.amount);
               if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
-                await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
+                await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.";
               } else {
                 const expenseDate = getKazakhstanToday().split("-").reverse().join(".");
                 const operationKey = data.operation_key || ("telegram-update-" + updateId);
-                const writeResult = await createVoiceExpenseOnceForUser(env.DB, userId, activeVehicleId, {
+                const writeResult = await createVoiceAssistantExpense(env.DB, userId, activeVehicleId, {
                   category,
                   expense_date: expenseDate,
                   amount,
@@ -1357,12 +1295,12 @@ var worker_default = {
             } else if (data.intent === "update_mileage") {
               const mileage = Number(data.data?.mileage);
               if (!Number.isSafeInteger(mileage) || mileage < 0) {
-                await releaseVoiceInputReceiptForUser(env.DB, userId, data.operation_key);
+                await releaseVoiceAssistantOperation(env.DB, userId, data.operation_key);
                 await clearUserState(env.DB, userId);
                 reply = locale === "kk" ? "Жүріс мәнін тексеру мүмкін болмады. Деректер өзгертілмеді." : locale === "en" ? "I couldn't validate the mileage. Nothing was changed." : "Не удалось проверить пробег. Данные не изменены.";
               } else {
                 const operationKey = data.operation_key || ("telegram-update-" + updateId);
-                const writeResult = await updateVoiceMileageOnceForUser(env.DB, userId, activeVehicleId, mileage, operationKey);
+                const writeResult = await updateVoiceAssistantMileage(env.DB, userId, activeVehicleId, mileage, operationKey);
                 await clearUserState(env.DB, userId);
                 if (!writeResult.applied) {
                   reply = locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама өзгеріс жасалмады." : locale === "en" ? "This voice command was already applied. No duplicate mileage update was made." : "Эта голосовая команда уже была выполнена. Повторное обновление пробега не выполнялось.";
@@ -2542,7 +2480,7 @@ var worker_default = {
       updateHandled = true;
       await sendReply(reply, keyboard, replyParseMode, replyPhoto);
       if (voiceLockUserId && voiceLockToken) {
-        await releaseVoiceProcessingLock(env.DB, voiceLockUserId, voiceLockToken);
+        await releaseVoiceAssistantLock(env.DB, voiceLockUserId, voiceLockToken);
         voiceLockUserId = null;
         voiceLockToken = null;
       }
@@ -2551,7 +2489,7 @@ var worker_default = {
     } catch (error) {
       if (voiceLockUserId && voiceLockToken) {
         try {
-          await releaseVoiceProcessingLock(env.DB, voiceLockUserId, voiceLockToken);
+          await releaseVoiceAssistantLock(env.DB, voiceLockUserId, voiceLockToken);
         } catch (lockCleanupError) {
           console.error("Не удалось освободить блокировку голосовой команды:", lockCleanupError);
         }
