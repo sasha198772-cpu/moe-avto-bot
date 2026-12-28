@@ -2,7 +2,8 @@ import { transcribeTelegramVoice } from "./voice-input.js";
 import {
   listVoiceCorrectionRules,
   saveVoiceCorrectionRule,
-  deleteVoiceCorrectionRule
+  deleteVoiceCorrectionRule,
+  detectSingleWordCorrection
 } from "../data/voice-correction-dictionary.js";
 import { parseVoiceCommand } from "./voice-command.js";
 import {
@@ -103,6 +104,7 @@ export async function prepareVoiceMessage({
   let voiceReviewCancelled = false;
   let voiceReviewNeedsCorrectionText = false;
   let voiceReviewTranscript = null;
+  let voiceCorrectionCandidate = null;
   let voiceBusy = false;
   let voiceDuplicate = false;
   let voiceOperationKey = null;
@@ -225,6 +227,7 @@ export async function prepareVoiceMessage({
       await clearVoiceTranscriptReview(db, telegramId);
       voiceTranscript = rawText;
       voiceConversationState = await getUserState(db, telegramId);
+      if (!voiceConversationState) voiceCorrectionCandidate = detectSingleWordCorrection(pendingVoiceReview.transcript, rawText);
     } else {
       voiceReviewPrompt = true;
       rawText = "";
@@ -243,6 +246,7 @@ export async function prepareVoiceMessage({
       voiceDuplicate,
       voiceOperationKey,
       voiceReviewTranscript: voiceReviewTranscript ?? pendingVoiceReview?.transcript ?? null,
+      voiceCorrectionCandidate,
       voiceConversationState,
       lockUserId,
       lockToken
@@ -259,6 +263,24 @@ export async function prepareVoiceMessage({
   }
 }
 
+export async function handleVoiceCorrectionOffer({ db, telegramId, data, text, locale, keyboards }) {
+  const answer = String(text || "").trim().toLocaleLowerCase();
+  const yes = ["да", "иә", "yes", "ага"];
+  const no = ["нет", "жоқ", "no", "не надо"];
+  if (!yes.includes(answer) && !no.includes(answer)) {
+    return { reply: locale === "kk" ? "Сақтау үшін «Иә» немесе «Жоқ» деп жауап беріңіз." : locale === "en" ? "Reply “Yes” to save the rule or “No” to skip it." : "Ответь «Да», чтобы сохранить правило, или «Нет», чтобы не сохранять.", keyboard: keyboards.correctionOffer };
+  }
+  await clearUserState(db, telegramId);
+  if (yes.includes(answer)) {
+    try {
+      await saveVoiceCorrectionRule(db, telegramId, data?.from_word, data?.to_word);
+      return { reply: locale === "kk" ? "✅ Ереже жеке сөздікке сақталды. Енді түзетілген команданы қайта жіберіңіз." : locale === "en" ? "✅ Rule saved to your personal dictionary. Please send the corrected command again." : "✅ Правило сохранено в личный словарь. Теперь повтори исправленную команду.", keyboard: keyboards.main };
+    } catch (error) {
+      return { reply: locale === "kk" ? "Ережені сақтау мүмкін болмады. Команданы қолмен жалғастыра аласыз." : locale === "en" ? "I could not save the rule. Please send the corrected command manually." : "Не удалось сохранить правило. Можешь продолжить, просто повторив исправленную команду.", keyboard: keyboards.main };
+    }
+  }
+  return { reply: locale === "kk" ? "Жақсы, ереже сақталмады. Түзетілген команданы қайта жіберіңіз." : locale === "en" ? "No problem. The rule was not saved. Please send the corrected command again." : "Хорошо, правило не сохранено. Просто повтори исправленную команду.", keyboard: keyboards.main };
+}
 export function parseVoiceAssistantCommand(transcript, locale, hasActiveConversation = false, todayIso = null, correctionRules = []) {
   return transcript && !hasActiveConversation
     ? parseVoiceCommand(transcript, locale, todayIso, correctionRules)
@@ -470,7 +492,8 @@ export async function buildVoiceAssistantResponse({
     voiceReviewNeedsCorrectionText,
     voiceInputError,
     voiceReviewTranscript,
-    voiceOperationKey
+    voiceOperationKey,
+    voiceCorrectionCandidate
   } = context;
 
   if (voiceBusy) {
@@ -515,6 +538,17 @@ export async function buildVoiceAssistantResponse({
   }
   if (voiceInputError) {
     return { reply: voiceInputError, keyboard: keyboards.main };
+  }
+  if (voiceCorrectionCandidate) {
+    await saveState("voice_correction_offer", voiceCorrectionCandidate);
+    return {
+      reply: locale === "kk"
+        ? "Мен бір сөзді түзеткеніңізді байқадым: «" + voiceCorrectionCandidate.from_word + "» → «" + voiceCorrectionCandidate.to_word + "». Осы түзетуді болашақта автоматты қолдану үшін жеке сөздігіңізге сақтайын ба?"
+        : locale === "en"
+          ? "I noticed a one-word correction: “" + voiceCorrectionCandidate.from_word + "” → “" + voiceCorrectionCandidate.to_word + "”. Should I save this rule to your personal dictionary for future voice commands?"
+          : "Я заметил исправление одного слова: «" + voiceCorrectionCandidate.from_word + "» → «" + voiceCorrectionCandidate.to_word + "». Сохранить это правило в твой личный словарь, чтобы применять его в следующих голосовых командах?",
+      keyboard: keyboards.correctionOffer || keyboards.confirmation
+    };
   }
   if (command?.status === "ready" && command.intent === "list_voice_corrections") {
     const rules = await listVoiceCorrectionRules(db, telegramId);
