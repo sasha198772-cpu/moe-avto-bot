@@ -4,9 +4,21 @@
  */
 const MAX_RULES_PER_USER = 100;
 
+// Never let a personal substitution rewrite negation, confirmation, cancellation,
+// or command-control words. A mistaken rule here could change the meaning of a command.
+const RESERVED_CONTROL_WORDS = new Set([
+  "не", "нет", "да", "ага", "иә", "ия", "жоқ", "жоқ", "no", "yes", "not",
+  "отмена", "отменить", "cancel", "болдырмау", "подтвердить", "подтверждаю",
+  "confirm", "continue", "продолжить", "жалғастыру", "исправить", "correct",
+  "сохранить", "сохрани", "запомни", "удали", "удалить", "delete",
+  "добавь", "добавить", "обнови", "обновить", "измени", "изменить",
+  "замени", "заменить", "переключи", "переключить", "сменить", "на", "как", "as", "to"
+]);
+
 function cleanWord(value) {
   const word = String(value ?? "").normalize("NFKC").trim();
   if (!/^[\p{L}\p{N}_-]{2,40}$/u.test(word)) return null;
+  if (RESERVED_CONTROL_WORDS.has(word.toLocaleLowerCase())) return null;
   return word;
 }
 
