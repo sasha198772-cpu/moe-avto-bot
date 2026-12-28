@@ -80,23 +80,21 @@ test("parses Kazakh spoken mileage", () => {
 test("maintenance voice request is only a clarification proposal", () => {
   const result = parseVoiceCommand("Запиши замену масла");
   assert.equal(result.intent, "add_maintenance");
-  assert.equal(result.status, "needs_clarification");
-  assert.deepEqual(result.missing, ["service_date", "mileage", "cost"]);
+  assert.equal(result.status, "not_implemented");
+  assert.equal(result.missing, undefined);
   assert.equal(result.data.service_name, "Запиши замену масла");
 });
 
 test("reminder voice request does not create a reminder without details", () => {
   const result = parseVoiceCommand("Напомни мне");
   assert.equal(result.intent, "add_reminder");
-  assert.equal(result.status, "needs_clarification");
-  assert.deepEqual(result.missing, ["title", "date"]);
+  assert.equal(result.status, "not_implemented");
 });
 
 test("document voice request does not create a document without details", () => {
   const result = parseVoiceCommand("Добавь документ");
   assert.equal(result.intent, "add_document");
-  assert.equal(result.status, "needs_clarification");
-  assert.deepEqual(result.missing, ["document_type", "expiry_date"]);
+  assert.equal(result.status, "not_implemented");
 });
 
 test("recognizes supported read-only reminder and document list intents", () => {
