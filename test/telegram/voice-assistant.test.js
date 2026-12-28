@@ -210,6 +210,26 @@ test("voice mileage confirmation delegates the update without changing reminder 
   assert.equal(mileageArgs[4], "voice-mileage");
 });
 
+test("voice mileage confirmation refuses a lower odometer value without changing the vehicle", async () => {
+  const db = createDb();
+  const result = await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "update_mileage",
+      data: { mileage: 319000 },
+      operation_key: "voice-mileage-lower",
+      expires_at: Date.now() + 180000
+    },
+    text: "Да", locale: "ru", updateId: 9, botToken: "token",
+    categoryLabels: {},
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    updateMileage: async () => ({ applied: false, reason: "lower_than_current", currentMileage: 320000 })
+  });
+  assert.match(result.reply, /меньше текущего показания \(320\.000 км\)/);
+  assert.match(result.reply, /Данные не изменены/);
+  assert.equal(result.keyboard, "main");
+});
+
 test("voice response builder returns null for ordinary non-voice messages", async () => {
   const result = await buildVoiceAssistantResponse({
     context: {}, command: null, text: "Открыть профиль", locale: "ru",
