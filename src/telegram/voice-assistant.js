@@ -2,6 +2,7 @@ import { transcribeTelegramVoice } from "./voice-input.js";
 import { parseVoiceCommand } from "./voice-command.js";
 import {
   getVoiceTranscriptReview,
+  getVoiceAssistantInboxState,
   saveVoiceTranscriptReview,
   setVoiceTranscriptReviewCorrection,
   clearVoiceTranscriptReview
@@ -15,8 +16,7 @@ import {
 } from "../application/voice-operation-service.js";
 import {
   acquireVoiceProcessingLock,
-  releaseVoiceProcessingLock,
-  hasActiveVoiceProcessingLock
+  releaseVoiceProcessingLock
 } from "../data/voice-processing-locks.js";
 import { getUserState, clearUserState } from "./conversation-state.js";
 import { getKazakhstanToday } from "../domain/dates.js";
@@ -83,9 +83,7 @@ export async function prepareVoiceMessage({
     };
   }
 
-  if (!message?.voice) {
-    voiceBusy = await hasActiveVoiceProcessingLock(db, telegramId);
-  } else {
+  if (message?.voice) {
     lockUserId = String(telegramId);
     lockToken = String(updateId ?? crypto.randomUUID());
     voiceBusy = !(await acquireVoiceProcessingLock(db, telegramId, lockToken));
@@ -95,7 +93,20 @@ export async function prepareVoiceMessage({
     let voiceConversationState = message?.voice && !voiceBusy
       ? await getUserState(db, telegramId)
       : null;
-  const pendingVoiceReview = await getVoiceTranscriptReview(db, telegramId);
+    let pendingVoiceReview = null;
+    if (!message?.voice) {
+      const inboxState = await getVoiceAssistantInboxState(db, telegramId);
+      voiceBusy = Boolean(inboxState?.voice_busy);
+      if (inboxState?.transcript) {
+        pendingVoiceReview = {
+          transcript: inboxState.transcript,
+          awaiting_correction: inboxState.awaiting_correction,
+          voice_file_unique_id: inboxState.voice_file_unique_id
+        };
+      }
+    } else if (!voiceBusy) {
+      pendingVoiceReview = await getVoiceTranscriptReview(db, telegramId);
+    }
   voiceOperationKey = pendingVoiceReview?.voice_file_unique_id || null;
   const incomingVoiceOperationKey = message?.voice
     ? String(message.voice.file_unique_id || ("telegram-update-" + updateId))
