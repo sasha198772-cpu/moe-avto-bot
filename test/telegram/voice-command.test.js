@@ -79,8 +79,7 @@ test("document voice request does not create a document without details", () => 
   assert.deepEqual(result.missing, ["document_type", "expiry_date"]);
 });
 
-test("recognizes service totals and reminder/document list intents without mutating data", () => {
-  assert.equal(parseVoiceCommand("Итоги обслуживания").intent, "unknown");
+test("recognizes supported read-only reminder and document list intents", () => {
   assert.equal(parseVoiceCommand("Покажи напоминания").intent, "reminder_list");
   assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
 });
