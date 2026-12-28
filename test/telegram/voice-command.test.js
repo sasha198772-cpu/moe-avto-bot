@@ -163,7 +163,7 @@ test("recognizes supported read-only reminder and document list intents", () => 
 
 
 test("voice parser applies confirmed correction rules before intent parsing", () => {
-  const result = parseVoiceCommand("Добавь расход 5000 бензин", "ru", null, [{ from_word: "бен", to_word: "бензин" }]);
+  const result = parseVoiceCommand("Добавь расход 5000 gazo", "ru", null, [{ from_word: "gazo", to_word: "бензин" }]);
   assert.equal(result.intent, "add_expense");
   assert.equal(result.data.category, "fuel");
 });
