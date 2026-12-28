@@ -160,19 +160,18 @@ export function parseVoiceCommand(transcript, locale = "ru") {
     const serviceName = String(transcript).trim();
     return {
       intent: "add_maintenance",
-      status: "needs_clarification",
+      status: "not_implemented",
       confidence: 0.7,
-      data: { service_name: serviceName },
-      missing: ["service_date", "mileage", "cost"]
+      data: { service_name: serviceName }
     };
   }
 
   if (hasAny(normalized, ["добавь напоминание", "создай напоминание", "напомни", "add reminder", "remind me"])) {
-    return { intent: "add_reminder", status: "needs_clarification", confidence: 0.7, missing: ["title", "date"] };
+    return { intent: "add_reminder", status: "not_implemented", confidence: 0.7 };
   }
 
   if (hasAny(normalized, ["добавь документ", "добавить документ", "add document"])) {
-    return { intent: "add_document", status: "needs_clarification", confidence: 0.7, missing: ["document_type", "expiry_date"] };
+    return { intent: "add_document", status: "not_implemented", confidence: 0.7 };
   }
 
   return {
