@@ -41,8 +41,11 @@ function normalizeTranscript(value, correctionRules = []) {
   for (const rule of correctionRules) {
     const from = String(rule?.from_word || "").trim();
     const to = String(rule?.to_word || "").trim();
-    if (!from || !to || from === to) continue;
-    const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, "\\    .trim();
+    if (!from || !to || from.toLocaleLowerCase() === to.toLocaleLowerCase()) continue;
+    const escaped = from.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
+    normalized = normalized.replace(new RegExp("(^|[^\\p{L}\\p{N}_])" + escaped + "(?=$|[^\\p{L}\\p{N}_])", "giu"), (_, prefix) => prefix + to.toLocaleLowerCase());
+  }
+  return normalized;
 }
 
 function parseSpokenNumber");
@@ -157,20 +160,18 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   if (hasAny(normalized, ["покажи словарь исправлений", "мои исправления", "список исправлений", "show my voice corrections", "list voice corrections"])) {
     return { intent: "list_voice_corrections", status: "ready", confidence: 0.99 };
   }
-  const saveCorrection = String(transcript || "").match(/^(?:запомни|сохрани) исправление\\s+(.+?)\\s+(?:на|как|->|=>)\\s+(.+)$/iu)
-    || String(transcript || "").match(/^remember correction\\s+(.+?)\\s+(?:as|to|->|=>)\\s+(.+)$/iu);
+  const saveCorrection = String(transcript || "").match(/^(?:запомни|сохрани) исправление\s+(.+?)\s+(?:на|как|->|=>)\s+(.+)$/iu)
+    || String(transcript || "").match(/^remember correction\s+(.+?)\s+(?:as|to|->|=>)\s+(.+)$/iu);
   if (saveCorrection) {
     const fromWord = saveCorrection[1].trim();
     const toWord = saveCorrection[2].trim();
-    if (/^[\\p{L}\\p{N}_-]{2,40}$/u.test(fromWord) && /^[\\p{L}\\p{N}_-]{2,40}$/u.test(toWord) && normalizeTranscript(fromWord) !== normalizeTranscript(toWord)) {
+    if (/^[\p{L}\p{N}_-]{2,40}$/u.test(fromWord) && /^[\p{L}\p{N}_-]{2,40}$/u.test(toWord) && normalizeTranscript(fromWord) !== normalizeTranscript(toWord)) {
       return { intent: "save_voice_correction", status: "ready", confidence: 0.99, data: { from_word: fromWord, to_word: toWord } };
     }
   }
-  const deleteCorrection = normalized.match(/^(?:удали|удалить) правило(?: исправления)? номер?\\s*(\\d+)$/u)
-    || normalized.match(/^delete correction(?: rule)?\\s*(\\d+)$/u);
-  if (deleteCorrection) {
-    return { intent: "delete_voice_correction", status: "ready", confidence: 0.99, data: { id: Number(deleteCorrection[1]) } };
-  }
+  const deleteCorrection = normalized.match(/^(?:удали|удалить) правило(?: исправления)?\s*(\d+)$/u)
+    || normalized.match(/^delete correction(?: rule)?\s*(\d+)$/u);
+  if (deleteCorrection) return { intent: "delete_voice_correction", status: "ready", confidence: 0.99, data: { id: Number(deleteCorrection[1]) } };
 
   if (hasAny(normalized, ["добавить автомобиль", "добавь автомобиль", "add vehicle", "көлік қос"])) {
     return { intent: "vehicle_registration", status: "unsupported_voice", confidence: 1 };
