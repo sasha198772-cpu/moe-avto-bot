@@ -1,8 +1,8 @@
 import { parseMileage } from "../domain/parse-mileage.js";
 
 const CATEGORY_ALIASES = [
-  { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "fuel", "petrol", "diesel"] },
-  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик"] },
+  { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "fuel", "petrol", "diesel", "gas", "gasoline", "refuel"] },
+  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop"] },
   { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part"] },
   { category: "other", words: ["другое", "прочее", "басқа", "other"] }
 ];
@@ -67,9 +67,21 @@ function parseSpokenNumber(value) {
 }
 
 function findAmount(value) {
-  const matches = value.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/g) || [];
+  const thousandMatch = value.match(/(?:^|\\s)(\\d{1,6})\\s*(тыс(?:яч(?:а|и)?)?|мың|мын|thousand|к|k)(?=\\s|$)/u);
+  if (thousandMatch) {
+    const amount = Number(thousandMatch[1]) * 1000;
+    if (Number.isSafeInteger(amount) && amount > 0) return amount;
+  }
+
+  const millionMatch = value.match(/(?:^|\\s)(\\d{1,4})\\s*(млн(?:а|ов)?|миллион(?:а|ов)?|million)(?=\\s|$)/u);
+  if (millionMatch) {
+    const amount = Number(millionMatch[1]) * 1000000;
+    if (Number.isSafeInteger(amount) && amount > 0) return amount;
+  }
+
+  const matches = value.match(/(?:^|\\s)(\\d{1,3}(?:[\\s.]\\d{3})+|\\d+)(?:\\s|$)/g) || [];
   for (const match of matches) {
-    const amount = Number(match.replace(/[^\d]/g, ""));
+    const amount = Number(match.replace(/[^\\d]/g, ""));
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
   return parseSpokenNumber(value);
@@ -141,9 +153,13 @@ export function parseVoiceCommand(transcript, locale = "ru") {
       : { intent: "update_mileage", status: "needs_clarification", confidence: 0.65, missing: ["mileage"] };
   }
 
-  if (hasAny(normalized, ["расход", "потратил", "оплатил", "заправ", "шығын", "spent", "expense", "fuel"])) {
+  const detectedExpenseCategory = findCategory(normalized);
+  if (detectedExpenseCategory || hasAny(normalized, [
+    "расход", "потратил", "потратила", "оплатил", "оплатила", "купил", "купила",
+    "шығын", "төледім", "төледі", "құйдым", "spent", "paid", "bought", "purchase", "expense"
+  ])) {
     const amount = findAmount(normalized);
-    const category = findCategory(normalized);
+    const category = detectedExpenseCategory;
     const missing = [];
     if (!amount) missing.push("amount");
     if (!category) missing.push("category");
