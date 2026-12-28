@@ -161,7 +161,7 @@ var worker_default = {
         "support": ["📩 Әзірлеушімен байланысу", "📩 Связаться с разработчиком", "📩 Contact developer"],
         "my_support": ["📂 Менің өтініштерім", "📂 Мои обращения", "📂 My tickets"],
         "admin_support": ["🛠 Өтініштер (әкімші)", "🛠 Обращения", "🛠 Support inbox"],
-        "voice_input": ["🎙️ Дауыспен енгізу", "🎙️ Голосовой ввод", "🎙️ Voice input"]
+        "voice_input": ["🎤 Дауыстық көмекші", "🎤 Голосовой помощник", "🎤 Voice assistant"]
       };
       const label = /* @__PURE__ */ __name2((key) => buttonLabels[key][locale === "kk" ? 0 : locale === "en" ? 2 : 1], "label");
       const actionByLabel = /* @__PURE__ */ new Map();
@@ -213,7 +213,7 @@ var worker_default = {
         support: "📩 Связаться с разработчиком",
         my_support: "📂 Мои обращения",
         admin_support: "🛠 Обращения",
-        voice_input: "🎙️ Голосовой ввод"
+        voice_input: "🎤 Голосовой помощник"
       };
       let text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
       const answerAliases = /* @__PURE__ */ new Map([
