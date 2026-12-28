@@ -48,6 +48,7 @@ var worker_default = {
     let updateHandled = false;
     let voiceLockUserId = null;
     let voiceLockToken = null;
+    let diagnosticStage = "parse_update";
     try {
       const update = await request.json();
       const message = update.message;
@@ -56,6 +57,7 @@ var worker_default = {
       );
       if (Number.isInteger(update.update_id)) {
         updateId = update.update_id;
+        diagnosticStage = "claim_processed_update";
         const dedupeResult = await claimProcessedUpdate(env.DB, updateId);
         if (dedupeResult.meta && dedupeResult.meta.changes === 0) {
           if (!isPrivateMessage) {
@@ -97,8 +99,10 @@ var worker_default = {
       }
       const chatId = message.chat.id;
       const userId = String(message.from.id);
+      diagnosticStage = "get_user_language";
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
+      diagnosticStage = "prepare_voice_message";
       const voiceContext = await prepareVoiceMessage({
         db: env.DB,
         telegramId: userId,
@@ -273,6 +277,7 @@ var worker_default = {
       if (voiceCommand?.status === "ready" && voiceActionByIntent[voiceCommand.intent]) {
         text = canonicalByAction[voiceActionByIntent[voiceCommand.intent]];
       }
+      diagnosticStage = "get_active_vehicle";
       const activeVehicle = await getActiveVehicle(env.DB, userId);
       const activeVehicleId = activeVehicle ? Number(activeVehicle.id) : null;
       const mainKeyboard = {
@@ -2346,15 +2351,18 @@ var worker_default = {
         }
       }
       if (updateId !== null) {
+        diagnosticStage = "save_processed_update_response";
         await saveProcessedUpdateResponse(env.DB, chatId, (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId);
       }
       updateHandled = true;
+      diagnosticStage = "send_telegram_reply";
       await sendReply(reply, keyboard, replyParseMode, replyPhoto);
       if (voiceLockUserId && voiceLockToken) {
         await releaseVoiceAssistantLock(env.DB, voiceLockUserId, voiceLockToken);
         voiceLockUserId = null;
         voiceLockToken = null;
       }
+      diagnosticStage = "update_pinned_user_stats";
       await updatePinnedUserStats();
       return new Response("OK");
     } catch (error) {
@@ -2367,6 +2375,7 @@ var worker_default = {
         voiceLockUserId = null;
         voiceLockToken = null;
       }
+      console.error("[AUTO_HELPER_DIAGNOSTIC]", diagnosticStage, error?.name || "Error", String(error?.message || error).slice(0, 500));
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
       if (updateClaimed && !updateHandled && updateId !== null) {
         try {
