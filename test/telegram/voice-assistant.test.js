@@ -77,6 +77,35 @@ test("voice coordinator resumes the reviewed transcript after Continue", async (
   assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM voice_transcript_reviews")));
 });
 
+test("voice coordinator releases its lease when setup fails after acquisition", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async first() {
+              if (sql.includes("SELECT step, data FROM user_states")) throw new Error("simulated state read failure");
+              return null;
+            },
+            async run() {
+              calls.push({ sql, values });
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  await assert.rejects(prepareVoiceMessage({
+    db, telegramId: "123", updateId: 4,
+    message: { voice: { file_id: "file", file_unique_id: "unique", duration: 4 } },
+    locale: "ru", botToken: "token", ai: {}
+  }), /simulated state read failure/);
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO voice_processing_locks")));
+  assert.ok(calls.some(call => call.sql.includes("DELETE FROM voice_processing_locks")));
+});
+
 test("voice command parsing stays behind the coordinator boundary", () => {
   assert.equal(parseVoiceAssistantCommand(null, "ru"), null);
   assert.equal(parseVoiceAssistantCommand("Пробег 320000", "ru", true), null);
