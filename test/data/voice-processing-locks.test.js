@@ -38,3 +38,17 @@ test("lock release is scoped to both user and lease token", async () => {
   assert.match(db.calls[0].sql, /WHERE telegram_id = \? AND token = \?/);
   assert.deepEqual(db.calls[0].values, ["123", "update-1"]);
 });
+
+test("active lock lookup checks only a non-expired lease for the user", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      calls.push({ sql });
+      return { bind(...values) { calls[0].values = values; return { async first() { return { active: 1 }; } }; } };
+    }
+  };
+  const { hasActiveVoiceProcessingLock } = await import("../../src/data/voice-processing-locks.js");
+  assert.equal(await hasActiveVoiceProcessingLock(db, "789", 5000), true);
+  assert.match(calls[0].sql, /expires_at > \?/);
+  assert.deepEqual(calls[0].values, ["789", 5000]);
+});
