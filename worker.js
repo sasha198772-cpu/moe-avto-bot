@@ -9,7 +9,7 @@ import { getActiveVehicle, listVehiclesForUser, setActiveVehicleForUser, getVehi
 import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, getOpenTicketForUser, getUserSupportHistory, getAdminSupportHistory, closeSupportTicketForUser, addUserMessageToSupportTicket, getSupportTicketForAdminReply, addAdminMessageToSupportTicket, closeSupportTicketByAdmin } from "./src/application/support-service.js";
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
-import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, handleVoiceAssistantConfirmation, buildVoiceAssistantResponse } from "./src/telegram/voice-assistant.js";
+import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, handleVoiceAssistantConfirmation, handleVoiceCorrectionOffer, buildVoiceAssistantResponse } from "./src/telegram/voice-assistant.js";
 import { listVoiceCorrectionRules } from "./src/data/voice-correction-dictionary.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
@@ -293,6 +293,13 @@ var worker_default = {
         ],
         resize_keyboard: true
       };
+      const voiceCorrectionOfferKeyboard = {
+        keyboard: [
+          [{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }],
+          [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]
+        ],
+        resize_keyboard: true
+      };
       const settingsKeyboard = {
         keyboard: [
           [{ text: label("language") }],
@@ -497,7 +504,8 @@ var worker_default = {
           confirmation: {
             keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]],
             resize_keyboard: true
-          }
+          },
+          correctionOffer: voiceCorrectionOfferKeyboard
         },
         saveState,
         db: env.DB,
@@ -1163,7 +1171,18 @@ var worker_default = {
         const state = message.voice ? voiceConversationState : await getUserState(env.DB, userId);
         if (state) {
           const data = JSON.parse(state.data || "{}");
-          if (state.step === "voice_pending_confirmation") {
+          if (state.step === "voice_correction_offer") {
+            const correctionOffer = await handleVoiceCorrectionOffer({
+              db: env.DB,
+              telegramId: userId,
+              data,
+              text,
+              locale,
+              keyboards: { main: mainKeyboard, correctionOffer: voiceCorrectionOfferKeyboard }
+            });
+            reply = correctionOffer.reply;
+            keyboard = correctionOffer.keyboard;
+          } else if (state.step === "voice_pending_confirmation") {
             const confirmation = await handleVoiceAssistantConfirmation({
               db: env.DB,
               telegramId: userId,
