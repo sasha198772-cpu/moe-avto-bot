@@ -10,6 +10,7 @@ import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, ge
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
 import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, handleVoiceAssistantConfirmation, buildVoiceAssistantResponse } from "./src/telegram/voice-assistant.js";
+import { listVoiceCorrectionRules } from "./src/data/voice-correction-dictionary.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
 import { deleteAccountData } from "./src/application/account-service.js";
@@ -246,7 +247,8 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
-      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState), getKazakhstanToday());
+      const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
+      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState), getKazakhstanToday(), voiceCorrectionRules);
       if (voiceCommand?.status === "ready" && voiceCommand.intent === "set_language") {
         const targetLanguage = voiceCommand.data?.language;
         if (["kk", "ru", "en"].includes(targetLanguage)) {
