@@ -170,8 +170,8 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null) {
     return { intent: "switch_vehicle", status: "ready", confidence: 0.9 };
   }
   const languageChangeRequested = hasAny(normalized, [
-    "сменить язык", "изменить язык", "переключить язык", "переключись на",
-    "change language", "switch language", "switch to", "тілді өзгерту",
+    "сменить язык", "изменить язык", "переключить язык", "переключи язык", "переключись на",
+    "change language", "switch language", "switch to", "change to", "тілді өзгерту",
     "тілді ауыстыру", "тілге ауыс", "сөйле"
   ]);
   if (languageChangeRequested) {
