@@ -21,7 +21,7 @@ test("detects exactly one changed word and rejects broader rewrites", () => {
 test("saves a rule only for the requested Telegram user", async () => {
   const db = mockDb({ firstRows: [null, { total: 0 }] });
   await saveVoiceCorrectionRule(db, "123", "Бензин", "Дизель");
-  assert.deepEqual(db.calls.at(-1).values, ["123", "Бензин", "Дизель"]);
+  assert.deepEqual(db.calls.at(-1).values, ["123", "бензин", "Дизель"]);
   assert.match(db.calls.at(-1).sql, /INSERT INTO voice_correction_dictionary/);
 });
 
@@ -44,4 +44,13 @@ test("rejects rules that could rewrite negation or command-control words", async
   await assert.rejects(saveVoiceCorrectionRule(db, "123", "не", "да"), /Invalid/);
   await assert.rejects(saveVoiceCorrectionRule(db, "123", "gazo", "удали"), /Invalid/);
   assert.equal(detectSingleWordCorrection("не бензин", "да бензин"), null);
+});
+
+
+test("normalizes Cyrillic correction keys before querying and storing", async () => {
+  const db = mockDb({ firstRows: [null, { total: 0 }] });
+  await saveVoiceCorrectionRule(db, "123", "БЕНЗИН", "Дизель");
+  assert.deepEqual(db.calls[0].values, ["123", "бензин"]);
+  assert.deepEqual(db.calls.at(-1).values, ["123", "бензин", "Дизель"]);
+  assert.match(db.calls[0].sql, /from_word = \?/);
 });
