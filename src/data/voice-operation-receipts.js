@@ -20,11 +20,11 @@ export async function createVoiceExpenseOnce(db, telegramId, vehicleId, expense,
       "INSERT OR IGNORE INTO voice_operation_receipts (telegram_id, operation_key, operation_type, vehicle_id, status) VALUES (?, ?, 'expense', ?, 'pending')"
     ).bind(String(telegramId), String(operationKey), Number(vehicleId)),
     db.prepare(
-      "INSERT OR IGNORE INTO expenses (telegram_id, vehicle_id, category, expense_date, amount, notes, telegram_update_id) SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1"
-    ).bind(String(telegramId), Number(vehicleId), expense.category, expense.expense_date, expense.amount, expense.notes || "", updateId),
+      "INSERT OR IGNORE INTO expenses (telegram_id, vehicle_id, category, expense_date, amount, notes, telegram_update_id) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'expense' AND status = 'pending')"
+    ).bind(String(telegramId), Number(vehicleId), expense.category, expense.expense_date, expense.amount, expense.notes || "", updateId, String(telegramId), String(operationKey)),
     db.prepare(
-      "UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND status = 'pending' AND changes() = 1"
-    ).bind(String(telegramId), String(operationKey))
+      "UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'expense' AND status = 'pending' AND EXISTS (SELECT 1 FROM expenses WHERE telegram_id = ? AND vehicle_id = ? AND telegram_update_id = ?)"
+    ).bind(String(telegramId), String(operationKey), String(telegramId), Number(vehicleId), updateId)
   ]);
   return { applied: Number(results?.[3]?.meta?.changes || 0) === 1 };
 }
@@ -38,11 +38,11 @@ export async function updateVoiceMileageOnce(db, telegramId, vehicleId, mileage,
       "INSERT OR IGNORE INTO voice_operation_receipts (telegram_id, operation_key, operation_type, vehicle_id, status) VALUES (?, ?, 'mileage', ?, 'pending')"
     ).bind(String(telegramId), String(operationKey), Number(vehicleId)),
     db.prepare(
-      "UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ? AND changes() = 1"
-    ).bind(Number(mileage), Number(vehicleId), String(telegramId)),
+      "UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ? AND EXISTS (SELECT 1 FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending')"
+    ).bind(Number(mileage), Number(vehicleId), String(telegramId), String(telegramId), String(operationKey)),
     db.prepare(
-      "UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND status = 'pending' AND changes() = 1"
-    ).bind(String(telegramId), String(operationKey))
+      "UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending' AND EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ?)"
+    ).bind(String(telegramId), String(operationKey), Number(vehicleId), String(telegramId))
   ]);
   return { applied: Number(results?.[3]?.meta?.changes || 0) === 1 };
 }
