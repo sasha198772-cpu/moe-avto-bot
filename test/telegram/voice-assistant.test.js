@@ -65,6 +65,24 @@ test("voice transcription auto-detects the spoken language independently of the 
   assert.equal(result.voiceOperationKey, "unique-new");
 });
 
+test("voice coordinator rejects forwarded recordings without transcribing or locking", async () => {
+  const db = createDb();
+  let transcriptions = 0;
+  const result = await prepareVoiceMessage({
+    db, telegramId: "123", updateId: 11,
+    message: {
+      voice: { file_id: "file", file_unique_id: "forwarded", duration: 4 },
+      forward_origin: { type: "user", sender_user: { id: 456 } }
+    },
+    locale: "ru", botToken: "token", ai: {},
+    transcribeVoice: async () => { transcriptions += 1; return "Пробег 320000"; }
+  });
+  assert.match(result.voiceInputError, /Пересланные/);
+  assert.equal(transcriptions, 0);
+  assert.equal(result.lockToken, null);
+  assert.equal(db.calls.length, 0);
+});
+
 test("voice coordinator rejects a previously accepted Telegram file without transcribing again", async () => {
   const db = createDb({ applied: { applied: 1 } });
   let transcriptions = 0;
