@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   prepareVoiceMessage,
   parseVoiceAssistantCommand,
-  handleVoiceAssistantConfirmation
+  handleVoiceAssistantConfirmation,
+  buildVoiceAssistantResponse
 } from "../../src/telegram/voice-assistant.js";
 
 function createDb({ review = null, applied = null, userState = null } = {}) {
@@ -206,6 +207,54 @@ test("voice mileage confirmation delegates the update without changing reminder 
   assert.match(result.reply, /320,000 km/);
   assert.equal(mileageArgs[3], 320000);
   assert.equal(mileageArgs[4], "voice-mileage");
+});
+
+test("voice response builder returns null for ordinary non-voice messages", async () => {
+  const result = await buildVoiceAssistantResponse({
+    context: {}, command: null, text: "Открыть профиль", locale: "ru",
+    voiceInputLabel: "🎙️ Голосовой ввод",
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    categoryLabels: {}, saveState: async () => {}
+  });
+  assert.equal(result, null);
+});
+
+test("voice response builder creates a localized expense confirmation card", async () => {
+  let saved;
+  const result = await buildVoiceAssistantResponse({
+    context: { voiceOperationKey: "voice-file-123" },
+    command: {
+      intent: "add_expense",
+      status: "needs_confirmation",
+      data: { category: "fuel", amount: 15000 }
+    },
+    text: "Заправка 15000",
+    locale: "ru",
+    voiceInputLabel: "🎙️ Голосовой ввод",
+    categoryLabels: { fuel: "⛽ Топливо" },
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    saveState: async (...args) => { saved = args; },
+    getToday: () => "2026-12-28"
+  });
+  assert.equal(result.keyboard, "confirm");
+  assert.match(result.reply, /15.000/);
+  assert.equal(saved[0], "voice_pending_confirmation");
+  assert.equal(saved[1].operation_key, "voice-file-123");
+  assert.equal(saved[1].expires_at > Date.now(), true);
+});
+
+test("voice response builder clearly blocks unsupported incremental mileage", async () => {
+  const result = await buildVoiceAssistantResponse({
+    context: {},
+    command: { intent: "increment_mileage", status: "unsupported_mileage_mode" },
+    text: "Прибавь к пробегу 500 км",
+    locale: "ru",
+    voiceInputLabel: "🎙️ Голосовой ввод",
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    categoryLabels: {}, saveState: async () => {}
+  });
+  assert.match(result.reply, /Прибавление расстояния поездки ещё не подключено/);
+  assert.equal(result.keyboard, "main");
 });
 
 test("voice command parsing stays behind the coordinator boundary", () => {
