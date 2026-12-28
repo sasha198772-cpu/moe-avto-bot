@@ -471,7 +471,8 @@ var worker_default = {
       } else if (voiceCommand && voiceCommand.status === "needs_confirmation") {
         await saveState("voice_pending_confirmation", {
           intent: voiceCommand.intent,
-          data: voiceCommand.data
+          data: voiceCommand.data,
+          expires_at: Date.now() + 3 * 60 * 1000
         });
         if (voiceCommand.intent === "add_expense") {
           const categoryLabels = {
@@ -1194,6 +1195,16 @@ var worker_default = {
         if (state) {
           const data = JSON.parse(state.data || "{}");
           if (state.step === "voice_pending_confirmation") {
+            const expiresAt = Number(data.expires_at || 0);
+            if (!expiresAt || Date.now() > expiresAt) {
+              await clearUserState(env.DB, userId);
+              reply = locale === "kk"
+                ? "Растау уақыты аяқталды. Ештеңе сақталған жоқ. Команданы қайта жіберіңіз."
+                : locale === "en"
+                  ? "The confirmation expired. Nothing was saved. Please send the command again."
+                  : "Время подтверждения истекло. Ничего не сохранено. Отправь команду повторно.";
+              keyboard = mainKeyboard;
+            } else {
             const answer = text.trim().toLowerCase();
             const confirmed = ["да", "yes", "иә", "ия"].includes(answer);
             const declined = ["нет", "no", "жоқ", "отмена", "cancel"].includes(answer);
@@ -1268,6 +1279,7 @@ var worker_default = {
               await clearUserState(env.DB, userId);
               reply = locale === "kk" ? "Бұл әрекет әзірге қолжетімсіз. Ештеңе сақталған жоқ." : locale === "en" ? "This action is not available yet. Nothing was saved." : "Это действие пока не поддерживается. Ничего не сохранено.";
               keyboard = mainKeyboard;
+            }
             }
           } else if (state.step === "vehicle_photo_upload") {
             reply = locale === "kk" ? "📸 Көлік фотосын сурет ретінде жіберіңіз немесе /cancel жіберіңіз." : locale === "en" ? "📸 Please send the vehicle image as a photo, or send /cancel." : "📸 Пришли фотографию автомобиля именно как фото или отправь /cancel.";
