@@ -5,6 +5,7 @@
  */
 import { cleanupExpiredProcessedUpdates } from "../data/processed-updates.js";
 import { cleanupExpiredVoiceTranscriptReviews } from "../data/voice-transcript-reviews.js";
+import { cleanupExpiredVoiceOperationReceipts } from "../data/voice-operation-receipts.js";
 import { listDocumentsExpiringInFourteenDays, listDocumentsExpiringInThreeDays, listDocumentsExpiringToday, listRemindersInThreeDays, listRemindersToday, markReminderNotificationSent, markDocumentNotificationSent } from "../data/scheduled-notifications.js";
 
 export async function runScheduled(controller, env, { sendMessage } = {}) {
@@ -21,6 +22,11 @@ export async function runScheduled(controller, env, { sendMessage } = {}) {
       await cleanupExpiredVoiceTranscriptReviews(env.DB);
     } catch (error) {
       console.error("Не удалось очистить просроченные голосовые расшифровки:", error instanceof Error ? error.name : "unknown error");
+    }
+    try {
+      await cleanupExpiredVoiceOperationReceipts(env.DB);
+    } catch (error) {
+      console.error("Не удалось очистить старые идентификаторы голосовых записей:", error instanceof Error ? error.name : "unknown error");
     }
     const localDateParts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Almaty",
