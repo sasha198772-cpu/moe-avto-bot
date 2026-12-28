@@ -6,12 +6,12 @@ const MAX_RULES_PER_USER = 100;
 
 function cleanWord(value) {
   const word = String(value ?? "").normalize("NFKC").trim();
-  if (!/^[\\p{L}\\p{N}_-]{2,40}$/u.test(word)) return null;
+  if (!/^[\p{L}\p{N}_-]{2,40}$/u.test(word)) return null;
   return word;
 }
 
 export function detectSingleWordCorrection(originalText, correctedText) {
-  const tokenize = (value) => String(value ?? "").normalize("NFKC").match(/[\\p{L}\\p{N}_-]+/gu) || [];
+  const tokenize = (value) => String(value ?? "").normalize("NFKC").match(/[\p{L}\p{N}_-]+/gu) || [];
   const before = tokenize(originalText);
   const after = tokenize(correctedText);
   if (!before.length || before.length !== after.length) return null;
@@ -25,7 +25,7 @@ export function detectSingleWordCorrection(originalText, correctedText) {
   const fromWord = cleanWord(before[changedIndex]);
   const toWord = cleanWord(after[changedIndex]);
   if (!fromWord || !toWord || fromWord.toLocaleLowerCase() === toWord.toLocaleLowerCase()) return null;
-  if (/\\d/u.test(fromWord) || /\\d/u.test(toWord)) return null;
+  if (/\d/u.test(fromWord) || /\d/u.test(toWord)) return null;
   return { from_word: fromWord, to_word: toWord };
 }
 
@@ -39,9 +39,7 @@ export async function listVoiceCorrectionRules(db, telegramId) {
 export async function saveVoiceCorrectionRule(db, telegramId, fromWord, toWord) {
   const from = cleanWord(fromWord);
   const to = cleanWord(toWord);
-  if (!from || !to || from.toLocaleLowerCase() === to.toLocaleLowerCase()) {
-    throw new Error("Invalid voice correction rule");
-  }
+  if (!from || !to || from.toLocaleLowerCase() === to.toLocaleLowerCase()) throw new Error("Invalid voice correction rule");
   const existing = await db.prepare(
     "SELECT id FROM voice_correction_dictionary WHERE telegram_id = ? AND lower(from_word) = lower(?)"
   ).bind(String(telegramId), from).first();
@@ -53,9 +51,7 @@ export async function saveVoiceCorrectionRule(db, telegramId, fromWord, toWord) 
   const count = await db.prepare(
     "SELECT COUNT(*) AS total FROM voice_correction_dictionary WHERE telegram_id = ?"
   ).bind(String(telegramId)).first();
-  if (Number(count?.total || 0) >= MAX_RULES_PER_USER) {
-    throw new Error("Voice correction dictionary is full");
-  }
+  if (Number(count?.total || 0) >= MAX_RULES_PER_USER) throw new Error("Voice correction dictionary is full");
   return db.prepare(
     "INSERT INTO voice_correction_dictionary (telegram_id, from_word, to_word) VALUES (?, ?, ?)"
   ).bind(String(telegramId), from, to).run();
