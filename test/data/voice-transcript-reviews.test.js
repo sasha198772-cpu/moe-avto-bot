@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   getVoiceTranscriptReview,
+  getVoiceAssistantInboxState,
   saveVoiceTranscriptReview,
   setVoiceTranscriptReviewCorrection,
   clearVoiceTranscriptReview
@@ -51,4 +52,16 @@ test("correction mode and clearing target only the requested user", async () => 
   assert.deepEqual(db.calls[0].values, ["123"]);
   assert.match(db.calls[1].sql, /DELETE FROM voice_transcript_reviews/);
   assert.deepEqual(db.calls[1].values, ["456"]);
+});
+
+
+test("ordinary message inbox state combines transcript and lock checks into one D1 read", async () => {
+  const expected = { transcript: "Пробег 320000", awaiting_correction: 1, voice_file_unique_id: "voice-file-1", voice_busy: 0 };
+  const db = mockDb(expected);
+  assert.equal(await getVoiceAssistantInboxState(db, "123", 5000), expected);
+  assert.equal(db.calls.length, 1);
+  assert.match(db.calls[0].sql, /voice_transcript_reviews/);
+  assert.match(db.calls[0].sql, /voice_processing_locks/);
+  assert.match(db.calls[0].sql, /expires_at > \?/);
+  assert.deepEqual(db.calls[0].values, ["123", "123", "123", "123", 5000]);
 });
