@@ -1,6 +1,6 @@
 const MODEL_ID = "@cf/openai/whisper-large-v3-turbo";
 const MAX_VOICE_BYTES = 8 * 1024 * 1024;
-const MAX_VOICE_SECONDS = 120;
+const MAX_VOICE_SECONDS = 12;
 
 export class VoiceInputError extends Error {
   constructor(code, message) {
@@ -39,7 +39,7 @@ export async function transcribeTelegramVoice({
   }
 
   if (Number(voice.duration) > MAX_VOICE_SECONDS) {
-    throw new VoiceInputError("TOO_LONG", "Голосовое сообщение слишком длинное. Максимум — 2 минуты.");
+    throw new VoiceInputError("TOO_LONG", "Голосовое сообщение слишком длинное. Максимум — около 10 секунд.");
   }
 
   if (Number(voice.file_size) > MAX_VOICE_BYTES) {
