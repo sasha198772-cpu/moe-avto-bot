@@ -9,6 +9,3 @@ CREATE TABLE IF NOT EXISTS voice_correction_dictionary (
 
 CREATE INDEX IF NOT EXISTS idx_voice_correction_dictionary_user
 ON voice_correction_dictionary (telegram_id, id);
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_voice_correction_dictionary_unique_word
-ON voice_correction_dictionary (telegram_id, lower(from_word));
