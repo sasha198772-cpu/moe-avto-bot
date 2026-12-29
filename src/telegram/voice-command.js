@@ -269,7 +269,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   const maintenanceRequested = hasAny(normalized, [
     "обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло",
     "поменял масло", "поменял фильтр", "заменил фильтр", "техобслуживание",
-    "maintenance", "service", "oil change"
+    "maintenance", "service", "oil change", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
   if (maintenanceRequested) {
     const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
@@ -280,7 +280,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
       : findCurrencyAmount(normalized);
     const missing = [];
     if (intervalMatch && (!Number.isSafeInteger(intervalKm) || intervalKm < 1000 || intervalKm > 50000)) missing.push("interval_km");
-    const serviceName = hasAny(normalized, ["масл", "oil"]) ? "Замена масла" : String(transcript).trim();
+    const serviceName = hasAny(normalized, ["масл", "oil", "май"]) ? "Замена масла" : String(transcript).trim();
     const serviceDate = resolveExpenseDate(transcript, todayIso);
     if (serviceDate.needsClarification) missing.push("service_date");
     return {
