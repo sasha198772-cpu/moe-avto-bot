@@ -66,7 +66,7 @@ export async function transcribeTelegramVoice({
 
   let audioResponse;
   try {
-    audioResponse = await fetchImplementation(telegramApi + "/file/" + filePath);
+    audioResponse = await fetchImplementation("https://api.telegram.org/file/bot" + botToken + "/" + filePath);
   } catch {
     throw new VoiceInputError("TELEGRAM_DOWNLOAD", "Не удалось скачать голосовое сообщение.");
   }
