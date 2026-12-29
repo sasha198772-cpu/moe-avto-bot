@@ -314,6 +314,11 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "license" } };
   }
 
+  // An expiry question without a document subject is incomplete. Never guess which document the user means.
+  if (expiryRequested) {
+    return { intent: "document_expiry", status: "needs_clarification", confidence: 0.65, missing: ["document_type"] };
+  }
+
   if (hasAny(normalized, [
     "список документов", "покажи документы", "документы", "мои документы",
     "покажи все документы", "покажи мне все документы", "покажи мне документы", "все документы", "какие документы", "документы автомобиля",
