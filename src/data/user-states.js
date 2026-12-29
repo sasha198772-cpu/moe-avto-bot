@@ -24,6 +24,6 @@ export async function clearUserState(db, telegramId) {
 
 export async function getActiveVehicleOrSupportWorkflowState(db, telegramId) {
   return db.prepare(
-    "SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage', 'support_user_new', 'support_user_select', 'support_user_reply', 'support_admin_select', 'support_admin_reply')"
+    "SELECT step FROM user_states WHERE telegram_id = ? AND step IN ('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage', 'vin', 'support_user_new', 'support_user_select', 'support_user_reply', 'support_admin_select', 'support_admin_reply')"
   ).bind(telegramId).first();
 }
