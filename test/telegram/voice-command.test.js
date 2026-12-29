@@ -26,6 +26,29 @@ test("parses mileage as a confirmation proposal", () => {
   assert.equal(result.data.mileage, 319740);
 });
 
+test("parses mileage updates with varied wording in Russian, Kazakh, and English", () => {
+  const cases = [
+    ["Измени пробег 320-046", 320046],
+    ["Замени пробег на 320 046", 320046],
+    ["Обнови пробег до 320.046", 320046],
+    ["Исправь показания одометра 320046", 320046],
+    ["Переделай километраж 320-046", 320046],
+    ["Жүрісті өзгерт 320-046", 320046],
+    ["Жүрісті жаңарт 320 046", 320046],
+    ["Одометр көрсеткішін өзгерт 320.046", 320046],
+    ["Change mileage to 320-046", 320046],
+    ["Update odometer 320 046", 320046],
+    ["Correct the mileage to 320.046", 320046],
+    ["Replace mileage with 320046", 320046]
+  ];
+  for (const [command, expectedMileage] of cases) {
+    const result = parseVoiceCommand(command);
+    assert.equal(result.intent, "update_mileage", command);
+    assert.equal(result.status, "needs_confirmation", command);
+    assert.equal(result.data.mileage, expectedMileage, command);
+  }
+});
+
 test("does not misread an incremental distance command as an absolute odometer value", () => {
   const result = parseVoiceCommand("Прибавь к пробегу ещё 500 км");
   assert.equal(result.intent, "increment_mileage");
