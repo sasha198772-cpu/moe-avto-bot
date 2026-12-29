@@ -263,9 +263,9 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "inspection", "vehicle inspection", "roadworthiness", "mot"
   ]);
   const licenseRequested = hasAny(normalized, [
-    "водительск", "водительские права", "водительское удостоверение", "права",
-    "жүргізуші куәлігі", "жүргізуші куәлік", "куәлік жүргізуші",
-    "driver's license", "driver s license", "drivers license", "driving licence", "driving license", "driver license"
+    "водительск", "водительские права", "водительское удостоверение", "права", "прав", "удостоверение водителя",
+    "жүргізуші куәлігі", "жүргізуші куәлік", "куәлік жүргізуші", "жүргізуші куәлігінің", "куәліктің",
+    "driver's license", "driver s license", "drivers license", "driving licence", "driving license", "driver license", "licence", "license"
   ]);
   const explicitAddDocumentRequested = hasAny(normalized, [
     "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
@@ -285,15 +285,18 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     return { intent: "add_document", status: "ready", confidence: 0.95 };
   }
   const expiryRequested = hasAny(normalized, [
-    "когда заканч", "когда истека", "заканчивается", "истекает", "до какого числа", "до какого срока",
-    "срок", "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
-    "дата окончания", "сколько действует", "когда нужно продлевать", "когда продлевать",
+    "когда заканч", "когда истека", "заканчивается", "заканчиваются", "законч", "кончат", "кончится", "кончатся",
+    "истекает", "истеч", "до какого числа", "до какого срока", "действует до", "действуют до",
+    "срок", "срок действия", "срок годности", "годност", "действительн", "дата окончания", "дата истечения",
+    "сколько действует", "когда нужно продлевать", "когда продлевать",
     "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
-    "қашан жаңарту", "қанша уақыт жарамды", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
+    "қашан жаңарту", "қанша уақыт жарамды", "қашан бітеді", "бітетін", "аяқталатын", "жарамдылық мерзімі",
+    "мерзімі аяқтал", "мерзімі біткен", "куәліктің мерзімі", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
     "окончан", "действуют", "когда действ", "сколько осталось до окончан",
     "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
-    "when does", "when is", "when will", "when expires", "when does it expire",
-    "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "how long is", "expires"
+    "when does", "when is", "when will", "when expires", "when does it expire", "when does it end", "when will it end",
+    "expiration date", "expiry date", "validity period", "how long is", "how long does it last",
+    "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "expires"
   ]);
   if (insuranceRequested && (expiryRequested || hasAny(normalized, ["страховка когда", "insurance when", "сақтандыру қашан"]))) {
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "insurance" } };
@@ -302,8 +305,11 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "inspection" } };
   }
   if (licenseRequested && (expiryRequested || hasAny(normalized, [
-    "права когда", "водительские права когда", "права действуют", "driver s license when",
-    "driving license expiry", "driving licence expiry", "жүргізуші куәлігі қашан"
+    "права когда", "водительские права когда", "права действуют", "когда кончатся права",
+    "когда кончится водительское удостоверение", "срок годности прав", "срок годности водительского удостоверения",
+    "когда заканчиваются права", "до какого числа права", "driver s license when",
+    "driving license expiry", "driving licence expiry", "license expiration date", "when does my license end",
+    "жүргізуші куәлігі қашан", "куәліктің жарамдылық мерзімі", "жүргізуші куәлігінің мерзімі"
   ]))) {
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "license" } };
   }
