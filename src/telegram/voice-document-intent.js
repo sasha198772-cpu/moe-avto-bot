@@ -28,8 +28,8 @@ function readModelResponse(result) {
  * all explicit and validated. The Worker still requires user confirmation.
  */
 export async function enrichVoiceDocumentIntent({ ai, transcript, parsed, todayIso }) {
-  if (!transcript || !ai?.run) return parsed;
-  const needsFallback = !parsed || parsed.status === "unrecognized" ||
+  if (!transcript || !ai?.run || !parsed) return parsed;
+  const needsFallback = parsed.status === "unrecognized" ||
     (parsed.intent === "add_document" && (!parsed.data?.document_type || !parsed.data?.expiry_date));
   if (!needsFallback) return parsed;
 
