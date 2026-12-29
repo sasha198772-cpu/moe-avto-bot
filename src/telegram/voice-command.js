@@ -225,7 +225,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   const distanceUnit = hasAny(normalized, ["км", "километр", "шақырым", "km", "kilometer"]);
   const mileageReference = hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"]);
   if (incrementalDistanceLanguage && (distanceUnit || mileageReference)) {
-    const distanceMatch = normalized.match(/(?:^|\\s)(\\d{1,3}(?:[\\s.]\\d{3})+|\\d+)(?:\\s|$)/);
+    const distanceMatch = normalized.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/);
     const numericDistance = distanceMatch ? parseMileage(distanceMatch[1]) : NaN;
     const distanceKm = Number.isSafeInteger(numericDistance) ? numericDistance : parseSpokenNumber(normalized);
     return Number.isSafeInteger(distanceKm) && distanceKm > 0
@@ -248,9 +248,9 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "maintenance", "service", "oil change"
   ]);
   if (maintenanceRequested) {
-    const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\\s+(\\d{1,3}(?:[\\s.]\\d{3})+|\\d+)\\s*(?:км|километр(?:а|ов)?|km)?/u);
+    const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
     const intervalKm = intervalMatch ? parseMileage(intervalMatch[1]) : null;
-    const costMatch = normalized.match(/(?:цена|стоимость|обошлось|заплатил|cost|price)\\s*(?:в|:)?\\s*(.+)$/u);
+    const costMatch = normalized.match(/(?:цена|стоимость|обошлось|заплатил|cost|price)\s*(?:в|:)?\s*(.+)$/u);
     const cost = costMatch ? findAmount(costMatch[1]) : null;
     const missing = [];
     if (intervalMatch && (!Number.isSafeInteger(intervalKm) || intervalKm < 1000 || intervalKm > 50000)) missing.push("interval_km");
