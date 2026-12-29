@@ -284,6 +284,28 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     }
     return { intent: "add_document", status: "ready", confidence: 0.95 };
   }
+  const oilChangeTopic = hasAny(normalized, [
+    "масл", "oil", "oil change", "oil replacement", "май", "май ауыстыру", "майды ауыстыр", "май алмастыр"
+  ]);
+  const oilChangeQuestion = hasAny(normalized, [
+    // Russian: accept short, conversational and inverted question forms too.
+    "сколько осталось", "сколько до", "осталось до", "когда менять", "когда следующ",
+    "когда замена", "замена масла когда", "когда пора", "пора менять", "когда нужно менять",
+    "через сколько", "когда будет замена", "когда мне менять",
+    // Kazakh: natural questions about when the oil needs changing.
+    "қанша км қал", "қанша уақыт қал", "қашан ауыстыру", "қашан май ауыстыру",
+    "майды қашан", "май қашан", "май ауыстыру қашан", "келесі май ауыстыру",
+    "май ауыстыратын уақыт", "май ауыстыру керек қашан",
+    // English: common natural variants.
+    "how many", "how long until", "how much longer until", "when should", "when do i",
+    "when is the next", "until the next", "when is my oil change", "when's my oil change",
+    "when to change", "when do i need to change", "when is it time to change",
+    "time for an oil change", "due for an oil change"
+  ]);
+  if (oilChangeTopic && oilChangeQuestion) {
+    return { intent: "oil_change_status", status: "ready", confidence: 0.9 };
+  }
+
   const expiryRequested = hasAny(normalized, [
     "когда заканч", "когда истека", "заканчивается", "заканчиваются", "законч", "кончат", "кончится", "кончатся",
     "истекает", "истеч", "до какого числа", "до какого срока", "действует до", "действуют до",
@@ -378,28 +400,6 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     return Number.isSafeInteger(mileage) && mileage >= 0
       ? { intent: "update_mileage", status: "needs_confirmation", confidence: 0.85, data: { mileage } }
       : { intent: "update_mileage", status: "needs_clarification", confidence: 0.65, missing: ["mileage"] };
-  }
-
-  const oilChangeTopic = hasAny(normalized, [
-    "масл", "oil", "oil change", "oil replacement", "май", "май ауыстыру", "майды ауыстыр", "май алмастыр"
-  ]);
-  const oilChangeQuestion = hasAny(normalized, [
-    // Russian: accept short, conversational and inverted question forms too.
-    "сколько осталось", "сколько до", "осталось до", "когда менять", "когда следующ",
-    "когда замена", "замена масла когда", "когда пора", "пора менять", "когда нужно менять",
-    "через сколько", "когда будет замена", "когда мне менять",
-    // Kazakh: natural questions about when the oil needs changing.
-    "қанша км қал", "қанша уақыт қал", "қашан ауыстыру", "қашан май ауыстыру",
-    "майды қашан", "май қашан", "май ауыстыру қашан", "келесі май ауыстыру",
-    "май ауыстыратын уақыт", "май ауыстыру керек қашан",
-    // English: common natural variants.
-    "how many", "how long until", "how much longer until", "when should", "when do i",
-    "when is the next", "until the next", "when is my oil change", "when's my oil change",
-    "when to change", "when do i need to change", "when is it time to change",
-    "time for an oil change", "due for an oil change"
-  ]);
-  if (oilChangeTopic && oilChangeQuestion) {
-    return { intent: "oil_change_status", status: "ready", confidence: 0.9 };
   }
 
   const maintenanceRequested = hasAny(normalized, [
