@@ -178,3 +178,22 @@ test("recognizes explicit voice correction dictionary management commands", () =
   assert.deepEqual(parseVoiceCommand("Запомни исправление бен на бензин").data, { from_word: "бен", to_word: "бензин" });
   assert.deepEqual(parseVoiceCommand("Удали правило 4").data, { id: 4 });
 });
+
+test("maintenance voice request proposes a record without inventing a cost", () => {
+  const result = parseVoiceCommand("Запиши замену масла", "ru", "2026-12-29");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.service_name, "Замена масла");
+  assert.equal(result.data.service_date, "29.12.2026");
+  assert.equal(result.data.cost, undefined);
+});
+
+test("oil maintenance voice request parses optional cost and next interval", () => {
+  const result = parseVoiceCommand("Сегодня заменил масло. Через 8000 километров заменить. Цена восемь тысяч тенге", "ru", "2026-12-29");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.service_name, "Замена масла");
+  assert.equal(result.data.service_date, "29.12.2026");
+  assert.equal(result.data.interval_km, 8000);
+  assert.equal(result.data.cost, 8000);
+});
