@@ -179,6 +179,28 @@ test("voice confirmation expiry clears state and does not write data", async () 
   assert.equal(writes, 0);
 });
 
+test("voice confirmation cancellation releases the pending receipt and never writes data", async () => {
+  const db = createDb();
+  let writes = 0;
+  const result = await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "add_expense",
+      data: { category: "fuel", amount: 15000 },
+      operation_key: "voice-cancelled",
+      expires_at: Date.now() + 180000
+    },
+    text: "Отмена", locale: "ru", updateId: 61, botToken: "token",
+    categoryLabels: {}, keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    createExpense: async () => { writes += 1; return { applied: true }; }
+  });
+  assert.match(result.reply, /Ничего не сохранено/);
+  assert.equal(result.keyboard, "main");
+  assert.equal(writes, 0);
+  assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM voice_operation_receipts")));
+  assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM user_states")));
+});
+
 test("voice expense confirmation delegates the write and clears the pending state", async () => {
   const db = createDb();
   let writeArgs;
