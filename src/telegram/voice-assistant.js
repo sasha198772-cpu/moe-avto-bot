@@ -740,10 +740,10 @@ export async function buildVoiceAssistantResponse({
     }
     return {
       reply: locale === "kk"
-        ? "Ағымдағы жүрісті " + Number(command.data.mileage).toLocaleString("ru-RU") + " км етіп өзгертейін бе? Растау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+        ? "Ағымдағы жүрісті " + Number(command.data.mileage).toLocaleString("ru-RU") + " км етіп өзгертейін бе? Бұл бұрынғы көрсеткіштен төмен болса да, жаңа мәнмен алмастырады. Растау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
         : locale === "en"
-          ? "Should I update the current mileage to " + Number(command.data.mileage).toLocaleString("en-US") + " km? Reply “Yes” to confirm or “No” to cancel."
-          : "Правильно понял? Обновить текущий пробег до " + Number(command.data.mileage).toLocaleString("ru-RU") + " км? Ответь «Да» для подтверждения или «Нет» для отмены.",
+          ? "Should I replace the current odometer reading with " + Number(command.data.mileage).toLocaleString("en-US") + " km? This will also allow a lower reading. Reply “Yes” to confirm or “No” to cancel."
+          : "Правильно понял? Заменить текущее показание одометра на " + Number(command.data.mileage).toLocaleString("ru-RU") + " км? Даже если оно меньше предыдущего. Ответь «Да» для подтверждения или «Нет» для отмены.",
       keyboard: keyboards.confirmation
     };
   }
