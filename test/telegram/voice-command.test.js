@@ -40,6 +40,7 @@ test("does not treat a spoken trip distance as a new odometer reading", () => {
   assert.equal(result.data.distance_km, 300);
   assert.equal(parseVoiceCommand("Добавь 500 к пробегу").data.distance_km, 500);
   assert.equal(parseVoiceCommand("Add 500 km to the odometer").data.distance_km, 500);
+  assert.equal(parseVoiceCommand("Пробег плюс 350 километров").data.distance_km, 350);
 });
 
 test("guards incremental mileage phrasing in English and Kazakh too", () => {
@@ -58,6 +59,88 @@ test("routes destructive requests to the manual flow", () => {
 test("recognizes read-only document and expense queries", () => {
   assert.equal(parseVoiceCommand("Покажи документы").intent, "document_list");
   assert.equal(parseVoiceCommand("Итоги расходов").intent, "expense_totals");
+});
+
+test("recognizes flexible multilingual document expiry requests", () => {
+  const cases = [
+    ["Когда заканчивается страховка?", "ru", "insurance"],
+    ["До какого числа действует ОСАГО?", "ru", "insurance"],
+    ["Покажи срок моего страхового полиса", "ru", "insurance"],
+    ["Проверь, когда истекает страховка", "ru", "insurance"],
+    ["Қай кезде сақтандыру мерзімі бітеді?", "kk", "insurance"],
+    ["Сақтандыру қашан аяқталады?", "kk", "insurance"],
+    ["When does my insurance expire?", "en", "insurance"],
+    ["Show me the insurance expiry date", "en", "insurance"],
+    ["Когда заканчивается техосмотр?", "ru", "inspection"],
+    ["До какого числа действует техосмотр?", "ru", "inspection"],
+    ["Покажи срок технического осмотра", "ru", "inspection"],
+    ["Техникалық байқау қашан аяқталады?", "kk", "inspection"],
+    ["Қай күнге дейін техосмотр жарамды?", "kk", "inspection"],
+    ["When does my vehicle inspection expire?", "en", "inspection"],
+    ["How long is the inspection valid?", "en", "inspection"]
+  ];
+
+  for (const [phrase, locale, documentType] of cases) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "document_expiry", phrase);
+    assert.equal(result.status, "ready", phrase);
+    assert.equal(result.data.document_type, documentType, phrase);
+  }
+});
+
+test("parses insurance and inspection additions with spoken month names and ISO dates", () => {
+  const cases = [
+    ["Добавь в документы страховку, которая кончится 27 апреля 2027 года.", "ru", "insurance", "2027-04-27"],
+    ["Добавь тихосмотр, который кончится 5 апреля 2027 года.", "ru", "inspection", "2027-04-05"],
+    ["Добавь водительские права, которые кончатся 26 мая 2027 года", "ru", "license", "2027-05-26"],
+    ["Добавь водительское удостоверение до 26.05.2027", "ru", "license", "2027-05-26"],
+    ["Жүргізуші куәлігін 26 мамыр 2027 дейін қос", "kk", "license", "2027-05-26"],
+    ["Add driver's license ending 26 May 2027", "en", "license", "2027-05-26"],
+    ["Добавь техосмотр до 05.04.2027", "ru", "inspection", "2027-04-05"],
+    ["Сақтандыруды 23 сәуір 2027 дейін қос", "kk", "insurance", "2027-04-23"],
+    ["Add insurance ending 23 April 2027", "en", "insurance", "2027-04-23"],
+    ["Add inspection until 5 May 2027", "en", "inspection", "2027-05-05"]
+  ];
+  for (const [phrase, locale, type, date] of cases) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "add_document", phrase);
+    assert.equal(result.status, "ready", phrase);
+    assert.equal(result.data.document_type, type, phrase);
+    assert.equal(result.data.expiry_date, date, phrase);
+  }
+});
+
+test("does not parse an impossible spoken document expiry date", () => {
+  const result = parseVoiceCommand("Добавь страховку до 31 февраля 2027 года", "ru");
+  assert.equal(result.intent, "add_document");
+  assert.equal(result.data, undefined);
+});
+
+test("recognizes add-document commands in Russian, Kazakh and English", () => {
+  for (const [phrase, locale] of [
+    ["Добавь документ", "ru"],
+    ["Сохрани документ автомобиля", "ru"],
+    ["Құжат қос", "kk"],
+    ["Құжатты сақта", "kk"],
+    ["Add a document", "en"],
+    ["Save vehicle document", "en"]
+  ]) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "add_document", phrase);
+    assert.equal(result.status, "ready", phrase);
+  }
+});
+
+test("recognizes natural document-list requests in all supported languages", () => {
+  for (const [phrase, locale] of [
+    ["Покажи мне все документы машины", "ru"],
+    ["Какие документы сохранены?", "ru"],
+    ["Құжаттарымды көрсет", "kk"],
+    ["Барлық құжаттарды көрсет", "kk"],
+    ["Show all my vehicle documents", "en"]
+  ]) {
+    assert.equal(parseVoiceCommand(phrase, locale).intent, "document_list", phrase);
+  }
 });
 
 test("unknown speech remains unrecognized", () => {
@@ -133,12 +216,23 @@ test("parses Kazakh spoken mileage", () => {
   assert.equal(result.data.mileage, 320000);
 });
 
-test("maintenance voice request is only a clarification proposal", () => {
+test("maintenance voice request proposes a record without inventing a cost", () => {
   const result = parseVoiceCommand("Запиши замену масла", "ru", "2026-12-29");
   assert.equal(result.intent, "add_maintenance");
   assert.equal(result.status, "needs_confirmation");
   assert.equal(result.data.service_name, "Замена масла");
   assert.equal(result.data.service_date, "29.12.2026");
+  assert.equal(result.data.cost, undefined);
+});
+
+test("oil maintenance voice request parses optional cost and next interval", () => {
+  const result = parseVoiceCommand("Сегодня заменил масло. Через 8000 километров заменить. Цена восемь тысяч тенге", "ru", "2026-12-29");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.service_name, "Замена масла");
+  assert.equal(result.data.service_date, "29.12.2026");
+  assert.equal(result.data.interval_km, 8000);
+  assert.equal(result.data.cost, 8000);
 });
 
 test("reminder voice request does not create a reminder without details", () => {
@@ -147,10 +241,10 @@ test("reminder voice request does not create a reminder without details", () => 
   assert.equal(result.status, "not_implemented");
 });
 
-test("document voice request does not create a document without details", () => {
+test("document voice request starts the existing document creation flow", () => {
   const result = parseVoiceCommand("Добавь документ");
   assert.equal(result.intent, "add_document");
-  assert.equal(result.status, "not_implemented");
+  assert.equal(result.status, "ready");
 });
 
 test("recognizes explicit target language changes without a confirmation step", () => {
@@ -180,21 +274,33 @@ test("recognizes explicit voice correction dictionary management commands", () =
   assert.deepEqual(parseVoiceCommand("Удали правило 4").data, { id: 4 });
 });
 
-test("maintenance voice request proposes a record without inventing a cost", () => {
-  const result = parseVoiceCommand("Запиши замену масла", "ru", "2026-12-29");
-  assert.equal(result.intent, "add_maintenance");
-  assert.equal(result.status, "needs_confirmation");
-  assert.equal(result.data.service_name, "Замена масла");
-  assert.equal(result.data.service_date, "29.12.2026");
-  assert.equal(result.data.cost, undefined);
+
+test("parses maintenance costs across languages and free-form wording", () => {
+  const cases = [
+    ["Сегодня я заменил масло за восемь тысяч тенге", "ru"],
+    ["Сегодня заменил масло за 8000 тенге", "ru"],
+    ["Сегодня заменил масло восемь тысяч тенге", "ru"],
+    ["Замену масла оплатил 8 тыс. тг", "ru"],
+    ["Масло поменял, обошлось в 8 000 ₸", "ru"],
+    ["Май ауыстырдым, сегіз мың теңге төледім", "kk"],
+    ["Май ауыстыру құны сегіз мың теңге", "kk"],
+    ["Май ауыстырдым 8000 теңге", "kk"],
+    ["I paid eight thousand tenge for an oil change", "en"],
+    ["Oil change cost 8,000 KZT", "en"],
+    ["Changed the oil for 8000 tenge", "en"]
+  ];
+
+  for (const [phrase, locale] of cases) {
+    const result = parseVoiceCommand(phrase, locale, "2026-12-29");
+    assert.equal(result.intent, "add_maintenance", phrase);
+    assert.equal(result.status, "needs_confirmation", phrase);
+    assert.equal(result.data.cost, 8000, phrase);
+    assert.equal(result.data.service_name, "Замена масла", phrase);
+  }
 });
 
-test("oil maintenance voice request parses optional cost and next interval", () => {
-  const result = parseVoiceCommand("Сегодня заменил масло. Через 8000 километров заменить. Цена восемь тысяч тенге", "ru", "2026-12-29");
+test("does not invent a maintenance cost when no currency or price is stated", () => {
+  const result = parseVoiceCommand("Сегодня заменил масло", "ru", "2026-12-29");
   assert.equal(result.intent, "add_maintenance");
-  assert.equal(result.status, "needs_confirmation");
-  assert.equal(result.data.service_name, "Замена масла");
-  assert.equal(result.data.service_date, "29.12.2026");
-  assert.equal(result.data.interval_km, 8000);
-  assert.equal(result.data.cost, 8000);
+  assert.equal(result.data.cost, undefined);
 });
