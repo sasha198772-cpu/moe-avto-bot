@@ -17,7 +17,7 @@ function createFetchMock() {
   return { calls, fetchImplementation };
 }
 
-test("downloads Telegram voice and sends base64 audio to Workers AI", async () => {
+test("downloads Telegram voice from the dedicated file endpoint and sends base64 audio to Workers AI", async () => {
   const { calls, fetchImplementation } = createFetchMock();
   let modelId;
   let input;
@@ -43,6 +43,7 @@ test("downloads Telegram voice and sends base64 audio to Workers AI", async () =
   assert.equal(input.task, "transcribe");
   assert.equal(input.language, "ru");
   assert.equal(calls.length, 2);
+  assert.equal(calls[1], "https://api.telegram.org/file/bottest-token/voice/file.oga");
 });
 
 test("rejects voice notes over the 10-second product limit plus technical margin before downloading", async () => {
