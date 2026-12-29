@@ -251,7 +251,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
     const intervalKm = intervalMatch ? parseMileage(intervalMatch[1]) : null;
     const costMatch = normalized.match(/(?:цена|стоимость|обошлось|заплатил|cost|price)\s*(?:в|:)?\s*(.+)$/u);
-    const cost = costMatch ? findAmount(costMatch[1]) : null;
+    const cost = costMatch ? (parseSpokenNumber(costMatch[1]) || findAmount(costMatch[1])) : null;
     const missing = [];
     if (intervalMatch && (!Number.isSafeInteger(intervalKm) || intervalKm < 1000 || intervalKm > 50000)) missing.push("interval_km");
     const serviceName = hasAny(normalized, ["масл", "oil"]) ? "Замена масла" : String(transcript).trim();
