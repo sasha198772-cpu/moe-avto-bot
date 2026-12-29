@@ -100,8 +100,8 @@ const DOCUMENT_MONTHS = new Map([
 function parseDocumentExpiryDate(transcript) {
   const raw = String(transcript || "").normalize("NFKC").toLocaleLowerCase().replace(/[ё]/g, "е");
   let day, month, year;
-  const numericDmy = raw.match(/(?:^|\s)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?=$|\s)/u);
-  const numericYmd = raw.match(/(?:^|\s)(\d{4})-(\d{1,2})-(\d{1,2})(?=$|\s)/u);
+  const numericDmy = raw.match(/(?:^|\s)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?=$|[\s,!?;:.)])/u);
+  const numericYmd = raw.match(/(?:^|\s)(\d{4})-(\d{1,2})-(\d{1,2})(?=$|[\s,!?;:.)])/u);
   if (numericDmy) {
     day = Number(numericDmy[1]); month = Number(numericDmy[2]); year = Number(numericDmy[3]);
   } else if (numericYmd) {
