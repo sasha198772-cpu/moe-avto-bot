@@ -262,6 +262,11 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "техникалық байқа", "техникалық тексер", "көлікті тексеру",
     "inspection", "vehicle inspection", "roadworthiness", "mot"
   ]);
+  const licenseRequested = hasAny(normalized, [
+    "водительск", "водительские права", "водительское удостоверение", "права",
+    "жүргізуші куәлігі", "жүргізуші куәлік", "куәлік жүргізуші",
+    "driver's license", "drivers license", "driving licence", "driving license", "driver license"
+  ]);
   const explicitAddDocumentRequested = hasAny(normalized, [
     "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
     "құжат қос", "құжатты қос", "құжатты сақта", "құжат енгіз",
@@ -270,9 +275,9 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   // Match command verbs as complete words: "сақтандыру" (insurance) must
   // never be mistaken for "сақта" (save).
   const addVerb = /(?:^|\s)(?:добавь|добавить|запиши|сохрани|внеси|оформи|қос|қосып|қосу|сақта|сақтап|сақтау|енгіз|енгізіп|енгізу|тірке|тіркеп|тіркеу|add|save|register)(?=$|\s)/u.test(normalized);
-  const addDocumentRequested = explicitAddDocumentRequested || (addVerb && (insuranceRequested || inspectionRequested));
+  const addDocumentRequested = explicitAddDocumentRequested || (addVerb && (insuranceRequested || inspectionRequested || licenseRequested));
   if (addDocumentRequested) {
-    const documentType = insuranceRequested ? "insurance" : inspectionRequested ? "inspection" : null;
+    const documentType = insuranceRequested ? "insurance" : inspectionRequested ? "inspection" : licenseRequested ? "license" : null;
     const expiry = parseDocumentExpiryDate(transcript);
     if (documentType && expiry.found && !expiry.invalid) {
       return { intent: "add_document", status: "ready", confidence: 0.98, data: { document_type: documentType, expiry_date: expiry.isoDate } };
