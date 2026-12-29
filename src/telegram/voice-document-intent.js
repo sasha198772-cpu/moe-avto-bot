@@ -2,7 +2,7 @@ const MODEL_ID = "@cf/meta/llama-3.1-8b-instruct";
 const DOCUMENT_TYPES = new Set(["insurance", "inspection", "license"]);
 
 function isValidIsoDate(value) {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
   if (year < 1900 || year > 2100) return false;
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -13,7 +13,7 @@ function readModelResponse(result) {
   const value = result?.response ?? result?.result?.response ?? result;
   if (value && typeof value === "object" && !Array.isArray(value)) return value;
   if (typeof value !== "string") return null;
-  const cleaned = value.trim().replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+  const cleaned = value.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
   try {
     return JSON.parse(cleaned);
   } catch {
@@ -51,7 +51,7 @@ export async function enrichVoiceDocumentIntent({ ai, transcript, parsed, todayI
         },
         {
           role: "user",
-          content: "Current date in Kazakhstan: " + String(todayIso || "unknown") + "\\nTranscript: " + String(transcript).slice(0, 500)
+          content: "Current date in Kazakhstan: " + String(todayIso || "unknown") + "\nTranscript: " + String(transcript).slice(0, 500)
         }
       ],
       temperature: 0,
