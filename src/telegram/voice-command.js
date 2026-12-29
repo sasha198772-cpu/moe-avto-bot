@@ -145,6 +145,30 @@ function findAmount(value) {
   }
   return parseSpokenNumber(withoutVolumeQuantities);
 }
+function findCurrencyAmount(value) {
+  // Currency names are reliable money markers across Russian, Kazakh and English.
+  // Accept common inflections and spoken/abbreviated forms, regardless of word order.
+  const currencyPattern = /(?:^|\s)(?:тенге(?:м|ге|ні|ден)?|теңге(?:м|ге|ні|ден)?|тг|kzt|tenge(?:s)?|₸)(?=$|\s)/u;
+  const currencyMatch = currencyPattern.exec(value);
+  if (!currencyMatch) return null;
+
+  const before = value.slice(0, currencyMatch.index).trim().split(/\s+/u);
+  const after = value.slice(currencyMatch.index + currencyMatch[0].length).trim().split(/\s+/u);
+  const priceCue = /^(?:за|цена|стоимость|обошлось|заплатил|отдал|вышло|потратил|құны|ақысы|төледім|бердім|шықты|cost|price|paid|spent|for)$/u;
+  const cueIndex = before.findLastIndex((token) => priceCue.test(token));
+  const candidates = [];
+
+  if (cueIndex >= 0) candidates.push(before.slice(cueIndex + 1).join(" "));
+  candidates.push(before.slice(-6).join(" "));
+  if (after.length) candidates.push(after.slice(0, 4).join(" "));
+
+  for (const candidate of candidates) {
+    const amount = findAmount(candidate);
+    if (amount !== null) return amount;
+  }
+  return null;
+}
+
 function findCategory(value) {
   return CATEGORY_ALIASES.find(({ words }) => hasAny(value, words))?.category || null;
 }
@@ -244,17 +268,19 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
 
   const maintenanceRequested = hasAny(normalized, [
     "обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло",
-    "поменял масло", "поменял фильтр", "заменил фильтр", "техобслуживание",
-    "maintenance", "service", "oil change"
+    "поменял масло", "масло поменял", "поменял фильтр", "заменил фильтр", "техобслуживание",
+    "maintenance", "service", "oil change", "changed the oil", "change the oil", "replaced the oil", "oil replacement", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
   if (maintenanceRequested) {
     const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
     const intervalKm = intervalMatch ? parseMileage(intervalMatch[1]) : null;
-    const costMatch = normalized.match(/(?:цена|стоимость|обошлось|заплатил|cost|price)\s*(?:в\s+|:\s*)?(.+)$/u);
-    const cost = costMatch ? (parseSpokenNumber(costMatch[1]) || findAmount(costMatch[1])) : null;
+    const costMatch = normalized.match(/(?:^|\s)(?:цена|стоимость|обошлось|заплатил|за|cost|price)\s*(?:в\s+|:\s*)?(.+)$/u);
+    const cost = costMatch
+      ? (findAmount(costMatch[1]) || parseSpokenNumber(costMatch[1]))
+      : findCurrencyAmount(normalized);
     const missing = [];
     if (intervalMatch && (!Number.isSafeInteger(intervalKm) || intervalKm < 1000 || intervalKm > 50000)) missing.push("interval_km");
-    const serviceName = hasAny(normalized, ["масл", "oil"]) ? "Замена масла" : String(transcript).trim();
+    const serviceName = hasAny(normalized, ["масл", "oil", "май"]) ? "Замена масла" : String(transcript).trim();
     const serviceDate = resolveExpenseDate(transcript, todayIso);
     if (serviceDate.needsClarification) missing.push("service_date");
     return {
