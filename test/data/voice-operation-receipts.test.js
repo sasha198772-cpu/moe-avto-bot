@@ -96,6 +96,7 @@ test("voice mileage write accepts a lower odometer value and marks its receipt a
   assert.deepEqual(batch[3].values, [319000, 7, "123", "123", "voice-file-xyz"]);
   assert.match(batch[4].sql, /status = 'applied'/);
   assert.match(batch[5].sql, /NOT EXISTS/);
+  assert.deepEqual(batch[5].values, ["123", "voice-file-xyz", 7, "123"]);
 });
 
 test("expired voice operation identifiers are physically removed after 30 days", async () => {
