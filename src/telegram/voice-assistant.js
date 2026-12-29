@@ -364,6 +364,7 @@ export async function handleVoiceAssistantConfirmation({
   updateMileage = updateVoiceAssistantMileage,
   incrementMileage = incrementVoiceAssistantMileage,
   createMaintenance = createVoiceAssistantMaintenance,
+  getVehicleMileage = getVehicleMileageDetailsForUser,
   getToday = getKazakhstanToday,
   getOilSettings = getOilChangeSettings,
   markOilNotified = markOilChangeNotified,
@@ -532,7 +533,7 @@ export async function handleVoiceAssistantConfirmation({
   }
 
   if (data.intent === "add_maintenance") {
-    const vehicle = await getVehicleMileageDetailsForUser(db, vehicleId, telegramId);
+    const vehicle = await getVehicleMileage(db, vehicleId, telegramId);
     const currentMileage = Number(vehicle?.mileage);
     if (!vehicle || !Number.isSafeInteger(currentMileage) || currentMileage < 0) {
       await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
@@ -752,6 +753,8 @@ export async function buildVoiceAssistantResponse({
       amount: locale === "kk" ? "сомасын" : locale === "en" ? "the amount" : "сумму",
       category: locale === "kk" ? "санатын" : locale === "en" ? "the category" : "категорию",
       mileage: locale === "kk" ? "жүрісті" : locale === "en" ? "the mileage" : "пробег",
+      distance_km: locale === "kk" ? "жол қашықтығын" : locale === "en" ? "the trip distance" : "расстояние поездки",
+      interval_km: locale === "kk" ? "ауыстыру аралығын (км)" : locale === "en" ? "the interval in kilometres" : "интервал замены в километрах",
       service_date: locale === "kk" ? "қызмет күнін" : locale === "en" ? "the service date" : "дату обслуживания",
       cost: locale === "kk" ? "құнын" : locale === "en" ? "the cost" : "стоимость",
       title: locale === "kk" ? "атауын" : locale === "en" ? "a title" : "название",
