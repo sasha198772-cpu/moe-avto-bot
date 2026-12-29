@@ -211,7 +211,48 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   if (hasAny(normalized, ["список расходов", "история расходов", "покажи расходы", "expense history", "show expenses"])) {
     return { intent: "expense_history", status: "ready", confidence: 0.95 };
   }
-  if (hasAny(normalized, ["список документов", "покажи документы", "документы", "document list", "show documents"])) {
+  // Document commands are deliberately checked before generic document-list wording.
+  // Match intent rather than requiring one exact sentence; this stays deterministic
+  // and never guesses a document expiry date.
+  const addDocumentRequested = hasAny(normalized, [
+    "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
+    "құжат қос", "құжатты қос", "құжатты сақта", "құжат енгіз",
+    "add document", "save document", "store a document"
+  ]);
+  if (addDocumentRequested) {
+    return { intent: "add_document", status: "ready", confidence: 0.95 };
+  }
+
+  const insuranceRequested = hasAny(normalized, [
+    "страхов", "осаго", "полис", "сақтандыру", "сақтандыру полис", "insurance", "policy"
+  ]);
+  const inspectionRequested = hasAny(normalized, [
+    "техосмотр", "техническ", "тех осмотр", "осмотр", "техникалық байқа", "техникалық тексер", "көлікті тексеру",
+    "inspection", "vehicle inspection", "roadworthiness", "mot"
+  ]);
+  const expiryRequested = hasAny(normalized, [
+    "когда заканч", "когда истека", "заканчивается", "истекает", "до какого числа", "до какого срока",
+    "срок", "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
+    "дата окончания", "сколько действует", "когда нужно продлевать", "когда продлевать",
+    "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
+    "қашан жаңарту", "қанша уақыт жарамды", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
+    "when does", "when is", "when will", "when expires", "when does it expire",
+    "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "how long is", "expires"
+  ]);
+  if (insuranceRequested && (expiryRequested || hasAny(normalized, ["страховка когда", "insurance when", "сақтандыру қашан"]))) {
+    return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "insurance" } };
+  }
+  if (inspectionRequested && (expiryRequested || hasAny(normalized, ["техосмотр когда", "inspection when", "техникалық байқау қашан"]))) {
+    return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "inspection" } };
+  }
+
+  if (hasAny(normalized, [
+    "список документов", "покажи документы", "документы", "мои документы",
+    "покажи все документы", "покажи мне все документы", "покажи мне документы", "все документы", "какие документы", "документы автомобиля",
+    "құжаттар", "құжаттарды көрсет", "құжаттарымды көрсет", "барлық құжаттар",
+    "document list", "show documents", "my documents", "list my documents",
+    "show all documents", "vehicle documents"
+  ])) {
     return { intent: "document_list", status: "ready", confidence: 0.95 };
   }
   if (hasAny(normalized, ["напоминания", "список напоминаний", "покажи напоминания", "reminder list", "show reminders"])) {
@@ -323,10 +364,6 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
 
   if (hasAny(normalized, ["добавь напоминание", "создай напоминание", "напомни", "add reminder", "remind me"])) {
     return { intent: "add_reminder", status: "not_implemented", confidence: 0.7 };
-  }
-
-  if (hasAny(normalized, ["добавь документ", "добавить документ", "add document"])) {
-    return { intent: "add_document", status: "not_implemented", confidence: 0.7 };
   }
 
   return {

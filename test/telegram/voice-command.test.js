@@ -61,6 +61,60 @@ test("recognizes read-only document and expense queries", () => {
   assert.equal(parseVoiceCommand("Итоги расходов").intent, "expense_totals");
 });
 
+test("recognizes flexible multilingual document expiry requests", () => {
+  const cases = [
+    ["Когда заканчивается страховка?", "ru", "insurance"],
+    ["До какого числа действует ОСАГО?", "ru", "insurance"],
+    ["Покажи срок моего страхового полиса", "ru", "insurance"],
+    ["Проверь, когда истекает страховка", "ru", "insurance"],
+    ["Қай кезде сақтандыру мерзімі бітеді?", "kk", "insurance"],
+    ["Сақтандыру қашан аяқталады?", "kk", "insurance"],
+    ["When does my insurance expire?", "en", "insurance"],
+    ["Show me the insurance expiry date", "en", "insurance"],
+    ["Когда заканчивается техосмотр?", "ru", "inspection"],
+    ["До какого числа действует техосмотр?", "ru", "inspection"],
+    ["Покажи срок технического осмотра", "ru", "inspection"],
+    ["Техникалық байқау қашан аяқталады?", "kk", "inspection"],
+    ["Қай күнге дейін техосмотр жарамды?", "kk", "inspection"],
+    ["When does my vehicle inspection expire?", "en", "inspection"],
+    ["How long is the inspection valid?", "en", "inspection"]
+  ];
+
+  for (const [phrase, locale, documentType] of cases) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "document_expiry", phrase);
+    assert.equal(result.status, "ready", phrase);
+    assert.equal(result.data.document_type, documentType, phrase);
+  }
+});
+
+test("recognizes add-document commands in Russian, Kazakh and English", () => {
+  for (const [phrase, locale] of [
+    ["Добавь документ", "ru"],
+    ["Сохрани документ автомобиля", "ru"],
+    ["Құжат қос", "kk"],
+    ["Құжатты сақта", "kk"],
+    ["Add a document", "en"],
+    ["Save vehicle document", "en"]
+  ]) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "add_document", phrase);
+    assert.equal(result.status, "ready", phrase);
+  }
+});
+
+test("recognizes natural document-list requests in all supported languages", () => {
+  for (const [phrase, locale] of [
+    ["Покажи мне все документы машины", "ru"],
+    ["Какие документы сохранены?", "ru"],
+    ["Құжаттарымды көрсет", "kk"],
+    ["Барлық құжаттарды көрсет", "kk"],
+    ["Show all my vehicle documents", "en"]
+  ]) {
+    assert.equal(parseVoiceCommand(phrase, locale).intent, "document_list", phrase);
+  }
+});
+
 test("unknown speech remains unrecognized", () => {
   assert.equal(parseVoiceCommand("Привет как погода").status, "unrecognized");
 });
@@ -159,10 +213,10 @@ test("reminder voice request does not create a reminder without details", () => 
   assert.equal(result.status, "not_implemented");
 });
 
-test("document voice request does not create a document without details", () => {
+test("document voice request starts the existing document creation flow", () => {
   const result = parseVoiceCommand("Добавь документ");
   assert.equal(result.intent, "add_document");
-  assert.equal(result.status, "not_implemented");
+  assert.equal(result.status, "ready");
 });
 
 test("recognizes explicit target language changes without a confirmation step", () => {
