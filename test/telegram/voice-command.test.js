@@ -26,6 +26,13 @@ test("parses mileage as a confirmation proposal", () => {
   assert.equal(result.data.mileage, 319740);
 });
 
+test("parses hyphen-grouped mileage from a natural voice command", () => {
+  const result = parseVoiceCommand("Измени пробег 320-046", "ru");
+  assert.equal(result.intent, "update_mileage");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.mileage, 320046);
+});
+
 test("does not misread an incremental distance command as an absolute odometer value", () => {
   const result = parseVoiceCommand("Прибавь к пробегу ещё 500 км");
   assert.equal(result.intent, "increment_mileage");
