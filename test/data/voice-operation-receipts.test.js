@@ -130,7 +130,7 @@ test("voice trip distance is added once to the current mileage", async () => {
 });
 
 test("voice maintenance is inserted once and can store a null cost", async () => {
-  const db = mockBatchDb([{}, {}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }]);
+  const db = mockBatchDb([{}, {}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }]);
   const result = await createVoiceMaintenanceOnce(db, "123", 7, {
     service_name: "Замена масла", service_date: "29.12.2026", mileage: 319740, cost: null, notes: "", interval_km: 8000
   }, "voice-maintenance-1", 902);
