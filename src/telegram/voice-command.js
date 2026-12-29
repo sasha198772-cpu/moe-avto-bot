@@ -35,6 +35,7 @@ function normalizeTranscript(value, correctionRules = []) {
     .normalize("NFKC")
     .toLocaleLowerCase()
     .replace(/[ё]/g, "е")
+    .replace(/['’‘`]/g, " ")
     .replace(/[.,!?;:()[\]{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
