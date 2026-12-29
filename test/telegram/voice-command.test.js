@@ -77,7 +77,12 @@ test("recognizes flexible multilingual document expiry requests", () => {
     ["Техникалық байқау қашан аяқталады?", "kk", "inspection"],
     ["Қай күнге дейін техосмотр жарамды?", "kk", "inspection"],
     ["When does my vehicle inspection expire?", "en", "inspection"],
-    ["How long is the inspection valid?", "en", "inspection"]
+    ["How long is the inspection valid?", "en", "inspection"],
+    ["Когда заканчиваются водительские права?", "ru", "license"],
+    ["Сколько осталось до окончания водительского удостоверения?", "ru", "license"],
+    ["До какого числа действуют права?", "ru", "license"],
+    ["Жүргізуші куәлігінің мерзімі қашан бітеді?", "kk", "license"],
+    ["When does my driver's license expire?", "en", "license"]
   ];
 
   for (const [phrase, locale, documentType] of cases) {
@@ -274,6 +279,24 @@ test("recognizes explicit voice correction dictionary management commands", () =
   assert.deepEqual(parseVoiceCommand("Удали правило 4").data, { id: 4 });
 });
 
+
+test("recognizes read-only oil-change status questions without creating maintenance records", () => {
+  const cases = [
+    ["Сколько осталось до конца замены масла?", "ru"],
+    ["Сколько осталось до замены масла?", "ru"],
+    ["Когда менять масло?", "ru"],
+    ["Май ауыстыруға дейін қанша км қалды?", "kk"],
+    ["Май қашан ауыстыру керек?", "kk"],
+    ["How many km until the next oil change?", "en"],
+    ["When should I change the oil?", "en"]
+  ];
+  for (const [phrase, locale] of cases) {
+    const result = parseVoiceCommand(phrase, locale, "2026-12-29");
+    assert.equal(result.intent, "oil_change_status", phrase);
+    assert.equal(result.status, "ready", phrase);
+    assert.equal(result.data, undefined, phrase);
+  }
+});
 
 test("parses maintenance costs across languages and free-form wording", () => {
   const cases = [
