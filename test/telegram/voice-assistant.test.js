@@ -268,8 +268,9 @@ test("voice mileage confirmation delegates the update without changing reminder 
   assert.equal(mileageArgs[4], "voice-mileage");
 });
 
-test("voice mileage confirmation refuses a lower odometer value without changing the vehicle", async () => {
+test("voice mileage confirmation accepts a lower odometer reading after explicit confirmation", async () => {
   const db = createDb();
+  let updatedMileage;
   const result = await handleVoiceAssistantConfirmation({
     db, telegramId: "123", chatId: 123, vehicleId: 7,
     data: {
@@ -281,11 +282,12 @@ test("voice mileage confirmation refuses a lower odometer value without changing
     text: "Да", locale: "ru", updateId: 9, botToken: "token",
     categoryLabels: {},
     keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
-    updateMileage: async () => ({ applied: false, reason: "lower_than_current", currentMileage: 320000 })
+    updateMileage: async (...args) => { updatedMileage = args[3]; return { applied: true }; },
+    getOilSettings: async () => null
   });
-  assert.match(result.reply, /меньше текущего показания/);
-  assert.match(result.reply, /320/);
-  assert.match(result.reply, /Данные не изменены/);
+  assert.equal(updatedMileage, 319000);
+  assert.match(result.reply, /319.000/);
+  assert.match(result.reply, /обновлён/);
   assert.equal(result.keyboard, "main");
 });
 
