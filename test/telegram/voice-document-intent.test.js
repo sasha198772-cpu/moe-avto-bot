@@ -7,7 +7,7 @@ test("uses multilingual semantic fallback when deterministic parser cannot recog
   const result = await enrichVoiceDocumentIntent({
     ai: { run: async (model, input) => {
       called = true;
-      assert.equal(model, "@cf/meta/llama-3.1-8b-instruct");
+      assert.equal(model, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
       assert.match(input.messages[1].content, /Transcript:/);
       return { response: { intent: "add_document", document_type: "license", expiry_date: "2027-05-26", confidence: 0.94 } };
     } },
