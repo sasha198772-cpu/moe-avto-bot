@@ -277,7 +277,9 @@ var worker_default = {
         switch_vehicle: "switch_vehicle",
         change_language: "language"
       };
-      if (voiceCommand?.status === "ready" && voiceCommand.intent === "document_expiry") {
+      if (voiceCommand?.status === "ready" && voiceCommand.intent === "oil_change_status") {
+        text = "__voice_oil_change_status__";
+      } else if (voiceCommand?.status === "ready" && voiceCommand.intent === "document_expiry") {
         text = "__voice_document_expiry__";
       } else if (voiceCommand?.status === "ready" && voiceCommand.intent === "add_document" &&
         voiceCommand.data?.document_type && voiceCommand.data?.expiry_date) {
@@ -1160,6 +1162,49 @@ var worker_default = {
               : "📄 Подтверди сохранение документа.\n\nДокумент: " + documentType + "\nДата окончания: " + displayDate + "\n\nОтветь «Да», чтобы сохранить, или «Нет», чтобы отменить.";
           keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
         }
+      } else if (text === "__voice_oil_change_status__") {
+        await clearUserState(env.DB, userId);
+        const car = activeVehicleId ? await getVehicleMileageDetailsForUser(env.DB, activeVehicleId, userId) : null;
+        if (!car) {
+          reply = locale === "kk" ? "Белсенді көлік табылмады." : locale === "en" ? "The active vehicle was not found." : "Активный автомобиль не найден.";
+        } else {
+          const toKm = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+          const currentKm = toKm(car.mileage);
+          const lastChangeKm = toKm(car.oil_change_mileage);
+          const intervalKm = toKm(car.oil_change_interval_km);
+          const formatKm = (value) => value === null
+            ? (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not set" : "Не указано")
+            : Number(value).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км");
+          const lines = [locale === "kk" ? "🛢️ МАЙ АУЫСТЫРУ" : locale === "en" ? "🛢️ OIL CHANGE STATUS" : "🛢️ ЗАМЕНА МАСЛА"];
+          if (currentKm === null) {
+            lines.push(locale === "kk" ? "Ағымдағы жүріс көрсетілмеген." : locale === "en" ? "Current mileage is not set." : "Текущий пробег не указан.");
+          }
+          if (lastChangeKm === null) {
+            lines.push(locale === "kk" ? "Соңғы май ауыстырылғандағы жүрісті көрсетіңіз." : locale === "en" ? "Set the mileage recorded at the last oil change." : "Укажи пробег на момент последней замены масла.");
+          }
+          if (intervalKm === null || intervalKm <= 0) {
+            lines.push(locale === "kk" ? "Май ауыстыру аралығын орнатыңыз." : locale === "en" ? "Set the oil change interval." : "Укажи интервал замены масла.");
+          }
+          if (currentKm !== null && lastChangeKm !== null && intervalKm !== null && intervalKm > 0) {
+            const nextChangeKm = lastChangeKm + intervalKm;
+            const remainingKm = nextChangeKm - currentKm;
+            lines.push(
+              (locale === "kk" ? "Ағымдағы жүріс: " : locale === "en" ? "Current mileage: " : "Текущий пробег: ") + formatKm(currentKm),
+              (locale === "kk" ? "Соңғы ауыстыру: " : locale === "en" ? "Last oil change: " : "Последняя замена масла: ") + formatKm(lastChangeKm),
+              (locale === "kk" ? "Ауыстыру аралығы: " : locale === "en" ? "Change interval: " : "Интервал замены: ") + formatKm(intervalKm),
+              (locale === "kk" ? "Келесі ауыстыру: " : locale === "en" ? "Next oil change: " : "Следующая замена: ") + formatKm(nextChangeKm)
+            );
+            lines.push(remainingKm > 0
+              ? (locale === "kk" ? "✅ Ауыстыруға дейін " + formatKm(remainingKm) + " қалды." : locale === "en" ? "✅ " + formatKm(remainingKm) + " remaining until the next oil change." : "✅ До следующей замены осталось " + formatKm(remainingKm) + ".")
+              : remainingKm === 0
+                ? (locale === "kk" ? "🟡 Майды қазір ауыстыру керек." : locale === "en" ? "🟡 The oil change is due now." : "🟡 Пора менять масло.")
+                : (locale === "kk" ? "🔴 Май ауыстыру " + formatKm(Math.abs(remainingKm)) + " кешікті." : locale === "en" ? "🔴 The oil change is overdue by " + formatKm(Math.abs(remainingKm)) + "." : "🔴 Замена масла просрочена на " + formatKm(Math.abs(remainingKm)) + "."));
+          } else {
+            lines.push(locale === "kk" ? "Деректерді «Жүріс» бөлімінде толтырыңыз." : locale === "en" ? "Complete these values in the Mileage section." : "Заполни эти данные в разделе «Пробег».");
+          }
+          reply = lines.join("\n");
+        }
+        keyboard = mainKeyboard;
       } else if (text === "__voice_document_expiry__") {
         await clearUserState(env.DB, userId);
         const requestedType = voiceCommand?.data?.document_type;
@@ -1168,11 +1213,15 @@ var worker_default = {
           const type = String(item.document_type || "").toLocaleLowerCase();
           return requestedType === "insurance"
             ? /страх|осаго|insurance|policy|сақтандыру/u.test(type)
-            : /техосмотр|техническ|inspection|байқау|тексеру/u.test(type);
+            : requestedType === "license"
+              ? /водительск|водительские права|водительское удостоверение|права|license|driver|жүргізуші|куәлік/u.test(type)
+              : /техосмотр|техническ|inspection|байқау|тексеру/u.test(type);
         });
         const typeLabel = requestedType === "insurance"
           ? (locale === "kk" ? "Сақтандыру" : locale === "en" ? "Insurance" : "Страховка")
-          : (locale === "kk" ? "Техникалық байқау" : locale === "en" ? "Vehicle inspection" : "Техосмотр");
+          : requestedType === "license"
+            ? (locale === "kk" ? "Жүргізуші куәлігі" : locale === "en" ? "Driver's license" : "Водительские права")
+            : (locale === "kk" ? "Техникалық байқау" : locale === "en" ? "Vehicle inspection" : "Техосмотр");
         if (!matches.length) {
           reply = locale === "kk"
             ? "📭 " + typeLabel + " құжаты әлі қосылмаған. Құжатты алдымен «Құжат қосу» арқылы сақтаңыз."
