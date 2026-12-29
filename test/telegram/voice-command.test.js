@@ -335,3 +335,21 @@ test("does not invent a maintenance cost when no currency or price is stated", (
   assert.equal(result.intent, "add_maintenance");
   assert.equal(result.data.cost, undefined);
 });
+
+
+test("asks which document is meant when an expiry request has no subject", () => {
+  for (const [phrase, locale] of [
+    ["Когда заканчиваются?", "ru"],
+    ["Срок годности", "ru"],
+    ["Когда истекает?", "ru"],
+    ["Мерзімі қашан аяқталады?", "kk"],
+    ["Жарамдылық мерзімі", "kk"],
+    ["When does it expire?", "en"],
+    ["Expiry date", "en"]
+  ]) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "document_expiry", phrase);
+    assert.equal(result.status, "needs_clarification", phrase);
+    assert.deepEqual(result.missing, ["document_type"], phrase);
+  }
+});
