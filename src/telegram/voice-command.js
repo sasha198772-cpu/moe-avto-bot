@@ -298,7 +298,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "май ауыстыратын уақыт", "май ауыстыру керек қашан",
     // English: common natural variants.
     "how many", "how long until", "how much longer until", "when should", "when do i",
-    "when is the next", "until the next", "when is my oil change", "when's my oil change",
+    "when is the next", "when s the next", "until the next", "when is my oil change", "when s my oil change", "when s the next oil change",
     "when to change", "when do i need to change", "when is it time to change",
     "time for an oil change", "due for an oil change"
   ]);
