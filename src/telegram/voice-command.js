@@ -146,15 +146,27 @@ function findAmount(value) {
   return parseSpokenNumber(withoutVolumeQuantities);
 }
 function findCurrencyAmount(value) {
-  const currencyMatch = /(?:^|\s)(?:тенге|теңге|тг|kzt)(?=$|\s)/u.exec(value);
+  // Currency names are reliable money markers across Russian, Kazakh and English.
+  // Accept common inflections and spoken/abbreviated forms, regardless of word order.
+  const currencyPattern = /(?:^|\s)(?:тенге(?:м|ге|ні|ден)?|теңге(?:м|ге|ні|ден)?|тг|kzt|tenge(?:s)?|₸)(?=$|\s)/u;
+  const currencyMatch = currencyPattern.exec(value);
   if (!currencyMatch) return null;
 
-  const beforeCurrency = value.slice(0, currencyMatch.index + currencyMatch[0].length).trim();
-  const explicitAmount = beforeCurrency.match(/(?:^|\s)(?:за|цена|стоимость|обошлось|заплатил|cost|price)\s+(.+)$/u);
-  const candidate = explicitAmount
-    ? explicitAmount[1]
-    : beforeCurrency.split(/\s+/u).slice(-5).join(" ");
-  return findAmount(candidate);
+  const before = value.slice(0, currencyMatch.index).trim().split(/\s+/u);
+  const after = value.slice(currencyMatch.index + currencyMatch[0].length).trim().split(/\s+/u);
+  const priceCue = /^(?:за|цена|стоимость|обошлось|заплатил|отдал|вышло|потратил|құны|ақысы|төледім|бердім|шықты|cost|price|paid|spent|for)$/u;
+  const cueIndex = before.findLastIndex((token) => priceCue.test(token));
+  const candidates = [];
+
+  if (cueIndex >= 0) candidates.push(before.slice(cueIndex + 1).join(" "));
+  candidates.push(before.slice(-6).join(" "));
+  if (after.length) candidates.push(after.slice(0, 4).join(" "));
+
+  for (const candidate of candidates) {
+    const amount = findAmount(candidate);
+    if (amount !== null) return amount;
+  }
+  return null;
 }
 
 function findCategory(value) {
