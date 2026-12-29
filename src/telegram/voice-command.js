@@ -1,0 +1,292 @@
+import { parseMileage } from "../domain/parse-mileage.js";
+
+const CATEGORY_ALIASES = [
+  { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "fuel", "petrol", "diesel", "gas", "gasoline", "refuel"] },
+  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop"] },
+  { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part"] },
+  { category: "other", words: ["другое", "прочее", "басқа", "other"] }
+];
+
+const hasAny = (value, words) => words.some((word) => value.includes(word));
+
+const NUMBER_WORDS = {
+  ноль: 0, один: 1, одна: 1, одно: 1, одинна: 1, два: 2, две: 2, три: 3, четыре: 4,
+  пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10,
+  одиннадцать: 11, двенадцать: 12, тринадцать: 13, четырнадцать: 14, пятнадцать: 15,
+  шестнадцать: 16, семнадцать: 17, восемнадцать: 18, девятнадцать: 19,
+  двадцать: 20, тридцать: 30, сорок: 40, пятьдесят: 50, шестьдесят: 60,
+  семьдесят: 70, восемьдесят: 80, девяносто: 90,
+  сто: 100, двести: 200, триста: 300, четыреста: 400, пятьсот: 500,
+  шестьсот: 600, семьсот: 700, восемьсот: 800, девятьсот: 900,
+  бір: 1, екі: 2, үш: 3, төрт: 4, бес: 5, алты: 6, жеті: 7, сегіз: 8, тоғыз: 9,
+  он: 10, жиырма: 20, отыз: 30, қырық: 40, елу: 50, алпыс: 60,
+  жетпіс: 70, сексен: 80, тоқсан: 90, жүз: 100,
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+  eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+  fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+  nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+  seventy: 70, eighty: 80, ninety: 90, hundred: 100
+};
+const THOUSAND_WORDS = new Set(["тысяча", "тысячи", "тысяч", "тыс", "мың", "thousand"]);
+const MILLION_WORDS = new Set(["миллион", "миллиона", "миллионов", "million"]);
+
+function normalizeTranscript(value, correctionRules = []) {
+  let normalized = String(value ?? "")
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[ё]/g, "е")
+    .replace(/[.,!?;:()[\]{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const rule of correctionRules) {
+    const from = String(rule?.from_word || "").trim();
+    const to = String(rule?.to_word || "").trim();
+    if (!from || !to || from.toLocaleLowerCase() === to.toLocaleLowerCase()) continue;
+    const escaped = from.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
+    normalized = normalized.replace(new RegExp("(^|[^\\p{L}\\p{N}_])" + escaped + "(?=$|[^\\p{L}\\p{N}_])", "giu"), (_, prefix) => prefix + to.toLocaleLowerCase());
+  }
+  return normalized;
+}
+
+function parseSpokenNumber(value) {
+  const tokens = normalizeTranscript(value).split(" ");
+  let current = 0;
+  let total = 0;
+  let found = false;
+
+  for (const token of tokens) {
+    if (Object.hasOwn(NUMBER_WORDS, token)) {
+      const number = NUMBER_WORDS[token];
+      current = number === 100 ? (current || 1) * 100 : current + number;
+      found = true;
+    } else if (THOUSAND_WORDS.has(token)) {
+      total += (current || 1) * 1000;
+      current = 0;
+      found = true;
+    } else if (MILLION_WORDS.has(token)) {
+      total += (current || 1) * 1000000;
+      current = 0;
+      found = true;
+    }
+  }
+
+  const result = total + current;
+  return found && Number.isSafeInteger(result) && result > 0 ? result : null;
+}
+
+function formatIsoDateAsLegacy(isoDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ""));
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (date.getUTCFullYear() !== Number(match[1]) || date.getUTCMonth() !== Number(match[2]) - 1 || date.getUTCDate() !== Number(match[3])) return null;
+  return match[3] + "." + match[2] + "." + match[1];
+}
+
+function resolveExpenseDate(transcript, todayIso) {
+  const normalized = normalizeTranscript(transcript);
+  const today = formatIsoDateAsLegacy(todayIso);
+  if (!today) return { date: null, needsClarification: false, explicitDate: null };
+
+  const explicit = String(transcript || "").match(/(?:^|\s)(\d{1,2}[./-]\d{1,2}[./-]\d{4})(?=\s|$)/);
+  if (explicit) {
+    const parts = explicit[1].split(/[./-]/);
+    const day = Number(parts[0]);
+    const month = Number(parts[1]);
+    const year = Number(parts[2]);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    const valid = parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+    return {
+      date: valid ? String(day).padStart(2, "0") + "." + String(month).padStart(2, "0") + "." + year : null,
+      needsClarification: !valid,
+      explicitDate: explicit[1]
+    };
+  }
+
+  if (hasAny(normalized, ["позавчера", "алдыңғы күні", "the day before yesterday"])) {
+    const date = new Date(Date.parse(todayIso + "T00:00:00Z") - 2 * 86400000);
+    return { date: date.toISOString().slice(8, 10) + "." + date.toISOString().slice(5, 7) + "." + date.toISOString().slice(0, 4), needsClarification: false, explicitDate: null };
+  }
+  if (hasAny(normalized, ["вчера", "кеше", "yesterday"])) {
+    const date = new Date(Date.parse(todayIso + "T00:00:00Z") - 86400000);
+    return { date: date.toISOString().slice(8, 10) + "." + date.toISOString().slice(5, 7) + "." + date.toISOString().slice(0, 4), needsClarification: false, explicitDate: null };
+  }
+  if (hasAny(normalized, ["сегодня", "бүгін", "today"])) {
+    return { date: today, needsClarification: false, explicitDate: null };
+  }
+  if (hasAny(normalized, ["прошлой неделе", "на прошлой неделе", "өткен аптада", "last week", "last month", "в прошлом месяце"])) {
+    return { date: null, needsClarification: true, explicitDate: null };
+  }
+  return { date: today, needsClarification: false, explicitDate: null };
+}
+
+function findAmount(value) {
+  const thousandMatch = value.match(/(?:^|\s)(\d{1,6})\s*(тыс(?:яч(?:а|и)?)?|мың|мын|thousand|к|k)(?=\s|$)/u);
+  if (thousandMatch) {
+    const amount = Number(thousandMatch[1]) * 1000;
+    if (Number.isSafeInteger(amount) && amount > 0) return amount;
+  }
+
+  const millionMatch = value.match(/(?:^|\s)(\d{1,4})\s*(млн(?:а|ов)?|миллион(?:а|ов)?|million)(?=\s|$)/u);
+  if (millionMatch) {
+    const amount = Number(millionMatch[1]) * 1000000;
+    if (Number.isSafeInteger(amount) && amount > 0) return amount;
+  }
+
+  // A quantity such as "40 liters" is not the money amount. Remove
+  // numeric volume quantities before looking for the expense amount.
+  const withoutVolumeQuantities = value.replace(
+    /(?:^|\s)\d+(?:[.,]\d+)?\s*(?:л|литр(?:а|ов|ы)?|литров|l|liters?|litres?)(?=$|\s|[.,!?])/giu,
+    " "
+  );
+  const matches = withoutVolumeQuantities.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/g) || [];
+  for (const match of matches) {
+    const amount = Number(match.replace(/[^\d]/g, ""));
+    if (Number.isSafeInteger(amount) && amount > 0) return amount;
+  }
+  return parseSpokenNumber(withoutVolumeQuantities);
+}
+function findCategory(value) {
+  return CATEGORY_ALIASES.find(({ words }) => hasAny(value, words))?.category || null;
+}
+
+/**
+ * Deterministic first-pass intent parser. It never writes to D1 or executes actions.
+ * Every mutating intent is returned as a proposal for a later confirmation flow.
+ */
+export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, correctionRules = []) {
+  const normalized = normalizeTranscript(transcript, correctionRules);
+  if (!normalized) return { intent: "unknown", status: "unrecognized", confidence: 0 };
+
+  if (hasAny(normalized, ["покажи словарь исправлений", "мои исправления", "список исправлений", "show my voice corrections", "list voice corrections"])) {
+    return { intent: "list_voice_corrections", status: "ready", confidence: 0.99 };
+  }
+  const saveCorrection = String(transcript || "").match(/^(?:запомни|сохрани) исправление\s+(.+?)\s+(?:на|как|->|=>)\s+(.+)$/iu)
+    || String(transcript || "").match(/^remember correction\s+(.+?)\s+(?:as|to|->|=>)\s+(.+)$/iu);
+  if (saveCorrection) {
+    const fromWord = saveCorrection[1].trim();
+    const toWord = saveCorrection[2].trim();
+    if (/^[\p{L}\p{N}_-]{2,40}$/u.test(fromWord) && /^[\p{L}\p{N}_-]{2,40}$/u.test(toWord) && normalizeTranscript(fromWord) !== normalizeTranscript(toWord)) {
+      return { intent: "save_voice_correction", status: "ready", confidence: 0.99, data: { from_word: fromWord, to_word: toWord } };
+    }
+  }
+  const deleteCorrection = normalized.match(/^(?:удали|удалить) правило(?: исправления)?\s*(\d+)$/u)
+    || normalized.match(/^delete correction(?: rule)?\s*(\d+)$/u);
+  if (deleteCorrection) return { intent: "delete_voice_correction", status: "ready", confidence: 0.99, data: { id: Number(deleteCorrection[1]) } };
+
+  if (hasAny(normalized, ["добавить автомобиль", "добавь автомобиль", "add vehicle", "көлік қос"])) {
+    return { intent: "vehicle_registration", status: "unsupported_voice", confidence: 1 };
+  }
+
+  if (hasAny(normalized, ["удали все данные", "удалить аккаунт", "delete account", "удали автомобиль", "удалить автомобиль"])) {
+    return { intent: "destructive_action", status: "requires_manual_flow", confidence: 1 };
+  }
+
+  if (hasAny(normalized, ["итоги расходов", "сумма расходов", "расходы за месяц", "expense totals", "total expenses"])) {
+    return { intent: "expense_totals", status: "ready", confidence: 0.95 };
+  }
+  if (hasAny(normalized, ["список расходов", "история расходов", "покажи расходы", "expense history", "show expenses"])) {
+    return { intent: "expense_history", status: "ready", confidence: 0.95 };
+  }
+  if (hasAny(normalized, ["список документов", "покажи документы", "документы", "document list", "show documents"])) {
+    return { intent: "document_list", status: "ready", confidence: 0.95 };
+  }
+  if (hasAny(normalized, ["напоминания", "список напоминаний", "покажи напоминания", "reminder list", "show reminders"])) {
+    return { intent: "reminder_list", status: "ready", confidence: 0.95 };
+  }
+  if (hasAny(normalized, ["история обслуживания", "история ремонта", "service history", "maintenance history"])) {
+    return { intent: "service_history", status: "ready", confidence: 0.95 };
+  }
+  if (hasAny(normalized, ["сменить автомобиль", "переключить автомобиль", "switch vehicle", "көлікті ауыстыру"])) {
+    return { intent: "switch_vehicle", status: "ready", confidence: 0.9 };
+  }
+  const languageChangeRequested = hasAny(normalized, [
+    "сменить язык", "изменить язык", "переключить язык", "переключи язык", "переключись на",
+    "change language", "switch language", "switch to", "change to", "тілді өзгерту",
+    "тілді ауыстыру", "тілге ауыс", "сөйле"
+  ]);
+  if (languageChangeRequested) {
+    const targetLanguage = hasAny(normalized, ["казахский", "казахша", "қазақша", "қазақ тілі", "kazakh"])
+      ? "kk"
+      : hasAny(normalized, ["русский", "по русски", "орысша", "russian"])
+        ? "ru"
+        : hasAny(normalized, ["английский", "по английски", "ағылшынша", "english"])
+          ? "en"
+          : null;
+    return targetLanguage
+      ? { intent: "set_language", status: "ready", confidence: 0.95, data: { language: targetLanguage } }
+      : { intent: "change_language", status: "ready", confidence: 0.9 };
+  }
+
+  const incrementalDistanceLanguage = hasAny(normalized, [
+    "проехал", "проехала", "накатал", "накатала", "прибавь", "добавь к пробегу",
+    "увеличь пробег", "добавь", "добавить", "drove", "drive", "add", "increase mileage",
+    "жүрдім", "жүріп өттім", "қосып жаз", "қосу", "қос"
+  ]);
+  const distanceUnit = hasAny(normalized, ["км", "километр", "шақырым", "km", "kilometer"]);
+  const mileageReference = hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"]);
+  if (incrementalDistanceLanguage && (distanceUnit || mileageReference)) {
+    return {
+      intent: "increment_mileage",
+      status: "unsupported_mileage_mode",
+      confidence: 0.8
+    };
+  }
+
+  if (hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"])) {
+    const numberMatch = normalized.match(/(?:^|\s)(\d{1,3}(?:[\s.]\d{3})+|\d+)(?:\s|$)/);
+    const numericMileage = numberMatch ? parseMileage(numberMatch[1]) : NaN;
+    const mileage = Number.isSafeInteger(numericMileage) ? numericMileage : parseSpokenNumber(normalized);
+    return Number.isSafeInteger(mileage) && mileage >= 0
+      ? { intent: "update_mileage", status: "needs_confirmation", confidence: 0.85, data: { mileage } }
+      : { intent: "update_mileage", status: "needs_clarification", confidence: 0.65, missing: ["mileage"] };
+  }
+
+  const detectedExpenseCategory = findCategory(normalized);
+  if (detectedExpenseCategory || hasAny(normalized, [
+    "расход", "потратил", "потратила", "оплатил", "оплатила", "купил", "купила",
+    "шығын", "төледім", "төледі", "құйдым", "spent", "paid", "bought", "purchase", "expense"
+  ])) {
+    const expenseDate = resolveExpenseDate(transcript, todayIso);
+    const amountSource = expenseDate.explicitDate
+      ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
+      : normalized;
+    const amount = findAmount(amountSource);
+    const category = detectedExpenseCategory;
+    const missing = [];
+    if (!amount) missing.push("amount");
+    if (!category) missing.push("category");
+    if (expenseDate.needsClarification) missing.push("date");
+    return {
+      intent: "add_expense",
+      status: missing.length ? "needs_clarification" : "needs_confirmation",
+      confidence: amount && category && !expenseDate.needsClarification ? 0.85 : 0.65,
+      data: { amount, category, ...(expenseDate.date ? { expense_date: expenseDate.date } : {}) },
+      missing
+    };
+  }
+
+  if (hasAny(normalized, ["обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло", "поменял масло", "техобслуживание", "maintenance", "service"])) {
+    const serviceName = String(transcript).trim();
+    return {
+      intent: "add_maintenance",
+      status: "not_implemented",
+      confidence: 0.7,
+      data: { service_name: serviceName }
+    };
+  }
+
+  if (hasAny(normalized, ["добавь напоминание", "создай напоминание", "напомни", "add reminder", "remind me"])) {
+    return { intent: "add_reminder", status: "not_implemented", confidence: 0.7 };
+  }
+
+  if (hasAny(normalized, ["добавь документ", "добавить документ", "add document"])) {
+    return { intent: "add_document", status: "not_implemented", confidence: 0.7 };
+  }
+
+  return {
+    intent: "unknown",
+    status: "unrecognized",
+    confidence: 0,
+    locale: ["ru", "kk", "en"].includes(locale) ? locale : "ru"
+  };
+}
