@@ -193,14 +193,23 @@ test("recognizes explicit voice correction dictionary management commands", () =
 });
 
 
-test("parses maintenance cost when an amount is followed by a tenge currency word", () => {
-  for (const phrase of [
-    "Сегодня я заменил масло за восемь тысяч тенге",
-    "Сегодня заменил масло за 8000 тенге",
-    "Сегодня заменил масло восемь тысяч тенге",
-    "Сегодня заменил масло сегіз мың теңге"
-  ]) {
-    const result = parseVoiceCommand(phrase, "ru", "2026-12-29");
+test("parses maintenance costs across languages and free-form wording", () => {
+  const cases = [
+    ["Сегодня я заменил масло за восемь тысяч тенге", "ru"],
+    ["Сегодня заменил масло за 8000 тенге", "ru"],
+    ["Сегодня заменил масло восемь тысяч тенге", "ru"],
+    ["Замену масла оплатил 8 тыс. тг", "ru"],
+    ["Масло поменял, обошлось в 8 000 ₸", "ru"],
+    ["Май ауыстырдым, сегіз мың теңге төледім", "kk"],
+    ["Май ауыстыру құны сегіз мың теңге", "kk"],
+    ["Май ауыстырдым 8000 теңге", "kk"],
+    ["I paid eight thousand tenge for an oil change", "en"],
+    ["Oil change cost 8,000 KZT", "en"],
+    ["Changed the oil for 8000 tenge", "en"]
+  ];
+
+  for (const [phrase, locale] of cases) {
+    const result = parseVoiceCommand(phrase, locale, "2026-12-29");
     assert.equal(result.intent, "add_maintenance", phrase);
     assert.equal(result.status, "needs_confirmation", phrase);
     assert.equal(result.data.cost, 8000, phrase);
