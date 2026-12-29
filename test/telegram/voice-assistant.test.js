@@ -574,3 +574,25 @@ test("voice response asks the user to name the document for an incomplete expiry
     assert.equal(result.keyboard, "main");
   }
 });
+
+test("lower mileage replacement confirmation is explicit in Russian, Kazakh and English", async () => {
+  const expected = {
+    ru: /Даже если оно меньше предыдущего/,
+    kk: /төмен болса да/,
+    en: /allow a lower reading/
+  };
+  for (const locale of ["ru", "kk", "en"]) {
+    const result = await buildVoiceAssistantResponse({
+      context: {},
+      command: { intent: "update_mileage", status: "ready", data: { mileage: 319000 } },
+      text: "update mileage",
+      locale,
+      voiceInputLabel: "🎤 Voice assistant",
+      keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+      categoryLabels: {},
+      saveState: async () => {}
+    });
+    assert.match(result.reply, expected[locale]);
+    assert.equal(result.keyboard, "confirm");
+  }
+});
