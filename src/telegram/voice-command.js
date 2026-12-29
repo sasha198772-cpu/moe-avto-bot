@@ -290,6 +290,8 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "дата окончания", "сколько действует", "когда нужно продлевать", "когда продлевать",
     "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
     "қашан жаңарту", "қанша уақыт жарамды", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
+    "окончан", "действуют", "когда действ", "сколько осталось до окончан",
+    "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
     "when does", "when is", "when will", "when expires", "when does it expire",
     "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "how long is", "expires"
   ]);
@@ -298,6 +300,12 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   }
   if (inspectionRequested && (expiryRequested || hasAny(normalized, ["техосмотр когда", "inspection when", "техникалық байқау қашан"]))) {
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "inspection" } };
+  }
+  if (licenseRequested && (expiryRequested || hasAny(normalized, [
+    "права когда", "водительские права когда", "права действуют", "driver s license when",
+    "driving license expiry", "driving licence expiry", "жүргізуші куәлігі қашан"
+  ]))) {
+    return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "license" } };
   }
 
   if (hasAny(normalized, [
@@ -359,6 +367,19 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     return Number.isSafeInteger(mileage) && mileage >= 0
       ? { intent: "update_mileage", status: "needs_confirmation", confidence: 0.85, data: { mileage } }
       : { intent: "update_mileage", status: "needs_clarification", confidence: 0.65, missing: ["mileage"] };
+  }
+
+  const oilChangeTopic = hasAny(normalized, [
+    "масл", "oil change", "oil replacement", "май ауыстыру", "майды ауыстыр", "май алмастыр"
+  ]);
+  const oilChangeQuestion = hasAny(normalized, [
+    "сколько осталось", "сколько до", "осталось до", "когда менять", "когда следующ",
+    "через сколько", "когда нужно менять", "қанша км қал", "қанша уақыт қал",
+    "қашан ауыстыру", "келесі май ауыстыру", "how many", "how much", "how long until",
+    "when should", "when do i", "when is the next", "until the next"
+  ]);
+  if (oilChangeTopic && oilChangeQuestion) {
+    return { intent: "oil_change_status", status: "ready", confidence: 0.9 };
   }
 
   const maintenanceRequested = hasAny(normalized, [
