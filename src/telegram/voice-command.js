@@ -384,10 +384,19 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "масл", "oil", "oil change", "oil replacement", "май", "май ауыстыру", "майды ауыстыр", "май алмастыр"
   ]);
   const oilChangeQuestion = hasAny(normalized, [
+    // Russian: accept short, conversational and inverted question forms too.
     "сколько осталось", "сколько до", "осталось до", "когда менять", "когда следующ",
-    "через сколько", "когда нужно менять", "қанша км қал", "қанша уақыт қал",
-    "қашан ауыстыру", "келесі май ауыстыру", "how many", "how long until", "how much longer until",
-    "when should", "when do i", "when is the next", "until the next"
+    "когда замена", "замена масла когда", "когда пора", "пора менять", "когда нужно менять",
+    "через сколько", "когда будет замена", "когда мне менять",
+    // Kazakh: natural questions about when the oil needs changing.
+    "қанша км қал", "қанша уақыт қал", "қашан ауыстыру", "қашан май ауыстыру",
+    "майды қашан", "май қашан", "май ауыстыру қашан", "келесі май ауыстыру",
+    "май ауыстыратын уақыт", "май ауыстыру керек қашан",
+    // English: common natural variants.
+    "how many", "how long until", "how much longer until", "when should", "when do i",
+    "when is the next", "until the next", "when is my oil change", "when's my oil change",
+    "when to change", "when do i need to change", "when is it time to change",
+    "time for an oil change", "due for an oil change"
   ]);
   if (oilChangeTopic && oilChangeQuestion) {
     return { intent: "oil_change_status", status: "ready", confidence: 0.9 };
