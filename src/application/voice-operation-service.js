@@ -4,7 +4,9 @@ import {
   markVoiceInputAccepted,
   releaseVoiceInputReceipt,
   createVoiceExpenseOnce,
-  updateVoiceMileageOnce
+  updateVoiceMileageOnce,
+  incrementVoiceMileageOnce,
+  createVoiceMaintenanceOnce
 } from "../data/voice-operation-receipts.js";
 
 export async function hasAppliedVoiceOperationForUser(db, telegramId, operationKey) {
