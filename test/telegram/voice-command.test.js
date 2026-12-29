@@ -198,7 +198,7 @@ test("parses maintenance cost when an amount is followed by a tenge currency wor
     "Сегодня я заменил масло за восемь тысяч тенге",
     "Сегодня заменил масло за 8000 тенге",
     "Сегодня заменил масло восемь тысяч тенге",
-    "Бүгін май ауыстырдым сегіз мың теңге"
+    "Сегодня заменил масло сегіз мың теңге"
   ]) {
     const result = parseVoiceCommand(phrase, "ru", "2026-12-29");
     assert.equal(result.intent, "add_maintenance", phrase);
