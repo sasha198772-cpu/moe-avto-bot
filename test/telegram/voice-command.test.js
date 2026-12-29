@@ -293,10 +293,23 @@ test("recognizes read-only oil-change status questions without creating maintena
     ["Сколько осталось до конца замены масла?", "ru"],
     ["Сколько осталось до замены масла?", "ru"],
     ["Когда менять масло?", "ru"],
+    ["Когда замена масла?", "ru"],
+    ["Замена масла когда?", "ru"],
+    ["Когда будет замена масла?", "ru"],
+    ["Когда пора менять масло?", "ru"],
+    ["Через сколько менять масло?", "ru"],
+    ["Масло когда менять?", "ru"],
     ["Май ауыстыруға дейін қанша км қалды?", "kk"],
     ["Май қашан ауыстыру керек?", "kk"],
+    ["Май қашан ауыстырылады?", "kk"],
+    ["Келесі май ауыстыру қашан?", "kk"],
+    ["Май ауыстыратын уақыт қашан?", "kk"],
     ["How many km until the next oil change?", "en"],
-    ["When should I change the oil?", "en"]
+    ["When should I change the oil?", "en"],
+    ["When is my oil change?", "en"],
+    ["When's the next oil change?", "en"],
+    ["When do I need to change the oil?", "en"],
+    ["When is it time for an oil change?", "en"]
   ];
   for (const [phrase, locale] of cases) {
     const result = parseVoiceCommand(phrase, locale, "2026-12-29");
