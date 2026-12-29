@@ -231,12 +231,13 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "inspection", "vehicle inspection", "roadworthiness", "mot"
   ]);
   const expiryRequested = hasAny(normalized, [
-    "когда заканч", "когда истека", "до какого числа", "до какого срока", "срок действия",
+    "когда заканч", "когда истека", "заканчивается", "истекает", "до какого числа", "до какого срока",
+    "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
     "дата окончания", "сколько действует", "когда нужно продлевать", "когда продлевать",
     "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
-    "қашан жаңарту", "қанша уақыт жарамды",
+    "қашан жаңарту", "қанша уақыт жарамды", "сақтандыру мерзімі", "техникалық байқау мерзімі",
     "when does", "when is", "when will", "when expires", "when does it expire",
-    "expiry", "expiration", "valid until", "how long is"
+    "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "how long is", "expires"
   ]);
   if (insuranceRequested && (expiryRequested || hasAny(normalized, ["страховка когда", "insurance when", "сақтандыру қашан"]))) {
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "insurance" } };
