@@ -554,3 +554,21 @@ test("voice correction dictionary list renders real line breaks", async () => {
   assert.match(result.reply, /\n\n/);
   assert.doesNotMatch(result.reply, /\\n/);
 });
+
+
+test("voice response asks the user to name the document for an incomplete expiry question", async () => {
+  for (const [locale, expected] of [
+    ["ru", /водительские права, страховка или техосмотр/],
+    ["kk", /жүргізуші куәлігі, сақтандыру немесе техникалық байқау/],
+    ["en", /driver's license, insurance, or vehicle inspection/]
+  ]) {
+    const result = await buildVoiceAssistantResponse({
+      context: {},
+      command: { intent: "document_expiry", status: "needs_clarification", missing: ["document_type"] },
+      text: "Expiry date", locale,
+      voiceInputLabel: "Voice", keyboards: { main: "main" }, categoryLabels: {}, saveState: async () => {}
+    });
+    assert.match(result.reply, expected);
+    assert.equal(result.keyboard, "main");
+  }
+});

@@ -79,10 +79,18 @@ test("recognizes flexible multilingual document expiry requests", () => {
     ["When does my vehicle inspection expire?", "en", "inspection"],
     ["How long is the inspection valid?", "en", "inspection"],
     ["Когда заканчиваются водительские права?", "ru", "license"],
+    ["Когда кончатся права?", "ru", "license"],
+    ["Когда кончится водительское удостоверение?", "ru", "license"],
+    ["Когда кончатся водительские права?", "ru", "license"],
+    ["Какой срок годности у прав?", "ru", "license"],
+    ["Срок годности водительского удостоверения", "ru", "license"],
     ["Сколько осталось до окончания водительского удостоверения?", "ru", "license"],
     ["До какого числа действуют права?", "ru", "license"],
+    ["Когда истечёт удостоверение водителя?", "ru", "license"],
     ["Жүргізуші куәлігінің мерзімі қашан бітеді?", "kk", "license"],
-    ["When does my driver's license expire?", "en", "license"]
+    ["Куәліктің жарамдылық мерзімі қашан аяқталады?", "kk", "license"],
+    ["When does my driver's license expire?", "en", "license"],
+    ["What's the expiration date of my driving licence?", "en", "license"]
   ];
 
   for (const [phrase, locale, documentType] of cases) {
@@ -285,10 +293,25 @@ test("recognizes read-only oil-change status questions without creating maintena
     ["Сколько осталось до конца замены масла?", "ru"],
     ["Сколько осталось до замены масла?", "ru"],
     ["Когда менять масло?", "ru"],
+    ["Когда замена масла?", "ru"],
+    ["Замена масла когда?", "ru"],
+    ["Когда будет замена масла?", "ru"],
+    ["Когда пора менять масло?", "ru"],
+    ["Через сколько менять масло?", "ru"],
+    ["Масло когда менять?", "ru"],
     ["Май ауыстыруға дейін қанша км қалды?", "kk"],
     ["Май қашан ауыстыру керек?", "kk"],
+    ["Май қашан ауыстырылады?", "kk"],
+    ["Келесі май ауыстыру қашан?", "kk"],
+    ["Май ауыстыратын уақыт қашан?", "kk"],
     ["How many km until the next oil change?", "en"],
-    ["When should I change the oil?", "en"]
+    ["When should I change the oil?", "en"],
+    ["When is my oil change?", "en"],
+    ["When's the next oil change?", "en"],
+    ["When s the next oil change?", "en"],
+    ["When’s the next oil change?", "en"],
+    ["When do I need to change the oil?", "en"],
+    ["When is it time for an oil change?", "en"]
   ];
   for (const [phrase, locale] of cases) {
     const result = parseVoiceCommand(phrase, locale, "2026-12-29");
@@ -326,4 +349,22 @@ test("does not invent a maintenance cost when no currency or price is stated", (
   const result = parseVoiceCommand("Сегодня заменил масло", "ru", "2026-12-29");
   assert.equal(result.intent, "add_maintenance");
   assert.equal(result.data.cost, undefined);
+});
+
+
+test("asks which document is meant when an expiry request has no subject", () => {
+  for (const [phrase, locale] of [
+    ["Когда заканчиваются?", "ru"],
+    ["Срок годности", "ru"],
+    ["Когда истекает?", "ru"],
+    ["Мерзімі қашан аяқталады?", "kk"],
+    ["Жарамдылық мерзімі", "kk"],
+    ["When does it expire?", "en"],
+    ["Expiry date", "en"]
+  ]) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "document_expiry", phrase);
+    assert.equal(result.status, "needs_clarification", phrase);
+    assert.deepEqual(result.missing, ["document_type"], phrase);
+  }
 });

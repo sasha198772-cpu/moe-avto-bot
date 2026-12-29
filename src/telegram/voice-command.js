@@ -35,6 +35,7 @@ function normalizeTranscript(value, correctionRules = []) {
     .normalize("NFKC")
     .toLocaleLowerCase()
     .replace(/[ё]/g, "е")
+    .replace(/['’‘`]/g, " ")
     .replace(/[.,!?;:()[\]{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -263,9 +264,9 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "inspection", "vehicle inspection", "roadworthiness", "mot"
   ]);
   const licenseRequested = hasAny(normalized, [
-    "водительск", "водительские права", "водительское удостоверение", "права",
-    "жүргізуші куәлігі", "жүргізуші куәлік", "куәлік жүргізуші",
-    "driver's license", "driver s license", "drivers license", "driving licence", "driving license", "driver license"
+    "водительск", "водительские права", "водительское удостоверение", "права", "прав", "удостоверение водителя",
+    "жүргізуші куәлігі", "жүргізуші куәлік", "куәлік жүргізуші", "жүргізуші куәлігінің", "куәліктің",
+    "driver's license", "driver s license", "drivers license", "driving licence", "driving license", "driver license", "licence", "license"
   ]);
   const explicitAddDocumentRequested = hasAny(normalized, [
     "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
@@ -284,16 +285,41 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     }
     return { intent: "add_document", status: "ready", confidence: 0.95 };
   }
+  const oilChangeTopic = hasAny(normalized, [
+    "масл", "oil", "oil change", "oil replacement", "май", "май ауыстыру", "майды ауыстыр", "май алмастыр"
+  ]);
+  const oilChangeQuestion = hasAny(normalized, [
+    // Russian: accept short, conversational and inverted question forms too.
+    "сколько осталось", "сколько до", "осталось до", "когда менять", "когда следующ",
+    "когда замена", "замена масла когда", "когда пора", "пора менять", "когда нужно менять",
+    "через сколько", "когда будет замена", "когда мне менять",
+    // Kazakh: natural questions about when the oil needs changing.
+    "қанша км қал", "қанша уақыт қал", "қашан ауыстыру", "қашан май ауыстыру",
+    "майды қашан", "май қашан", "май ауыстыру қашан", "келесі май ауыстыру",
+    "май ауыстыратын уақыт", "май ауыстыру керек қашан",
+    // English: common natural variants.
+    "how many", "how long until", "how much longer until", "when should", "when do i",
+    "when is the next", "when s the next", "until the next", "when is my oil change", "when s my oil change", "when s the next oil change",
+    "when to change", "when do i need to change", "when is it time to change",
+    "time for an oil change", "due for an oil change"
+  ]);
+  if (oilChangeTopic && oilChangeQuestion) {
+    return { intent: "oil_change_status", status: "ready", confidence: 0.9 };
+  }
+
   const expiryRequested = hasAny(normalized, [
-    "когда заканч", "когда истека", "заканчивается", "истекает", "до какого числа", "до какого срока",
-    "срок", "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
-    "дата окончания", "сколько действует", "когда нужно продлевать", "когда продлевать",
+    "когда заканч", "когда истека", "заканчивается", "заканчиваются", "законч", "кончат", "кончится", "кончатся",
+    "истекает", "истеч", "до какого числа", "до какого срока", "действует до", "действуют до",
+    "срок", "срок действия", "срок годности", "годност", "действительн", "дата окончания", "дата истечения",
+    "сколько действует", "когда нужно продлевать", "когда продлевать",
     "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
-    "қашан жаңарту", "қанша уақыт жарамды", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
+    "қашан жаңарту", "қанша уақыт жарамды", "қашан бітеді", "бітетін", "аяқталатын", "жарамдылық мерзімі",
+    "мерзімі аяқтал", "мерзімі біткен", "куәліктің мерзімі", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
     "окончан", "действуют", "когда действ", "сколько осталось до окончан",
     "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
-    "when does", "when is", "when will", "when expires", "when does it expire",
-    "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "how long is", "expires"
+    "when does", "when is", "when will", "when expires", "when does it expire", "when does it end", "when will it end",
+    "expiration date", "expiry date", "validity period", "how long is", "how long does it last",
+    "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "expires"
   ]);
   if (insuranceRequested && (expiryRequested || hasAny(normalized, ["страховка когда", "insurance when", "сақтандыру қашан"]))) {
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "insurance" } };
@@ -302,10 +328,18 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "inspection" } };
   }
   if (licenseRequested && (expiryRequested || hasAny(normalized, [
-    "права когда", "водительские права когда", "права действуют", "driver s license when",
-    "driving license expiry", "driving licence expiry", "жүргізуші куәлігі қашан"
+    "права когда", "водительские права когда", "права действуют", "когда кончатся права",
+    "когда кончится водительское удостоверение", "срок годности прав", "срок годности водительского удостоверения",
+    "когда заканчиваются права", "до какого числа права", "driver s license when",
+    "driving license expiry", "driving licence expiry", "license expiration date", "when does my license end",
+    "жүргізуші куәлігі қашан", "куәліктің жарамдылық мерзімі", "жүргізуші куәлігінің мерзімі"
   ]))) {
     return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "license" } };
+  }
+
+  // An expiry question without a document subject is incomplete. Never guess which document the user means.
+  if (expiryRequested) {
+    return { intent: "document_expiry", status: "needs_clarification", confidence: 0.65, missing: ["document_type"] };
   }
 
   if (hasAny(normalized, [
@@ -367,19 +401,6 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     return Number.isSafeInteger(mileage) && mileage >= 0
       ? { intent: "update_mileage", status: "needs_confirmation", confidence: 0.85, data: { mileage } }
       : { intent: "update_mileage", status: "needs_clarification", confidence: 0.65, missing: ["mileage"] };
-  }
-
-  const oilChangeTopic = hasAny(normalized, [
-    "масл", "oil", "oil change", "oil replacement", "май", "май ауыстыру", "майды ауыстыр", "май алмастыр"
-  ]);
-  const oilChangeQuestion = hasAny(normalized, [
-    "сколько осталось", "сколько до", "осталось до", "когда менять", "когда следующ",
-    "через сколько", "когда нужно менять", "қанша км қал", "қанша уақыт қал",
-    "қашан ауыстыру", "келесі май ауыстыру", "how many", "how long until", "how much longer until",
-    "when should", "when do i", "when is the next", "until the next"
-  ]);
-  if (oilChangeTopic && oilChangeQuestion) {
-    return { intent: "oil_change_status", status: "ready", confidence: 0.9 };
   }
 
   const maintenanceRequested = hasAny(normalized, [
