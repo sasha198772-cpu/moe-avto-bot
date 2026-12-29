@@ -10,7 +10,7 @@ import {
 function dbStub() {
   return {
     prepare(sql) {
-      return { sql, bind(...values) { return { sql, values }; } };
+      return { sql, bind(...values) { return { sql, values, async first() { return { mileage: 320090 }; } }; } };
     },
     async batch() {
       return [{}, {}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
