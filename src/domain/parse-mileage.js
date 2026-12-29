@@ -1,7 +1,8 @@
 /**
  * Parse a vehicle mileage value using the formats accepted by the legacy Worker.
  *
- * Accepted examples: "12345", "12 345", "12.345", "320-046".
+ * Accepted examples include standard thousands grouping and speech-recognition
+ * splits such as "320 0 44" / "320.0.44" for the spoken value 320044.
  * Invalid values return NaN (the legacy caller relies on this contract).
  */
 export function parseMileage(value) {
