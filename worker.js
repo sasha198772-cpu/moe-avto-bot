@@ -269,12 +269,15 @@ var worker_default = {
         expense_totals: "expense_totals",
         expense_history: "expense_history",
         document_list: "document_list",
+        add_document: "add_document",
         reminder_list: "reminder_list",
         service_history: "service_history",
         switch_vehicle: "switch_vehicle",
         change_language: "language"
       };
-      if (voiceCommand?.status === "ready" && voiceActionByIntent[voiceCommand.intent]) {
+      if (voiceCommand?.status === "ready" && voiceCommand.intent === "document_expiry") {
+        text = "__voice_document_expiry__";
+      } else if (voiceCommand?.status === "ready" && voiceActionByIntent[voiceCommand.intent]) {
         text = canonicalByAction[voiceActionByIntent[voiceCommand.intent]];
       }
       diagnosticStage = "get_active_vehicle";
@@ -1132,6 +1135,46 @@ var worker_default = {
         await saveState("document_type", {});
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.";
         keyboard = documentTypeKeyboard;
+      } else if (text === "__voice_document_expiry__") {
+        await clearUserState(env.DB, userId);
+        const requestedType = voiceCommand?.data?.document_type;
+        const records = await listDocumentsForVehicle(env.DB, userId, activeVehicleId);
+        const matches = records.filter((item) => {
+          const type = String(item.document_type || "").toLocaleLowerCase();
+          return requestedType === "insurance"
+            ? /страх|осаго|insurance|policy|сақтандыру/u.test(type)
+            : /техосмотр|техническ|inspection|байқау|тексеру/u.test(type);
+        });
+        const typeLabel = requestedType === "insurance"
+          ? (locale === "kk" ? "Сақтандыру" : locale === "en" ? "Insurance" : "Страховка")
+          : (locale === "kk" ? "Техникалық байқау" : locale === "en" ? "Vehicle inspection" : "Техосмотр");
+        if (!matches.length) {
+          reply = locale === "kk"
+            ? "📭 " + typeLabel + " құжаты әлі қосылмаған. Құжатты алдымен «Құжат қосу» арқылы сақтаңыз."
+            : locale === "en"
+              ? "📭 No " + typeLabel.toLocaleLowerCase() + " document has been added yet. Save it first using “Add document”."
+              : "📭 Документ «" + typeLabel + "» ещё не добавлен. Сначала сохрани его через «Добавить документ».";
+        } else {
+          const item = matches[0];
+          if (!item.expiry_date) {
+            reply = locale === "kk"
+              ? "📅 " + typeLabel + ": аяқталу күні көрсетілмеген."
+              : locale === "en"
+                ? "📅 " + typeLabel + ": no expiry date is saved."
+                : "📅 " + typeLabel + ": дата окончания не указана.";
+          } else {
+            const parts = item.expiry_date.split("-");
+            const displayDate = parts[2] + "." + parts[1] + "." + parts[0];
+            const daysLeft = daysUntilISODate(item.expiry_date, getKazakhstanToday());
+            const status = daysLeft < 0
+              ? (locale === "kk" ? "🔴 Мерзімі өткен" : locale === "en" ? "🔴 Expired" : "🔴 Срок истёк")
+              : daysLeft <= 30
+                ? (locale === "kk" ? "🟡 Жақында аяқталады" : locale === "en" ? "🟡 Expiring soon" : "🟡 Скоро закончится")
+                : (locale === "kk" ? "🟢 Жарамды" : locale === "en" ? "🟢 Valid" : "🟢 Действует");
+            reply = "📄 " + typeLabel + "\\n📅 " + (locale === "kk" ? "Жарамды:" : locale === "en" ? "Valid until:" : "Действует до:") + " " + displayDate + "\\n" + status;
+          }
+        }
+        keyboard = documentsKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432") {
         await clearUserState(env.DB, userId);
         const records = await listDocumentsForVehicle(env.DB, userId, activeVehicleId);
