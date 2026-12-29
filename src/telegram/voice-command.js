@@ -215,7 +215,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   // Match intent rather than requiring one exact sentence; this stays deterministic
   // and never guesses a document expiry date.
   const addDocumentRequested = hasAny(normalized, [
-    "добавь документ", "добавить документ", "сохрани документ", "запиши документ",
+    "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "add a document", "save a document",
     "құжат қос", "құжатты қос", "құжатты сақта", "құжат енгіз",
     "add document", "save document", "store a document"
   ]);
@@ -232,10 +232,10 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   ]);
   const expiryRequested = hasAny(normalized, [
     "когда заканч", "когда истека", "заканчивается", "истекает", "до какого числа", "до какого срока",
-    "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
+    "срок", "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
     "дата окончания", "сколько действует", "когда нужно продлевать", "когда продлевать",
     "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
-    "қашан жаңарту", "қанша уақыт жарамды", "сақтандыру мерзімі", "техникалық байқау мерзімі",
+    "қашан жаңарту", "қанша уақыт жарамды", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
     "when does", "when is", "when will", "when expires", "when does it expire",
     "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "how long is", "expires"
   ]);
@@ -248,7 +248,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
 
   if (hasAny(normalized, [
     "список документов", "покажи документы", "документы", "мои документы",
-    "покажи все документы", "какие документы", "документы автомобиля",
+    "покажи все документы", "покажи мне все документы", "покажи мне документы", "все документы", "какие документы", "документы автомобиля",
     "құжаттар", "құжаттарды көрсет", "құжаттарымды көрсет", "барлық құжаттар",
     "document list", "show documents", "my documents", "list my documents",
     "show all documents", "vehicle documents"
