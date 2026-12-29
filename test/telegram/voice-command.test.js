@@ -191,3 +191,25 @@ test("recognizes explicit voice correction dictionary management commands", () =
   assert.deepEqual(parseVoiceCommand("Запомни исправление бен на бензин").data, { from_word: "бен", to_word: "бензин" });
   assert.deepEqual(parseVoiceCommand("Удали правило 4").data, { id: 4 });
 });
+
+
+test("parses maintenance cost when an amount is followed by a tenge currency word", () => {
+  for (const phrase of [
+    "Сегодня я заменил масло за восемь тысяч тенге",
+    "Сегодня заменил масло за 8000 тенге",
+    "Сегодня заменил масло восемь тысяч тенге",
+    "Бүгін май ауыстырдым сегіз мың теңге"
+  ]) {
+    const result = parseVoiceCommand(phrase, "ru", "2026-12-29");
+    assert.equal(result.intent, "add_maintenance", phrase);
+    assert.equal(result.status, "needs_confirmation", phrase);
+    assert.equal(result.data.cost, 8000, phrase);
+    assert.equal(result.data.service_name, "Замена масла", phrase);
+  }
+});
+
+test("does not invent a maintenance cost when no currency or price is stated", () => {
+  const result = parseVoiceCommand("Сегодня заменил масло", "ru", "2026-12-29");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.data.cost, undefined);
+});
