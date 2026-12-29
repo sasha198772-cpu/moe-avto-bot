@@ -213,10 +213,10 @@ test("reminder voice request does not create a reminder without details", () => 
   assert.equal(result.status, "not_implemented");
 });
 
-test("document voice request does not create a document without details", () => {
+test("document voice request starts the existing document creation flow", () => {
   const result = parseVoiceCommand("Добавь документ");
   assert.equal(result.intent, "add_document");
-  assert.equal(result.status, "not_implemented");
+  assert.equal(result.status, "ready");
 });
 
 test("recognizes explicit target language changes without a confirmation step", () => {
