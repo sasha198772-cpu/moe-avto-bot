@@ -308,6 +308,7 @@ test("recognizes read-only oil-change status questions without creating maintena
     ["When should I change the oil?", "en"],
     ["When is my oil change?", "en"],
     ["When's the next oil change?", "en"],
+    ["When s the next oil change?", "en"],
     ["When do I need to change the oil?", "en"],
     ["When is it time for an oil change?", "en"]
   ];
