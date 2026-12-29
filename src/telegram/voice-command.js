@@ -267,10 +267,9 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "құжат қос", "құжатты қос", "құжатты сақта", "құжат енгіз",
     "add document", "save document", "store a document"
   ]);
-  const addVerb = hasAny(normalized, [
-    "добавь", "добавить", "запиши", "сохрани", "внеси", "оформи",
-    "қос", "сақта", "енгіз", "тірке", "add", "save", "register"
-  ]);
+  // Match command verbs as complete words: "сақтандыру" (insurance) must
+  // never be mistaken for "сақта" (save).
+  const addVerb = /(?:^|\s)(?:добавь|добавить|запиши|сохрани|внеси|оформи|қос|қосып|қосу|сақта|сақтап|сақтау|енгіз|енгізіп|енгізу|тірке|тіркеп|тіркеу|add|save|register)(?=$|\s)/u.test(normalized);
   const addDocumentRequested = explicitAddDocumentRequested || (addVerb && (insuranceRequested || inspectionRequested));
   if (addDocumentRequested) {
     const documentType = insuranceRequested ? "insurance" : inspectionRequested ? "inspection" : null;
