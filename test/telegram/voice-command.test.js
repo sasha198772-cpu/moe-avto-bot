@@ -88,6 +88,30 @@ test("recognizes flexible multilingual document expiry requests", () => {
   }
 });
 
+test("parses insurance and inspection additions with spoken month names and ISO dates", () => {
+  const cases = [
+    ["Добавь в документы страховку, которая кончится 27 апреля 2027 года.", "ru", "insurance", "2027-04-27"],
+    ["Добавь тихосмотр, который кончится 5 апреля 2027 года.", "ru", "inspection", "2027-04-05"],
+    ["Добавь техосмотр до 05.04.2027", "ru", "inspection", "2027-04-05"],
+    ["Сақтандыруды 23 сәуір 2027 дейін қос", "kk", "insurance", "2027-04-23"],
+    ["Add insurance ending 23 April 2027", "en", "insurance", "2027-04-23"],
+    ["Add inspection until 5 May 2027", "en", "inspection", "2027-05-05"]
+  ];
+  for (const [phrase, locale, type, date] of cases) {
+    const result = parseVoiceCommand(phrase, locale);
+    assert.equal(result.intent, "add_document", phrase);
+    assert.equal(result.status, "ready", phrase);
+    assert.equal(result.data.document_type, type, phrase);
+    assert.equal(result.data.expiry_date, date, phrase);
+  }
+});
+
+test("does not parse an impossible spoken document expiry date", () => {
+  const result = parseVoiceCommand("Добавь страховку до 31 февраля 2027 года", "ru");
+  assert.equal(result.intent, "add_document");
+  assert.equal(result.data, undefined);
+});
+
 test("recognizes add-document commands in Russian, Kazakh and English", () => {
   for (const [phrase, locale] of [
     ["Добавь документ", "ru"],

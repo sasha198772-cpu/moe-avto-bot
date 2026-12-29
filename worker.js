@@ -252,7 +252,7 @@ var worker_default = {
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
       const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
-      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState), getKazakhstanToday(), voiceCorrectionRules);
+      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
       if (voiceCommand?.status === "ready" && voiceCommand.intent === "set_language") {
         const targetLanguage = voiceCommand.data?.language;
         if (["kk", "ru", "en"].includes(targetLanguage)) {
@@ -277,6 +277,9 @@ var worker_default = {
       };
       if (voiceCommand?.status === "ready" && voiceCommand.intent === "document_expiry") {
         text = "__voice_document_expiry__";
+      } else if (voiceCommand?.status === "ready" && voiceCommand.intent === "add_document" &&
+        voiceCommand.data?.document_type && voiceCommand.data?.expiry_date) {
+        text = "__voice_add_document__";
       } else if (voiceCommand?.status === "ready" && voiceActionByIntent[voiceCommand.intent]) {
         text = canonicalByAction[voiceActionByIntent[voiceCommand.intent]];
       }
@@ -1135,6 +1138,22 @@ var worker_default = {
         await saveState("document_type", {});
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.";
         keyboard = documentTypeKeyboard;
+      } else if (text === "__voice_add_document__") {
+        if (!activeVehicleId) {
+          reply = locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.";
+          keyboard = vehiclesKeyboard;
+        } else {
+          const documentType = voiceCommand.data.document_type === "insurance" ? canonicalByAction.insurance : canonicalByAction.inspection;
+          const expiryDate = voiceCommand.data.expiry_date;
+          const displayDate = expiryDate.split("-").reverse().join(".");
+          await saveState("voice_document_confirm", { document_type: documentType, expiry_date: expiryDate });
+          reply = locale === "kk"
+            ? "📄 Құжатты сақтауды растайсыз ба?\n\nҚұжат: " + documentType + "\nАяқталу күні: " + displayDate + "\n\nСақтау үшін «Иә», бас тарту үшін «Жоқ» деп жауап беріңіз."
+            : locale === "en"
+              ? "📄 Confirm saving this document?\n\nDocument: " + documentType + "\nExpiry date: " + displayDate + "\n\nReply “Yes” to save or “No” to cancel."
+              : "📄 Подтверди сохранение документа.\n\nДокумент: " + documentType + "\nДата окончания: " + displayDate + "\n\nОтветь «Да», чтобы сохранить, или «Нет», чтобы отменить.";
+          keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
+        }
       } else if (text === "__voice_document_expiry__") {
         await clearUserState(env.DB, userId);
         const requestedType = voiceCommand?.data?.document_type;
@@ -1219,7 +1238,36 @@ var worker_default = {
         const state = message.voice ? voiceConversationState : await getUserState(env.DB, userId);
         if (state) {
           const data = JSON.parse(state.data || "{}");
-          if (state.step === "voice_correction_offer") {
+          if (state.step === "voice_document_confirm") {
+            const answer = text.trim().toLocaleLowerCase();
+            if (["да", "yes", "иә", "ия"].includes(answer)) {
+              await createDocumentForUser(env.DB, userId, activeVehicleId, {
+                document_type: data.document_type,
+                expiry_date: data.expiry_date,
+                notes: ""
+              }, updateId);
+              await clearUserState(env.DB, userId);
+              const displayDate = data.expiry_date.split("-").reverse().join(".");
+              reply = locale === "kk"
+                ? "✅ Құжат сақталды!\n\nҚұжат: " + data.document_type + "\nЖарамдылық мерзімі: " + displayDate
+                : locale === "en"
+                  ? "✅ Document saved!\n\nDocument: " + data.document_type + "\nExpiry date: " + displayDate
+                  : "✅ Документ сохранён!\n\nДокумент: " + data.document_type + "\nСрок действия: " + displayDate;
+              keyboard = documentsKeyboard;
+            } else if (["нет", "no", "жоқ", "отмена", "cancel", "/cancel"].includes(answer)) {
+              await clearUserState(env.DB, userId);
+              reply = locale === "kk" ? "Әрекет тоқтатылды. Құжат сақталған жоқ." : locale === "en" ? "Cancelled. The document was not saved." : "Отменил. Документ не сохранён.";
+              keyboard = documentsKeyboard;
+            } else {
+              const displayDate = data.expiry_date.split("-").reverse().join(".");
+              reply = locale === "kk"
+                ? "Құжат: " + data.document_type + "\nАяқталу күні: " + displayDate + "\nСақтау үшін «Иә», бас тарту үшін «Жоқ» деп жауап беріңіз."
+                : locale === "en"
+                  ? "Document: " + data.document_type + "\nExpiry date: " + displayDate + "\nReply “Yes” to save or “No” to cancel."
+                  : "Документ: " + data.document_type + "\nДата окончания: " + displayDate + "\nОтветь «Да» для сохранения или «Нет» для отмены.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
+            }
+          } else if (state.step === "voice_correction_offer") {
             const correctionOffer = await handleVoiceCorrectionOffer({
               db: env.DB,
               telegramId: userId,
