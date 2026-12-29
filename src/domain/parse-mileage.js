@@ -9,9 +9,9 @@ export function parseMileage(value) {
   const input = String(value ?? "").trim();
   const valid =
     /^\d+$/.test(input) ||
-    /^\d{1,3}(?:\s\d{1,3})+$/.test(input) ||
-    /^\d{1,3}(?:\.\d{1,3})+$/.test(input) ||
-    /^\d{1,3}(?:-\d{1,3})+$/.test(input);
+    /^\d{1,3}(?:\s\d{3})+$/.test(input) ||
+    /^\d{1,3}(?:\.\d{3})+$/.test(input) ||
+    /^\d{1,3}(?:-\d{3})+$/.test(input);
 
   if (!valid) return NaN;
 
