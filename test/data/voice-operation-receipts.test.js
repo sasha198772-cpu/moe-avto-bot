@@ -5,7 +5,9 @@ import {
   markVoiceInputAccepted,
   releaseVoiceInputReceipt,
   createVoiceExpenseOnce,
-  updateVoiceMileageOnce
+  updateVoiceMileageOnce,
+  incrementVoiceMileageOnce,
+  createVoiceMaintenanceOnce
 } from "../../src/data/voice-operation-receipts.js";
 
 function mockBatchDb(results = []) {
@@ -110,4 +112,31 @@ test("expired voice operation identifiers are physically removed after 30 days",
   const { cleanupExpiredVoiceOperationReceipts } = await import("../../src/data/voice-operation-receipts.js");
   await cleanupExpiredVoiceOperationReceipts(db);
   assert.match(captured, /DELETE FROM voice_operation_receipts WHERE created_at < datetime\('now', '-30 days'\)/);
+});
+
+test("voice trip distance is added once to the current mileage", async () => {
+  const db = mockBatchDb([{}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }]);
+  db.prepare = function(sql) {
+    const call = { sql };
+    this.calls.push(call);
+    return { sql, bind(...values) { call.values = values; return { sql, values, async first() { return { mileage: 320090 }; }, run: async () => ({ success: true }) }; } };
+  };
+  const result = await incrementVoiceMileageOnce(db, "123", 7, 350, "voice-trip-1");
+  assert.equal(result.applied, true);
+  assert.equal(result.mileage, 320090);
+  const batch = db.calls.find(call => call.batch).batch;
+  assert.match(batch[3].sql, /SET mileage = CAST\(COALESCE\(mileage, 0\) AS INTEGER\) \+ \?/);
+  assert.deepEqual(batch[3].values, [350, 7, "123", "123", "voice-trip-1"]);
+});
+
+test("voice maintenance is inserted once and can store a null cost", async () => {
+  const db = mockBatchDb([{}, {}, {}, { meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }]);
+  const result = await createVoiceMaintenanceOnce(db, "123", 7, {
+    service_name: "Замена масла", service_date: "29.12.2026", mileage: 319740, cost: null, notes: "", interval_km: 8000
+  }, "voice-maintenance-1", 902);
+  assert.equal(result.applied, true);
+  const batch = db.calls.find(call => call.batch).batch;
+  assert.match(batch[3].sql, /INSERT OR IGNORE INTO maintenance/);
+  assert.equal(batch[3].values[5], null);
+  assert.match(batch[4].sql, /UPDATE vehicles SET oil_change_mileage/);
 });

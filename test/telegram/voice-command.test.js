@@ -29,21 +29,22 @@ test("parses mileage as a confirmation proposal", () => {
 test("does not misread an incremental distance command as an absolute odometer value", () => {
   const result = parseVoiceCommand("Прибавь к пробегу ещё 500 км");
   assert.equal(result.intent, "increment_mileage");
-  assert.equal(result.status, "unsupported_mileage_mode");
-  assert.equal(result.data, undefined);
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.distance_km, 500);
 });
 
 test("does not treat a spoken trip distance as a new odometer reading", () => {
   const result = parseVoiceCommand("Вчера проехал 300 км");
   assert.equal(result.intent, "increment_mileage");
-  assert.equal(result.status, "unsupported_mileage_mode");
-  assert.equal(parseVoiceCommand("Добавь 500 к пробегу").status, "unsupported_mileage_mode");
-  assert.equal(parseVoiceCommand("Add 500 km to the odometer").status, "unsupported_mileage_mode");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.distance_km, 300);
+  assert.equal(parseVoiceCommand("Добавь 500 к пробегу").data.distance_km, 500);
+  assert.equal(parseVoiceCommand("Add 500 km to the odometer").data.distance_km, 500);
 });
 
 test("guards incremental mileage phrasing in English and Kazakh too", () => {
-  assert.equal(parseVoiceCommand("I drove 200 km").status, "unsupported_mileage_mode");
-  assert.equal(parseVoiceCommand("Тағы 500 шақырым жүрдім").status, "unsupported_mileage_mode");
+  assert.equal(parseVoiceCommand("I drove 200 km").data.distance_km, 200);
+  assert.equal(parseVoiceCommand("Тағы 500 шақырым жүрдім").data.distance_km, 500);
 });
 
 test("does not accept voice vehicle registration", () => {
@@ -133,11 +134,11 @@ test("parses Kazakh spoken mileage", () => {
 });
 
 test("maintenance voice request is only a clarification proposal", () => {
-  const result = parseVoiceCommand("Запиши замену масла");
+  const result = parseVoiceCommand("Запиши замену масла", "ru", "2026-12-29");
   assert.equal(result.intent, "add_maintenance");
-  assert.equal(result.status, "not_implemented");
-  assert.equal(result.missing, undefined);
-  assert.equal(result.data.service_name, "Запиши замену масла");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.service_name, "Замена масла");
+  assert.equal(result.data.service_date, "29.12.2026");
 });
 
 test("reminder voice request does not create a reminder without details", () => {
@@ -177,4 +178,23 @@ test("recognizes explicit voice correction dictionary management commands", () =
   assert.equal(parseVoiceCommand("Покажи словарь исправлений").intent, "list_voice_corrections");
   assert.deepEqual(parseVoiceCommand("Запомни исправление бен на бензин").data, { from_word: "бен", to_word: "бензин" });
   assert.deepEqual(parseVoiceCommand("Удали правило 4").data, { id: 4 });
+});
+
+test("maintenance voice request proposes a record without inventing a cost", () => {
+  const result = parseVoiceCommand("Запиши замену масла", "ru", "2026-12-29");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.service_name, "Замена масла");
+  assert.equal(result.data.service_date, "29.12.2026");
+  assert.equal(result.data.cost, undefined);
+});
+
+test("oil maintenance voice request parses optional cost and next interval", () => {
+  const result = parseVoiceCommand("Сегодня заменил масло. Через 8000 километров заменить. Цена восемь тысяч тенге", "ru", "2026-12-29");
+  assert.equal(result.intent, "add_maintenance");
+  assert.equal(result.status, "needs_confirmation");
+  assert.equal(result.data.service_name, "Замена масла");
+  assert.equal(result.data.service_date, "29.12.2026");
+  assert.equal(result.data.interval_km, 8000);
+  assert.equal(result.data.cost, 8000);
 });

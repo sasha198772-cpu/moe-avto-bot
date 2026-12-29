@@ -92,3 +92,51 @@ export async function cleanupExpiredVoiceOperationReceipts(db) {
     "DELETE FROM voice_operation_receipts WHERE created_at < datetime('now', '-30 days')"
   ).run();
 }
+
+/** Atomically add a trip distance once, using the database's current odometer value. */
+export async function incrementVoiceMileageOnce(db, telegramId, vehicleId, distanceKm, operationKey) {
+  const results = await db.batch([
+    db.prepare("DELETE FROM voice_operation_receipts WHERE created_at < datetime('now', '-30 days')"),
+    db.prepare("INSERT OR IGNORE INTO voice_operation_receipts (telegram_id, operation_key, operation_type, vehicle_id, status) VALUES (?, ?, 'mileage', ?, 'pending')")
+      .bind(String(telegramId), String(operationKey), Number(vehicleId)),
+    db.prepare("UPDATE voice_operation_receipts SET operation_type = 'mileage', vehicle_id = ?, status = 'pending' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'input' AND status = 'applied'")
+      .bind(Number(vehicleId), String(telegramId), String(operationKey)),
+    db.prepare("UPDATE vehicles SET mileage = CAST(COALESCE(mileage, 0) AS INTEGER) + ? WHERE id = ? AND telegram_id = ? AND EXISTS (SELECT 1 FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending')")
+      .bind(Number(distanceKm), Number(vehicleId), String(telegramId), String(telegramId), String(operationKey)),
+    db.prepare("UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending' AND EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ?)")
+      .bind(String(telegramId), String(operationKey), Number(vehicleId), String(telegramId))
+  ]);
+  if (Number(results?.[4]?.meta?.changes || 0) === 1) {
+    const row = await db.prepare("SELECT mileage FROM vehicles WHERE id = ? AND telegram_id = ?")
+      .bind(Number(vehicleId), String(telegramId)).first();
+    return { applied: true, mileage: Number(row?.mileage) };
+  }
+  const receipt = await db.prepare("SELECT status FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ?")
+    .bind(String(telegramId), String(operationKey)).first();
+  if (receipt?.status === "applied") return { applied: false, reason: "already_applied" };
+  const vehicle = await db.prepare("SELECT mileage FROM vehicles WHERE id = ? AND telegram_id = ?")
+    .bind(Number(vehicleId), String(telegramId)).first();
+  return vehicle ? { applied: false, reason: "not_applied" } : { applied: false, reason: "vehicle_not_found" };
+}
+
+/** Save a maintenance event and optional oil-change settings as one idempotent write. */
+export async function createVoiceMaintenanceOnce(db, telegramId, vehicleId, record, operationKey, updateId) {
+  const results = await db.batch([
+    db.prepare("DELETE FROM voice_operation_receipts WHERE created_at < datetime('now', '-30 days')"),
+    db.prepare("INSERT OR IGNORE INTO voice_operation_receipts (telegram_id, operation_key, operation_type, vehicle_id, status) VALUES (?, ?, 'expense', ?, 'pending')")
+      .bind(String(telegramId), String(operationKey), Number(vehicleId)),
+    db.prepare("UPDATE voice_operation_receipts SET operation_type = 'expense', vehicle_id = ?, status = 'pending' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'input' AND status = 'applied'")
+      .bind(Number(vehicleId), String(telegramId), String(operationKey)),
+    db.prepare("INSERT OR IGNORE INTO maintenance (telegram_id, vehicle_id, service_name, service_date, mileage, cost, notes, telegram_update_id) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'expense' AND status = 'pending') AND EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ?)")
+      .bind(String(telegramId), Number(vehicleId), record.service_name, record.service_date, Number(record.mileage), record.cost ?? null, record.notes || "", Number(updateId), String(telegramId), String(operationKey), Number(vehicleId), String(telegramId)),
+    ...(record.interval_km ? [db.prepare("UPDATE vehicles SET oil_change_mileage = ?, oil_change_interval_km = ?, oil_change_notified = 0 WHERE id = ? AND telegram_id = ? AND EXISTS (SELECT 1 FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'expense' AND status = 'pending') AND EXISTS (SELECT 1 FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? AND telegram_update_id = ?)")
+      .bind(Number(record.mileage), Number(record.interval_km), Number(vehicleId), String(telegramId), String(telegramId), String(operationKey), String(telegramId), Number(vehicleId), Number(updateId))] : []),
+    db.prepare("UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'expense' AND status = 'pending' AND EXISTS (SELECT 1 FROM maintenance WHERE telegram_id = ? AND vehicle_id = ? AND telegram_update_id = ?)")
+      .bind(String(telegramId), String(operationKey), String(telegramId), Number(vehicleId), Number(updateId))
+  ]);
+  const finalIndex = results.length - 1;
+  if (Number(results?.[finalIndex]?.meta?.changes || 0) === 1) return { applied: true };
+  const receipt = await db.prepare("SELECT status FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ?")
+    .bind(String(telegramId), String(operationKey)).first();
+  return { applied: false, reason: receipt?.status === "applied" ? "already_applied" : "not_applied" };
+}
