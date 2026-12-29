@@ -72,6 +72,21 @@ test("rejects an empty transcription", async () => {
   );
 });
 
+test("converts Workers AI outages into a safe retryable voice-input error", async () => {
+  const { fetchImplementation } = createFetchMock();
+  await assert.rejects(
+    transcribeTelegramVoice({
+      botToken: "test-token",
+      voice: { file_id: "voice-id", duration: 5, file_size: 4 },
+      ai: { run: async () => { throw new Error("Workers AI temporarily unavailable"); } },
+      fetchImplementation
+    }),
+    (error) => error instanceof VoiceInputError &&
+      error.code === "TRANSCRIPTION_FAILED" &&
+      !error.message.includes("temporarily unavailable")
+  );
+});
+
 test("sanitizes Telegram download errors without exposing the bot token", async () => {
   await assert.rejects(
     transcribeTelegramVoice({
