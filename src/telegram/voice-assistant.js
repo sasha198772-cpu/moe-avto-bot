@@ -762,6 +762,16 @@ export async function buildVoiceAssistantResponse({
       document_type: locale === "kk" ? "құжат түрін" : locale === "en" ? "the document type" : "тип документа",
       expiry_date: locale === "kk" ? "аяқталу күнін" : locale === "en" ? "the expiry date" : "дату окончания"
     };
+    if ((command.missing || []).includes("document_type")) {
+      return {
+        reply: locale === "kk"
+          ? "Қай құжаттың мерзімін сұрап тұрғаныңызды нақтылаңыз: жүргізуші куәлігі, сақтандыру немесе техникалық байқау. Сұрауды толық қайталаңыз."
+          : locale === "en"
+            ? "Which document do you mean: your driver's license, insurance, or vehicle inspection? Please repeat the full request."
+            : "Уточни, пожалуйста, какой документ заканчивается: водительские права, страховка или техосмотр. Повтори запрос полностью.",
+        keyboard: keyboards.main
+      };
+    }
     const missing = (command.missing || []).map((key) => prompts[key] || key);
     return {
       reply: locale === "kk"
