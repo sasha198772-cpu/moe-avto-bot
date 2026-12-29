@@ -18,7 +18,9 @@ import {
   markVoiceInputAcceptedForUser,
   releaseVoiceInputReceiptForUser,
   createVoiceExpenseOnceForUser,
-  updateVoiceMileageOnceForUser
+  updateVoiceMileageOnceForUser,
+  incrementVoiceMileageOnceForUser,
+  createVoiceMaintenanceOnceForUser
 } from "../application/voice-operation-service.js";
 import {
   acquireVoiceProcessingLock,
@@ -26,7 +28,7 @@ import {
 } from "../data/voice-processing-locks.js";
 import { getUserState, clearUserState } from "./conversation-state.js";
 import { getKazakhstanToday } from "../domain/dates.js";
-import { getOilChangeSettings, markOilChangeNotified } from "../application/vehicle-service.js";
+import { getOilChangeSettings, markOilChangeNotified, getVehicleMileageDetailsForUser } from "../application/vehicle-service.js";
 import { requestTelegramApi } from "./api.js";
 import { consumeVoiceRequestLimit } from "../data/voice-request-limits.js";
 
@@ -333,6 +335,14 @@ export async function updateVoiceAssistantMileage(db, telegramId, vehicleId, mil
   return updateVoiceMileageOnceForUser(db, telegramId, vehicleId, mileage, operationKey);
 }
 
+export async function incrementVoiceAssistantMileage(db, telegramId, vehicleId, distanceKm, operationKey) {
+  return incrementVoiceMileageOnceForUser(db, telegramId, vehicleId, distanceKm, operationKey);
+}
+
+export async function createVoiceAssistantMaintenance(db, telegramId, vehicleId, record, operationKey, updateId) {
+  return createVoiceMaintenanceOnceForUser(db, telegramId, vehicleId, record, operationKey, updateId);
+}
+
 
 /**
  * Applies the existing three-minute voice confirmation card. All vehicle data
@@ -352,6 +362,9 @@ export async function handleVoiceAssistantConfirmation({
   keyboards,
   createExpense = createVoiceAssistantExpense,
   updateMileage = updateVoiceAssistantMileage,
+  incrementMileage = incrementVoiceAssistantMileage,
+  createMaintenance = createVoiceAssistantMaintenance,
+  getVehicleMileage = getVehicleMileageDetailsForUser,
   getToday = getKazakhstanToday,
   getOilSettings = getOilChangeSettings,
   markOilNotified = markOilChangeNotified,
@@ -436,6 +449,40 @@ export async function handleVoiceAssistantConfirmation({
     };
   }
 
+  if (data.intent === "increment_mileage") {
+    const distanceKm = Number(data.data?.distance_km);
+    if (!Number.isSafeInteger(distanceKm) || distanceKm <= 0) {
+      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
+      await clearUserState(db, telegramId);
+      return { reply: locale === "kk" ? "Жол қашықтығын тексеру мүмкін болмады. Деректер өзгертілмеді." : locale === "en" ? "I couldn't validate the trip distance. Nothing was changed." : "Не удалось проверить расстояние поездки. Данные не изменены.", keyboard: keyboards.main };
+    }
+    const operationKey = data.operation_key || ("telegram-update-" + updateId);
+    const writeResult = await incrementMileage(db, telegramId, vehicleId, distanceKm, operationKey);
+    await clearUserState(db, telegramId);
+    if (!writeResult.applied) {
+      return { reply: locale === "kk" ? "Бұл дауыс командасы бұрын орындалған немесе көлік табылмады. Қайталама өзгеріс жасалмады." : locale === "en" ? "This voice command was already applied or the vehicle was not found. No duplicate mileage update was made." : "Эта голосовая команда уже выполнена или автомобиль не найден. Повторное изменение пробега не выполнялось.", keyboard: keyboards.main };
+    }
+    const mileage = Number(writeResult.mileage);
+    const oil = await getOilSettings(db, vehicleId, telegramId);
+    if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
+      const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
+      if (mileage >= nextOilMileage - 500 && Number(oil.oil_change_notified) === 0) {
+        const notice = (locale === "kk" ? "🛢️ Май ауыстыру уақыты жақындады!" : locale === "en" ? "🛢️ Oil change is coming up!" : "🛢️ Скоро замена масла!") +
+          "\n\n" + (locale === "kk" ? "Ағымдағы жүріс: " : locale === "en" ? "Current mileage: " : "Текущий пробег: ") + mileage.toLocaleString("ru-RU") + " км\n" +
+          (locale === "kk" ? "Келесі ауыстыру: " : locale === "en" ? "Next change: " : "Следующая замена: ") + nextOilMileage.toLocaleString("ru-RU") + " км.\n" +
+          (locale === "kk" ? "Май ауыстыруды жоспарлаңыз." : locale === "en" ? "Please plan the oil change." : "Пора запланировать замену масла.");
+        try {
+          const sent = await sendMessage({ chat_id: chatId, text: notice });
+          const sentResult = await sent.json();
+          if (sent.ok && sentResult.ok) await markOilNotified(db, vehicleId, telegramId);
+        } catch (notificationError) {
+          console.warn("Не удалось отправить уведомление о замене масла:", notificationError instanceof Error ? notificationError.name : "unknown error");
+        }
+      }
+    }
+    return { reply: locale === "kk" ? "✅ " + distanceKm.toLocaleString("ru-RU") + " км қосылды. Жаңа жүріс: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Added " + distanceKm.toLocaleString("en-US") + " km. New mileage: " + mileage.toLocaleString("en-US") + " km." : "✅ Добавил " + distanceKm.toLocaleString("ru-RU") + " км. Новый пробег: " + mileage.toLocaleString("ru-RU") + " км.", keyboard: keyboards.main };
+  }
+
   if (data.intent === "update_mileage") {
     const mileage = Number(data.data?.mileage);
     if (!Number.isSafeInteger(mileage) || mileage < 0) {
@@ -485,6 +532,32 @@ export async function handleVoiceAssistantConfirmation({
     return { reply, keyboard: keyboards.main };
   }
 
+  if (data.intent === "add_maintenance") {
+    const vehicle = await getVehicleMileage(db, vehicleId, telegramId);
+    const currentMileage = Number(vehicle?.mileage);
+    if (!vehicle || !Number.isSafeInteger(currentMileage) || currentMileage < 0) {
+      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
+      await clearUserState(db, telegramId);
+      return { reply: locale === "kk" ? "Көліктің ағымдағы жүрісін оқу мүмкін болмады. Қызмет жазбасы сақталған жоқ." : locale === "en" ? "I couldn't read the vehicle's current mileage. The maintenance record was not saved." : "Не удалось прочитать текущий пробег автомобиля. Запись обслуживания не сохранена.", keyboard: keyboards.main };
+    }
+    const record = {
+      service_name: String(data.data?.service_name || "Обслуживание"),
+      service_date: data.data?.service_date || getToday().split("-").reverse().join("."),
+      mileage: currentMileage,
+      cost: data.data?.cost ?? null,
+      notes: "",
+      ...(data.data?.interval_km ? { interval_km: Number(data.data.interval_km) } : {})
+    };
+    const operationKey = data.operation_key || ("telegram-update-" + updateId);
+    const writeResult = await createMaintenance(db, telegramId, vehicleId, record, operationKey, updateId);
+    await clearUserState(db, telegramId);
+    if (!writeResult.applied) {
+      return { reply: locale === "kk" ? "Бұл дауыс командасы бұрын орындалған немесе сақталмады. Қайталама жазба жасалған жоқ." : locale === "en" ? "This voice command was already applied or could not be saved. No duplicate record was created." : "Эта голосовая команда уже выполнялась или не сохранилась. Повторная запись не создана.", keyboard: keyboards.main };
+    }
+    const costText = record.cost === null ? "" : (locale === "kk" ? "\nҚұны: " : locale === "en" ? "\nCost: " : "\nСтоимость: ") + Number(record.cost).toLocaleString("ru-RU") + " тг";
+    const intervalText = record.interval_km ? (locale === "kk" ? "\nКелесі ауыстыру: " : locale === "en" ? "\nNext oil change: " : "\nСледующая замена масла: ") + (currentMileage + record.interval_km).toLocaleString("ru-RU") + " км." : "";
+    return { reply: locale === "kk" ? "✅ Қызмет жазылды: " + record.service_name + "\nЖүріс: " + currentMileage.toLocaleString("ru-RU") + " км" + costText + intervalText : locale === "en" ? "✅ Maintenance saved: " + record.service_name + "\nMileage: " + currentMileage.toLocaleString("en-US") + " km" + costText + intervalText : "✅ Обслуживание записано: " + record.service_name + "\nПробег: " + currentMileage.toLocaleString("ru-RU") + " км" + costText + intervalText, keyboard: keyboards.main };
+  }
   await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
   await clearUserState(db, telegramId);
   return {
@@ -655,6 +728,15 @@ export async function buildVoiceAssistantResponse({
         keyboard: keyboards.confirmation
       };
     }
+    if (command.intent === "increment_mileage") {
+      const distance = Number(command.data.distance_km).toLocaleString(locale === "en" ? "en-US" : "ru-RU");
+      return { reply: locale === "kk" ? distance + " км қосайын ба? Растау үшін «Иә», бас тарту үшін «Жоқ»." : locale === "en" ? "Should I add " + distance + " km to the current mileage? Reply “Yes” to confirm or “No” to cancel." : "Добавить " + distance + " км к текущему пробегу? Ответь «Да» для подтверждения или «Нет» для отмены.", keyboard: keyboards.confirmation };
+    }
+    if (command.intent === "add_maintenance") {
+      const costText = command.data.cost === undefined ? (locale === "kk" ? "көрсетілмеген" : locale === "en" ? "not specified" : "не указана") : Number(command.data.cost).toLocaleString("ru-RU") + " тг";
+      const intervalText = command.data.interval_km ? (locale === "kk" ? "\nАралық: " : locale === "en" ? "\nInterval: " : "\nИнтервал: ") + Number(command.data.interval_km).toLocaleString("ru-RU") + " км" : "";
+      return { reply: locale === "kk" ? "Қызметті жазайын ба?\n\n" + command.data.service_name + "\nҚұны: " + costText + intervalText + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ»." : locale === "en" ? "Save this maintenance record?\n\n" + command.data.service_name + "\nCost: " + costText + intervalText + "\n\nReply “Yes” to confirm or “No” to cancel." : "Записать обслуживание?\n\n" + command.data.service_name + "\nСтоимость: " + costText + intervalText + "\n\nОтветь «Да» для сохранения или «Нет» для отмены.", keyboard: keyboards.confirmation };
+    }
     return {
       reply: locale === "kk"
         ? "Ағымдағы жүрісті " + Number(command.data.mileage).toLocaleString("ru-RU") + " км етіп өзгертейін бе? Растау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
@@ -670,6 +752,8 @@ export async function buildVoiceAssistantResponse({
       amount: locale === "kk" ? "сомасын" : locale === "en" ? "the amount" : "сумму",
       category: locale === "kk" ? "санатын" : locale === "en" ? "the category" : "категорию",
       mileage: locale === "kk" ? "жүрісті" : locale === "en" ? "the mileage" : "пробег",
+      distance_km: locale === "kk" ? "жол қашықтығын" : locale === "en" ? "the trip distance" : "расстояние поездки",
+      interval_km: locale === "kk" ? "ауыстыру аралығын (км)" : locale === "en" ? "the interval in kilometres" : "интервал замены в километрах",
       service_date: locale === "kk" ? "қызмет күнін" : locale === "en" ? "the service date" : "дату обслуживания",
       cost: locale === "kk" ? "құнын" : locale === "en" ? "the cost" : "стоимость",
       title: locale === "kk" ? "атауын" : locale === "en" ? "a title" : "название",
