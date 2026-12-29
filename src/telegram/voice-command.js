@@ -269,7 +269,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   const maintenanceRequested = hasAny(normalized, [
     "обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло",
     "поменял масло", "масло поменял", "поменял фильтр", "заменил фильтр", "техобслуживание",
-    "maintenance", "service", "oil change", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
+    "maintenance", "service", "oil change", "changed the oil", "change the oil", "replaced the oil", "oil replacement", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
   if (maintenanceRequested) {
     const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
