@@ -265,7 +265,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   const licenseRequested = hasAny(normalized, [
     "водительск", "водительские права", "водительское удостоверение", "права",
     "жүргізуші куәлігі", "жүргізуші куәлік", "куәлік жүргізуші",
-    "driver's license", "drivers license", "driving licence", "driving license", "driver license"
+    "driver's license", "driver s license", "drivers license", "driving licence", "driving license", "driver license"
   ]);
   const explicitAddDocumentRequested = hasAny(normalized, [
     "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
@@ -370,12 +370,12 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   }
 
   const oilChangeTopic = hasAny(normalized, [
-    "масл", "oil change", "oil replacement", "май ауыстыру", "майды ауыстыр", "май алмастыр"
+    "масл", "oil", "oil change", "oil replacement", "май", "май ауыстыру", "майды ауыстыр", "май алмастыр"
   ]);
   const oilChangeQuestion = hasAny(normalized, [
     "сколько осталось", "сколько до", "осталось до", "когда менять", "когда следующ",
     "через сколько", "когда нужно менять", "қанша км қал", "қанша уақыт қал",
-    "қашан ауыстыру", "келесі май ауыстыру", "how many", "how much", "how long until",
+    "қашан ауыстыру", "келесі май ауыстыру", "how many", "how long until", "how much longer until",
     "when should", "when do i", "when is the next", "until the next"
   ]);
   if (oilChangeTopic && oilChangeQuestion) {
