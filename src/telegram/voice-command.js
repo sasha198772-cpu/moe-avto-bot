@@ -82,6 +82,47 @@ function formatIsoDateAsLegacy(isoDate) {
   return match[3] + "." + match[2] + "." + match[1];
 }
 
+
+const DOCUMENT_MONTHS = new Map([
+  ["января",1],["январь",1],["январе",1],["янв",1],["февраля",2],["февраль",2],["феврале",2],["фев",2],
+  ["марта",3],["март",3],["марте",3],["мар",3],["апреля",4],["апрель",4],["апреле",4],["апр",4],
+  ["мая",5],["май",5],["мае",5],["июня",6],["июнь",6],["июне",6],["июн",6],
+  ["июля",7],["июль",7],["июле",7],["июл",7],["августа",8],["август",8],["августе",8],["авг",8],
+  ["сентября",9],["сентябрь",9],["сентябре",9],["сен",9],["октября",10],["октябрь",10],["октябре",10],["окт",10],
+  ["ноября",11],["ноябрь",11],["ноябре",11],["ноя",11],["декабря",12],["декабрь",12],["декабре",12],["дек",12],
+  ["қаңтар",1],["ақпан",2],["наурыз",3],["сәуір",4],["мамыр",5],["маусым",6],["шілде",7],["тамыз",8],
+  ["қыркүйек",9],["қазан",10],["қараша",11],["желтоқсан",12],
+  ["january",1],["jan",1],["february",2],["feb",2],["march",3],["mar",3],["april",4],["apr",4],
+  ["may",5],["june",6],["jun",6],["july",7],["jul",7],["august",8],["aug",8],["september",9],["sep",9],["sept",9],
+  ["october",10],["oct",10],["november",11],["nov",11],["december",12],["dec",12]
+]);
+
+function parseDocumentExpiryDate(transcript) {
+  const raw = String(transcript || "").normalize("NFKC").toLocaleLowerCase().replace(/[ё]/g, "е");
+  let day, month, year;
+  const numericDmy = raw.match(/(?:^|\s)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?=$|\s)/u);
+  const numericYmd = raw.match(/(?:^|\s)(\d{4})-(\d{1,2})-(\d{1,2})(?=$|\s)/u);
+  if (numericDmy) {
+    day = Number(numericDmy[1]); month = Number(numericDmy[2]); year = Number(numericDmy[3]);
+  } else if (numericYmd) {
+    year = Number(numericYmd[1]); month = Number(numericYmd[2]); day = Number(numericYmd[3]);
+  } else {
+    const normalized = normalizeTranscript(raw);
+    const monthNames = [...DOCUMENT_MONTHS.keys()].sort((a, b) => b.length - a.length);
+    const match = normalized.match(new RegExp("(?:^|\\s)(\\d{1,2})\\s+(" + monthNames.join("|") + ")\\s+(\\d{4})(?=\\s|$)", "u"));
+    if (!match) return { isoDate: null, found: false, invalid: false };
+    day = Number(match[1]); month = DOCUMENT_MONTHS.get(match[2]); year = Number(match[3]);
+  }
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  const valid = Number.isInteger(year) && year >= 1900 && year <= 2100 &&
+    parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+  return {
+    isoDate: valid ? String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0") : null,
+    found: true,
+    invalid: !valid
+  };
+}
+
 function resolveExpenseDate(transcript, todayIso) {
   const normalized = normalizeTranscript(transcript);
   const today = formatIsoDateAsLegacy(todayIso);
@@ -211,25 +252,34 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   if (hasAny(normalized, ["список расходов", "история расходов", "покажи расходы", "expense history", "show expenses"])) {
     return { intent: "expense_history", status: "ready", confidence: 0.95 };
   }
-  // Document commands are deliberately checked before generic document-list wording.
-  // Match intent rather than requiring one exact sentence; this stays deterministic
-  // and never guesses a document expiry date.
-  const addDocumentRequested = hasAny(normalized, [
+  // Detect document creation before generic document-list and expiry wording.
+  // The parser only proposes a record; the Worker asks for explicit confirmation before D1 writes.
+  const insuranceRequested = hasAny(normalized, [
+    "страхов", "осаго", "полис", "сақтандыру", "insurance", "policy"
+  ]);
+  const inspectionRequested = hasAny(normalized, [
+    "техосмотр", "тех осмотр", "тихосмотр", "техосматр", "техническ", "осмотр",
+    "техникалық байқа", "техникалық тексер", "көлікті тексеру",
+    "inspection", "vehicle inspection", "roadworthiness", "mot"
+  ]);
+  const explicitAddDocumentRequested = hasAny(normalized, [
     "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
     "құжат қос", "құжатты қос", "құжатты сақта", "құжат енгіз",
     "add document", "save document", "store a document"
   ]);
+  const addVerb = hasAny(normalized, [
+    "добавь", "добавить", "запиши", "сохрани", "внеси", "оформи",
+    "қос", "сақта", "енгіз", "тірке", "add", "save", "register"
+  ]);
+  const addDocumentRequested = explicitAddDocumentRequested || (addVerb && (insuranceRequested || inspectionRequested));
   if (addDocumentRequested) {
+    const documentType = insuranceRequested ? "insurance" : inspectionRequested ? "inspection" : null;
+    const expiry = parseDocumentExpiryDate(transcript);
+    if (documentType && expiry.found && !expiry.invalid) {
+      return { intent: "add_document", status: "ready", confidence: 0.98, data: { document_type: documentType, expiry_date: expiry.isoDate } };
+    }
     return { intent: "add_document", status: "ready", confidence: 0.95 };
   }
-
-  const insuranceRequested = hasAny(normalized, [
-    "страхов", "осаго", "полис", "сақтандыру", "сақтандыру полис", "insurance", "policy"
-  ]);
-  const inspectionRequested = hasAny(normalized, [
-    "техосмотр", "техническ", "тех осмотр", "осмотр", "техникалық байқа", "техникалық тексер", "көлікті тексеру",
-    "inspection", "vehicle inspection", "roadworthiness", "mot"
-  ]);
   const expiryRequested = hasAny(normalized, [
     "когда заканч", "когда истека", "заканчивается", "истекает", "до какого числа", "до какого срока",
     "срок", "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
