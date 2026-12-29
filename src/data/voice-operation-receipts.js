@@ -65,7 +65,7 @@ export async function updateVoiceMileageOnce(db, telegramId, vehicleId, mileage,
     ).bind(String(telegramId), String(operationKey), Number(vehicleId), String(telegramId), Number(mileage)),
     db.prepare(
       "DELETE FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ?)"
-    ).bind(String(telegramId), String(operationKey))
+    ).bind(String(telegramId), String(operationKey), Number(vehicleId), String(telegramId))
   ]);
 
   if (Number(results?.[4]?.meta?.changes || 0) === 1) return { applied: true };
