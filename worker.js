@@ -1143,7 +1143,11 @@ var worker_default = {
           reply = locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.";
           keyboard = vehiclesKeyboard;
         } else {
-          const documentType = voiceCommand.data.document_type === "insurance" ? canonicalByAction.insurance : canonicalByAction.inspection;
+          const documentType = voiceCommand.data.document_type === "insurance"
+            ? canonicalByAction.insurance
+            : voiceCommand.data.document_type === "inspection"
+              ? canonicalByAction.inspection
+              : canonicalByAction.license;
           const expiryDate = voiceCommand.data.expiry_date;
           const displayDate = expiryDate.split("-").reverse().join(".");
           await saveState("voice_document_confirm", { document_type: documentType, expiry_date: expiryDate });
