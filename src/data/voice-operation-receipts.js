@@ -58,14 +58,14 @@ export async function updateVoiceMileageOnce(db, telegramId, vehicleId, mileage,
       "UPDATE voice_operation_receipts SET operation_type = 'mileage', vehicle_id = ?, status = 'pending' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'input' AND status = 'applied'"
     ).bind(Number(vehicleId), String(telegramId), String(operationKey)),
     db.prepare(
-      "UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ? AND CAST(COALESCE(mileage, 0) AS INTEGER) <= ? AND EXISTS (SELECT 1 FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending')"
-    ).bind(Number(mileage), Number(vehicleId), String(telegramId), Number(mileage), String(telegramId), String(operationKey)),
+      "UPDATE vehicles SET mileage = ? WHERE id = ? AND telegram_id = ? AND EXISTS (SELECT 1 FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending')"
+    ).bind(Number(mileage), Number(vehicleId), String(telegramId), String(telegramId), String(operationKey)),
     db.prepare(
       "UPDATE voice_operation_receipts SET status = 'applied' WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending' AND EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ? AND CAST(COALESCE(mileage, 0) AS INTEGER) = ?)"
     ).bind(String(telegramId), String(operationKey), Number(vehicleId), String(telegramId), Number(mileage)),
     db.prepare(
-      "DELETE FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending' AND (EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ? AND CAST(COALESCE(mileage, 0) AS INTEGER) > ?) OR NOT EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ?))"
-    ).bind(String(telegramId), String(operationKey), Number(vehicleId), String(telegramId), Number(mileage), Number(vehicleId), String(telegramId))
+      "DELETE FROM voice_operation_receipts WHERE telegram_id = ? AND operation_key = ? AND operation_type = 'mileage' AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM vehicles WHERE id = ? AND telegram_id = ?)"
+    ).bind(String(telegramId), String(operationKey), Number(vehicleId), String(telegramId))
   ]);
 
   if (Number(results?.[4]?.meta?.changes || 0) === 1) return { applied: true };
@@ -80,10 +80,7 @@ export async function updateVoiceMileageOnce(db, telegramId, vehicleId, mileage,
     "SELECT mileage FROM vehicles WHERE id = ? AND telegram_id = ?"
   ).bind(Number(vehicleId), String(telegramId)).first();
   if (!current) return { applied: false, reason: "vehicle_not_found" };
-  if (Number(current.mileage) > Number(mileage)) {
-    return { applied: false, reason: "lower_than_current", currentMileage: Number(current.mileage) };
-  }
-  return { applied: false, reason: "not_applied" };
+    return { applied: false, reason: "not_applied" };
 }
 
 /** Physically remove duplicate-protection identifiers after the 30-day retention window. */
