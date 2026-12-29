@@ -584,7 +584,7 @@ test("lower mileage replacement confirmation is explicit in Russian, Kazakh and 
   for (const locale of ["ru", "kk", "en"]) {
     const result = await buildVoiceAssistantResponse({
       context: {},
-      command: { intent: "update_mileage", status: "ready", data: { mileage: 319000 } },
+      command: { intent: "update_mileage", status: "needs_confirmation", data: { mileage: 319000 } },
       text: "update mileage",
       locale,
       voiceInputLabel: "🎤 Voice assistant",
