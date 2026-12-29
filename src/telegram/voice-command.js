@@ -395,8 +395,8 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   }
 
   if (hasAny(normalized, ["пробег", "одометр", "километраж", "жүріс", "mileage", "odometer"])) {
-    const numberMatch = normalized.match(/(?:^|\s)(\d{1,3}(?:[\s.-]\d{3})+|\d+)(?:\s|$)/);
-    const numericMileage = numberMatch ? parseMileage(numberMatch[1]) : NaN;
+    const numberMatch = normalized.match(/(?:^|\s)(\d{1,3}(?:[\s.-]\d{1,3})+|\d+)(?:\s|$)/);
+    const numericMileage = numberMatch ? Number(numberMatch[1].replace(/[^\d]/g, "")) : NaN;
     const mileage = Number.isSafeInteger(numericMileage) ? numericMileage : parseSpokenNumber(normalized);
     return Number.isSafeInteger(mileage) && mileage >= 0
       ? { intent: "update_mileage", status: "needs_confirmation", confidence: 0.85, data: { mileage } }
