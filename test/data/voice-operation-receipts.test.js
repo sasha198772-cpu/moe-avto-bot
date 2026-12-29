@@ -119,7 +119,7 @@ test("voice trip distance is added once to the current mileage", async () => {
   db.prepare = function(sql) {
     const call = { sql };
     this.calls.push(call);
-    return { bind(...values) { call.values = values; return { async first() { return { mileage: 320090 }; }, run: async () => ({ success: true }) }; } };
+    return { sql, bind(...values) { call.values = values; return { sql, values, async first() { return { mileage: 320090 }; }, run: async () => ({ success: true }) }; } };
   };
   const result = await incrementVoiceMileageOnce(db, "123", 7, 350, "voice-trip-1");
   assert.equal(result.applied, true);
