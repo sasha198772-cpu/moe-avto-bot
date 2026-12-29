@@ -215,7 +215,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   // Match intent rather than requiring one exact sentence; this stays deterministic
   // and never guesses a document expiry date.
   const addDocumentRequested = hasAny(normalized, [
-    "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "add a document", "save a document",
+    "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
     "құжат қос", "құжатты қос", "құжатты сақта", "құжат енгіз",
     "add document", "save document", "store a document"
   ]);
@@ -227,7 +227,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "страхов", "осаго", "полис", "сақтандыру", "сақтандыру полис", "insurance", "policy"
   ]);
   const inspectionRequested = hasAny(normalized, [
-    "техосмотр", "техосмотр", "техникалық байқа", "техникалық тексер", "көлікті тексеру",
+    "техосмотр", "техническ", "тех осмотр", "осмотр", "техникалық байқа", "техникалық тексер", "көлікті тексеру",
     "inspection", "vehicle inspection", "roadworthiness", "mot"
   ]);
   const expiryRequested = hasAny(normalized, [
