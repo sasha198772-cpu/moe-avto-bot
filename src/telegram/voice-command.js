@@ -268,7 +268,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
 
   const maintenanceRequested = hasAny(normalized, [
     "обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло",
-    "поменял масло", "поменял фильтр", "заменил фильтр", "техобслуживание",
+    "поменял масло", "масло поменял", "поменял фильтр", "заменил фильтр", "техобслуживание",
     "maintenance", "service", "oil change", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
   if (maintenanceRequested) {
