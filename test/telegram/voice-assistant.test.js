@@ -283,8 +283,9 @@ test("voice maintenance confirmation stores a service with optional cost and oil
   assert.doesNotMatch(result.reply, /Стоимость:/);
 });
 
-test("voice mileage confirmation refuses a lower odometer value without changing the vehicle", async () => {
+test("voice mileage confirmation accepts a lower odometer reading after explicit confirmation", async () => {
   const db = createDb();
+  let updatedMileage;
   const result = await handleVoiceAssistantConfirmation({
     db, telegramId: "123", chatId: 123, vehicleId: 7,
     data: {
@@ -296,11 +297,12 @@ test("voice mileage confirmation refuses a lower odometer value without changing
     text: "Да", locale: "ru", updateId: 9, botToken: "token",
     categoryLabels: {},
     keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
-    updateMileage: async () => ({ applied: false, reason: "lower_than_current", currentMileage: 320000 })
+    updateMileage: async (...args) => { updatedMileage = args[3]; return { applied: true }; },
+    getOilSettings: async () => null
   });
-  assert.match(result.reply, /меньше текущего показания/);
-  assert.match(result.reply, /320/);
-  assert.match(result.reply, /Данные не изменены/);
+  assert.equal(updatedMileage, 319000);
+  assert.match(result.reply, /319.000/);
+  assert.match(result.reply, /обновлён/);
   assert.equal(result.keyboard, "main");
 });
 
@@ -570,5 +572,27 @@ test("voice response asks the user to name the document for an incomplete expiry
     });
     assert.match(result.reply, expected);
     assert.equal(result.keyboard, "main");
+  }
+});
+
+test("lower mileage replacement confirmation is explicit in Russian, Kazakh and English", async () => {
+  const expected = {
+    ru: /Даже если оно меньше предыдущего/,
+    kk: /төмен болса да/,
+    en: /allow a lower reading/
+  };
+  for (const locale of ["ru", "kk", "en"]) {
+    const result = await buildVoiceAssistantResponse({
+      context: {},
+      command: { intent: "update_mileage", status: "needs_confirmation", data: { mileage: 319000 } },
+      text: "update mileage",
+      locale,
+      voiceInputLabel: "🎤 Voice assistant",
+      keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+      categoryLabels: {},
+      saveState: async () => {}
+    });
+    assert.match(result.reply, expected[locale]);
+    assert.equal(result.keyboard, "confirm");
   }
 });
