@@ -1,4 +1,4 @@
-const MODEL_ID = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const DOCUMENT_TYPES = new Set(["insurance", "inspection", "license"]);
 
 function isValidIsoDate(value) {
