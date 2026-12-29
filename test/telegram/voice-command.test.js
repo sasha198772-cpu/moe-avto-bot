@@ -79,10 +79,18 @@ test("recognizes flexible multilingual document expiry requests", () => {
     ["When does my vehicle inspection expire?", "en", "inspection"],
     ["How long is the inspection valid?", "en", "inspection"],
     ["Когда заканчиваются водительские права?", "ru", "license"],
+    ["Когда кончатся права?", "ru", "license"],
+    ["Когда кончится водительское удостоверение?", "ru", "license"],
+    ["Когда кончатся водительские права?", "ru", "license"],
+    ["Какой срок годности у прав?", "ru", "license"],
+    ["Срок годности водительского удостоверения", "ru", "license"],
     ["Сколько осталось до окончания водительского удостоверения?", "ru", "license"],
     ["До какого числа действуют права?", "ru", "license"],
+    ["Когда истечёт удостоверение водителя?", "ru", "license"],
     ["Жүргізуші куәлігінің мерзімі қашан бітеді?", "kk", "license"],
-    ["When does my driver's license expire?", "en", "license"]
+    ["Куәліктің жарамдылық мерзімі қашан аяқталады?", "kk", "license"],
+    ["When does my driver's license expire?", "en", "license"],
+    ["What's the expiration date of my driving licence?", "en", "license"]
   ];
 
   for (const [phrase, locale, documentType] of cases) {
