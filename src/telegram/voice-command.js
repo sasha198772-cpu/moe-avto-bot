@@ -82,6 +82,47 @@ function formatIsoDateAsLegacy(isoDate) {
   return match[3] + "." + match[2] + "." + match[1];
 }
 
+
+const DOCUMENT_MONTHS = new Map([
+  ["января",1],["январь",1],["январе",1],["янв",1],["февраля",2],["февраль",2],["феврале",2],["фев",2],
+  ["марта",3],["март",3],["марте",3],["мар",3],["апреля",4],["апрель",4],["апреле",4],["апр",4],
+  ["мая",5],["май",5],["мае",5],["июня",6],["июнь",6],["июне",6],["июн",6],
+  ["июля",7],["июль",7],["июле",7],["июл",7],["августа",8],["август",8],["августе",8],["авг",8],
+  ["сентября",9],["сентябрь",9],["сентябре",9],["сен",9],["октября",10],["октябрь",10],["октябре",10],["окт",10],
+  ["ноября",11],["ноябрь",11],["ноябре",11],["ноя",11],["декабря",12],["декабрь",12],["декабре",12],["дек",12],
+  ["қаңтар",1],["ақпан",2],["наурыз",3],["сәуір",4],["мамыр",5],["маусым",6],["шілде",7],["тамыз",8],
+  ["қыркүйек",9],["қазан",10],["қараша",11],["желтоқсан",12],
+  ["january",1],["jan",1],["february",2],["feb",2],["march",3],["mar",3],["april",4],["apr",4],
+  ["may",5],["june",6],["jun",6],["july",7],["jul",7],["august",8],["aug",8],["september",9],["sep",9],["sept",9],
+  ["october",10],["oct",10],["november",11],["nov",11],["december",12],["dec",12]
+]);
+
+function parseDocumentExpiryDate(transcript) {
+  const raw = String(transcript || "").normalize("NFKC").toLocaleLowerCase().replace(/[ё]/g, "е");
+  let day, month, year;
+  const numericDmy = raw.match(/(?:^|\s)(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?=$|[\s,!?;:.)])/u);
+  const numericYmd = raw.match(/(?:^|\s)(\d{4})-(\d{1,2})-(\d{1,2})(?=$|[\s,!?;:.)])/u);
+  if (numericDmy) {
+    day = Number(numericDmy[1]); month = Number(numericDmy[2]); year = Number(numericDmy[3]);
+  } else if (numericYmd) {
+    year = Number(numericYmd[1]); month = Number(numericYmd[2]); day = Number(numericYmd[3]);
+  } else {
+    const normalized = normalizeTranscript(raw);
+    const monthNames = [...DOCUMENT_MONTHS.keys()].sort((a, b) => b.length - a.length);
+    const match = normalized.match(new RegExp("(?:^|\\s)(\\d{1,2})\\s+(" + monthNames.join("|") + ")\\s+(\\d{4})(?=\\s|$)", "u"));
+    if (!match) return { isoDate: null, found: false, invalid: false };
+    day = Number(match[1]); month = DOCUMENT_MONTHS.get(match[2]); year = Number(match[3]);
+  }
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  const valid = Number.isInteger(year) && year >= 1900 && year <= 2100 &&
+    parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+  return {
+    isoDate: valid ? String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0") : null,
+    found: true,
+    invalid: !valid
+  };
+}
+
 function resolveExpenseDate(transcript, todayIso) {
   const normalized = normalizeTranscript(transcript);
   const today = formatIsoDateAsLegacy(todayIso);
@@ -145,6 +186,30 @@ function findAmount(value) {
   }
   return parseSpokenNumber(withoutVolumeQuantities);
 }
+function findCurrencyAmount(value) {
+  // Currency names are reliable money markers across Russian, Kazakh and English.
+  // Accept common inflections and spoken/abbreviated forms, regardless of word order.
+  const currencyPattern = /(?:^|\s)(?:тенге(?:м|ге|ні|ден)?|теңге(?:м|ге|ні|ден)?|тг|kzt|tenge(?:s)?|₸)(?=$|\s)/u;
+  const currencyMatch = currencyPattern.exec(value);
+  if (!currencyMatch) return null;
+
+  const before = value.slice(0, currencyMatch.index).trim().split(/\s+/u);
+  const after = value.slice(currencyMatch.index + currencyMatch[0].length).trim().split(/\s+/u);
+  const priceCue = /^(?:за|цена|стоимость|обошлось|заплатил|отдал|вышло|потратил|құны|ақысы|төледім|бердім|шықты|cost|price|paid|spent|for)$/u;
+  const cueIndex = before.findLastIndex((token) => priceCue.test(token));
+  const candidates = [];
+
+  if (cueIndex >= 0) candidates.push(before.slice(cueIndex + 1).join(" "));
+  candidates.push(before.slice(-6).join(" "));
+  if (after.length) candidates.push(after.slice(0, 4).join(" "));
+
+  for (const candidate of candidates) {
+    const amount = findAmount(candidate);
+    if (amount !== null) return amount;
+  }
+  return null;
+}
+
 function findCategory(value) {
   return CATEGORY_ALIASES.find(({ words }) => hasAny(value, words))?.category || null;
 }
@@ -187,7 +252,61 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   if (hasAny(normalized, ["список расходов", "история расходов", "покажи расходы", "expense history", "show expenses"])) {
     return { intent: "expense_history", status: "ready", confidence: 0.95 };
   }
-  if (hasAny(normalized, ["список документов", "покажи документы", "документы", "document list", "show documents"])) {
+  // Detect document creation before generic document-list and expiry wording.
+  // The parser only proposes a record; the Worker asks for explicit confirmation before D1 writes.
+  const insuranceRequested = hasAny(normalized, [
+    "страхов", "осаго", "полис", "сақтандыру", "insurance", "policy"
+  ]);
+  const inspectionRequested = hasAny(normalized, [
+    "техосмотр", "тех осмотр", "тихосмотр", "техосматр", "техническ", "осмотр",
+    "техникалық байқа", "техникалық тексер", "көлікті тексеру",
+    "inspection", "vehicle inspection", "roadworthiness", "mot"
+  ]);
+  const licenseRequested = hasAny(normalized, [
+    "водительск", "водительские права", "водительское удостоверение", "права",
+    "жүргізуші куәлігі", "жүргізуші куәлік", "куәлік жүргізуші",
+    "driver's license", "drivers license", "driving licence", "driving license", "driver license"
+  ]);
+  const explicitAddDocumentRequested = hasAny(normalized, [
+    "добавь документ", "добавить документ", "сохрани документ", "запиши документ", "сохрани документ автомобиля", "добавь документ автомобиля", "add a document", "save a document", "save vehicle document",
+    "құжат қос", "құжатты қос", "құжатты сақта", "құжат енгіз",
+    "add document", "save document", "store a document"
+  ]);
+  // Match command verbs as complete words: "сақтандыру" (insurance) must
+  // never be mistaken for "сақта" (save).
+  const addVerb = /(?:^|\s)(?:добавь|добавить|запиши|сохрани|внеси|оформи|қос|қосып|қосу|сақта|сақтап|сақтау|енгіз|енгізіп|енгізу|тірке|тіркеп|тіркеу|add|save|register)(?=$|\s)/u.test(normalized);
+  const addDocumentRequested = explicitAddDocumentRequested || (addVerb && (insuranceRequested || inspectionRequested || licenseRequested));
+  if (addDocumentRequested) {
+    const documentType = insuranceRequested ? "insurance" : inspectionRequested ? "inspection" : licenseRequested ? "license" : null;
+    const expiry = parseDocumentExpiryDate(transcript);
+    if (documentType && expiry.found && !expiry.invalid) {
+      return { intent: "add_document", status: "ready", confidence: 0.98, data: { document_type: documentType, expiry_date: expiry.isoDate } };
+    }
+    return { intent: "add_document", status: "ready", confidence: 0.95 };
+  }
+  const expiryRequested = hasAny(normalized, [
+    "когда заканч", "когда истека", "заканчивается", "истекает", "до какого числа", "до какого срока",
+    "срок", "срок действия", "срок страхов", "срок полиса", "срок техосмотр", "срок техосмотра",
+    "дата окончания", "сколько действует", "когда нужно продлевать", "когда продлевать",
+    "қашан аяқтал", "қашан біт", "қай күнге дейін", "мерзімі қашан", "мерзімі қашан біт",
+    "қашан жаңарту", "қанша уақыт жарамды", "мерзім", "сақтандыру мерзімі", "техникалық байқау мерзімі",
+    "when does", "when is", "when will", "when expires", "when does it expire",
+    "insurance expiry", "insurance expiration", "inspection expiry", "expiry", "expiration", "valid until", "how long is", "expires"
+  ]);
+  if (insuranceRequested && (expiryRequested || hasAny(normalized, ["страховка когда", "insurance when", "сақтандыру қашан"]))) {
+    return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "insurance" } };
+  }
+  if (inspectionRequested && (expiryRequested || hasAny(normalized, ["техосмотр когда", "inspection when", "техникалық байқау қашан"]))) {
+    return { intent: "document_expiry", status: "ready", confidence: 0.9, data: { document_type: "inspection" } };
+  }
+
+  if (hasAny(normalized, [
+    "список документов", "покажи документы", "документы", "мои документы",
+    "покажи все документы", "покажи мне все документы", "покажи мне документы", "все документы", "какие документы", "документы автомобиля",
+    "құжаттар", "құжаттарды көрсет", "құжаттарымды көрсет", "барлық құжаттар",
+    "document list", "show documents", "my documents", "list my documents",
+    "show all documents", "vehicle documents"
+  ])) {
     return { intent: "document_list", status: "ready", confidence: 0.95 };
   }
   if (hasAny(normalized, ["напоминания", "список напоминаний", "покажи напоминания", "reminder list", "show reminders"])) {
@@ -244,17 +363,19 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
 
   const maintenanceRequested = hasAny(normalized, [
     "обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло",
-    "поменял масло", "поменял фильтр", "заменил фильтр", "техобслуживание",
-    "maintenance", "service", "oil change"
+    "поменял масло", "масло поменял", "поменял фильтр", "заменил фильтр", "техобслуживание",
+    "maintenance", "service", "oil change", "changed the oil", "change the oil", "replaced the oil", "oil replacement", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
   if (maintenanceRequested) {
     const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
     const intervalKm = intervalMatch ? parseMileage(intervalMatch[1]) : null;
-    const costMatch = normalized.match(/(?:цена|стоимость|обошлось|заплатил|cost|price)\s*(?:в\s+|:\s*)?(.+)$/u);
-    const cost = costMatch ? (parseSpokenNumber(costMatch[1]) || findAmount(costMatch[1])) : null;
+    const costMatch = normalized.match(/(?:^|\s)(?:цена|стоимость|обошлось|заплатил|за|cost|price)\s*(?:в\s+|:\s*)?(.+)$/u);
+    const cost = costMatch
+      ? (findAmount(costMatch[1]) || parseSpokenNumber(costMatch[1]))
+      : findCurrencyAmount(normalized);
     const missing = [];
     if (intervalMatch && (!Number.isSafeInteger(intervalKm) || intervalKm < 1000 || intervalKm > 50000)) missing.push("interval_km");
-    const serviceName = hasAny(normalized, ["масл", "oil"]) ? "Замена масла" : String(transcript).trim();
+    const serviceName = hasAny(normalized, ["масл", "oil", "май"]) ? "Замена масла" : String(transcript).trim();
     const serviceDate = resolveExpenseDate(transcript, todayIso);
     if (serviceDate.needsClarification) missing.push("service_date");
     return {
@@ -295,22 +416,8 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     };
   }
 
-  if (hasAny(normalized, ["обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло", "поменял масло", "техобслуживание", "maintenance", "service"])) {
-    const serviceName = String(transcript).trim();
-    return {
-      intent: "add_maintenance",
-      status: "not_implemented",
-      confidence: 0.7,
-      data: { service_name: serviceName }
-    };
-  }
-
   if (hasAny(normalized, ["добавь напоминание", "создай напоминание", "напомни", "add reminder", "remind me"])) {
     return { intent: "add_reminder", status: "not_implemented", confidence: 0.7 };
-  }
-
-  if (hasAny(normalized, ["добавь документ", "добавить документ", "add document"])) {
-    return { intent: "add_document", status: "not_implemented", confidence: 0.7 };
   }
 
   return {

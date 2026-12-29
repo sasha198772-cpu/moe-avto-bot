@@ -558,6 +558,7 @@ export async function handleVoiceAssistantConfirmation({
     const intervalText = record.interval_km ? (locale === "kk" ? "\nКелесі ауыстыру: " : locale === "en" ? "\nNext oil change: " : "\nСледующая замена масла: ") + (currentMileage + record.interval_km).toLocaleString("ru-RU") + " км." : "";
     return { reply: locale === "kk" ? "✅ Қызмет жазылды: " + record.service_name + "\nЖүріс: " + currentMileage.toLocaleString("ru-RU") + " км" + costText + intervalText : locale === "en" ? "✅ Maintenance saved: " + record.service_name + "\nMileage: " + currentMileage.toLocaleString("en-US") + " km" + costText + intervalText : "✅ Обслуживание записано: " + record.service_name + "\nПробег: " + currentMileage.toLocaleString("ru-RU") + " км" + costText + intervalText, keyboard: keyboards.main };
   }
+
   await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
   await clearUserState(db, telegramId);
   return {
