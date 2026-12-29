@@ -262,7 +262,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   if (maintenanceRequested) {
     const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
     const intervalKm = intervalMatch ? parseMileage(intervalMatch[1]) : null;
-    const costMatch = normalized.match(/(?:цена|стоимость|обошлось|заплатил|за|cost|price)\s*(?:в\s+|:\s*)?(.+)$/u);
+    const costMatch = normalized.match(/(?:^|\s)(?:цена|стоимость|обошлось|заплатил|за|cost|price)\s*(?:в\s+|:\s*)?(.+)$/u);
     const cost = costMatch
       ? (parseSpokenNumber(costMatch[1]) || findAmount(costMatch[1]))
       : findCurrencyAmount(normalized);
