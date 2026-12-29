@@ -135,6 +135,23 @@ test("voice coordinator resumes the reviewed transcript after Continue", async (
   assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM voice_transcript_reviews")));
 });
 
+test("cancelling a transcript review clears it without accepting or applying the voice input", async () => {
+  const db = createDb({ review: {
+    transcript: "Потратил 5000 на бензин",
+    awaiting_correction: 0,
+    voice_file_unique_id: "voice-review-cancel"
+  } });
+  const result = await prepareVoiceMessage({
+    db, telegramId: "123", updateId: 31,
+    message: { text: "Отмена" }, locale: "ru"
+  });
+  assert.equal(result.voiceReviewCancelled, true);
+  assert.equal(result.rawText, "");
+  assert.equal(result.voiceTranscript, null);
+  assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM voice_transcript_reviews")));
+  assert.equal(db.calls.some(call => call.sql.includes("INSERT OR IGNORE INTO voice_operation_receipts")), false);
+});
+
 test("voice coordinator releases its lease when setup fails after acquisition", async () => {
   const calls = [];
   const db = {
