@@ -21,14 +21,14 @@ const actionLabels = {
   "add-vehicle": "Добавление автомобиля"
 };
 
-export function initNavigation() {
+export function initNavigation({ bootstrap = null, connectionError = "" } = {}) {
   const title = document.querySelector("#screen-title");
   const screen = document.querySelector("#screen");
   const navItems = document.querySelectorAll(".nav-item");
 
   function showTab(tab) {
     title.textContent = titles[tab] ?? "Автомобильный помощник";
-    if (tab === "garage") screen.innerHTML = renderGarage();
+    if (tab === "garage") screen.innerHTML = renderGarage(bootstrap, connectionError);
     else if (tab === "finance") screen.innerHTML = renderFinance();
     else if (tab === "service") {
       screen.innerHTML = renderService();
