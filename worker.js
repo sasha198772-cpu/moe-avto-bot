@@ -249,6 +249,7 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
+      // Restore the pending voice state on text replies such as Continue or a category choice.
       if (!message.voice) {
         voiceConversationState = await getUserState(env.DB, userId);
       }
