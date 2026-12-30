@@ -61,7 +61,7 @@ export function initProfileSettings(root) {
     document.documentElement.dataset.theme = themeName;
     document.documentElement.style.setProperty("--bg", theme.colors[0]);
     document.documentElement.style.setProperty("--accent", accent || theme.colors[1]);
-    document.documentElement.style.setProperty("--accent-soft", accent ? `color-mix(in srgb, ${accent} 14%, transparent)` : "rgba(85,217,232,.12)");
+    document.documentElement.style.setProperty("--accent-soft", `color-mix(in srgb, ${accent || theme.colors[1]} 14%, transparent)`);
     root.querySelectorAll("[data-theme-choice]").forEach((button) => {
       button.classList.toggle("active", button.dataset.themeChoice === themeName);
     });
