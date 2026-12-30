@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101820">
+  <title>Автомобильный помощник</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">АВТОМОБИЛЬНЫЙ ПОМОЩНИК</p>
+        <h1 id="screen-title">Мой гараж</h1>
+      </div>
+      <div class="avatar" aria-label="Профиль">А</div>
+    </header>
+
+    <main id="screen" class="screen" aria-live="polite">
+      <section class="welcome-card">
+        <div>
+          <p class="eyebrow">ВАШ АВТОМОБИЛЬ</p>
+          <h2>Гараж скоро откроется</h2>
+          <p class="muted">Здесь появятся ваши автомобили, пробег и важная информация.</p>
+        </div>
+        <div class="car-mark" aria-hidden="true">🚙</div>
+      </section>
+      <section class="section-heading">
+        <h2>Быстрый доступ</h2>
+        <span class="muted">Разделы Mini App</span>
+      </section>
+      <div class="quick-grid">
+        <article class="quick-card"><span>₸</span><strong>Расходы</strong><small>Финансы автомобиля</small></article>
+        <article class="quick-card"><span>🔧</span><strong>Обслуживание</strong><small>История работ</small></article>
+        <article class="quick-card"><span>◷</span><strong>Напоминания</strong><small>Планы и сроки</small></article>
+        <article class="quick-card"><span>▤</span><strong>Документы</strong><small>Файлы автомобиля</small></article>
+      </div>
+      <p class="notice">Это первый макет интерфейса. Данные пока не подключены.</p>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Главная навигация">
+      <button class="nav-item active" data-tab="garage" aria-current="page"><span>🚙</span><small>Гараж</small></button>
+      <button class="nav-item" data-tab="finance"><span>₸</span><small>Финансы</small></button>
+      <button class="nav-item" data-tab="service"><span>🔧</span><small>Сервис</small></button>
+      <button class="nav-item" data-tab="reminders"><span>◷</span><small>Напоминания</small></button>
+      <button class="nav-item" data-tab="profile"><span>☻</span><small>Профиль</small></button>
+    </nav>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>
