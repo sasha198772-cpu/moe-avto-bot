@@ -11,6 +11,7 @@ import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
 import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, handleVoiceAssistantConfirmation, handleVoiceCorrectionOffer, buildVoiceAssistantResponse } from "./src/telegram/voice-assistant.js";
 import { enrichVoiceDocumentIntent } from "./src/telegram/voice-document-intent.js";
+import { enrichVoiceExpenseIntent } from "./src/telegram/voice-expense-intent.js";
 import { listVoiceCorrectionRules } from "./src/data/voice-correction-dictionary.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
@@ -248,9 +249,21 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
+      // Restore the pending voice state on text replies such as Continue or a category choice.
+      if (!message.voice) {
+        voiceConversationState = await getUserState(env.DB, userId);
+      }
+      const commandTranscript = voiceTranscript || (
+        rawText && !actionByLabel.has(rawText) && !voiceConversationState ? rawText : null
+      );
       const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
-      let voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
+      let voiceCommand = parseVoiceAssistantCommand(commandTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
       voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
+      voiceCommand = await enrichVoiceExpenseIntent({ ai: env.AI, transcript: commandTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
+      if (commandTranscript && voiceCommand?.status === "needs_confirmation" && !voiceOperationKey) {
+        voiceOperationKey = "telegram-update-" + updateId;
+      }
+      voiceContext.voiceOperationKey = voiceOperationKey;
       if (voiceCommand?.status === "ready" && voiceCommand.intent === "set_language") {
         const targetLanguage = voiceCommand.data?.language;
         if (["kk", "ru", "en"].includes(targetLanguage)) {
@@ -515,7 +528,8 @@ var worker_default = {
             keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]],
             resize_keyboard: true
           },
-          correctionOffer: voiceCorrectionOfferKeyboard
+          correctionOffer: voiceCorrectionOfferKeyboard,
+          expenseCategories: expenseCategoryKeyboard
         },
         saveState,
         db: env.DB,
@@ -1349,7 +1363,8 @@ if (state.step === "voice_document_confirm") {
               keyboards: {
                 main: mainKeyboard,
                 vehicles: vehiclesKeyboard,
-                expenses: expensesKeyboard
+                expenses: expensesKeyboard,
+                expenseCategories: expenseCategoryKeyboard
               }
             });
             reply = confirmation.reply;
