@@ -174,6 +174,12 @@ function findAmount(value) {
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
   }
 
+  // Do not read the numeric part of colloquial money units as a literal amount.
+  // The multilingual AI fallback resolves these forms in context or asks for clarification.
+  if (/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:косар\p{L}*|касар\p{L}*|тыщ\p{L}*|сотк\p{L}*|полтинник\p{L}*|лям\p{L}*)/u.test(value)) {
+    return null;
+  }
+
   // A quantity such as "40 liters" is not the money amount. Remove
   // numeric volume quantities before looking for the expense amount.
   const withoutVolumeQuantities = value.replace(
