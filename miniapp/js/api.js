@@ -1,0 +1,43 @@
+const API_BASE = "https://auto-helper-test-2026-12-23.sasha198772.workers.dev/api/v1";
+
+export class MiniAppApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "MiniAppApiError";
+    this.status = status;
+  }
+}
+
+export async function apiRequest(path, options = {}) {
+  const webApp = window.Telegram?.WebApp;
+  const initData = webApp?.initData || "";
+  if (!initData) {
+    throw new MiniAppApiError("Откройте мини-приложение через Telegram, чтобы загрузить данные автомобиля.", 401);
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: options.method || "GET",
+    headers: {
+      "Authorization": `tma ${initData}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
+    },
+    ...(options.body ? { body: JSON.stringify(options.body) } : {})
+  });
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new MiniAppApiError("Сервер вернул некорректный ответ.", response.status);
+  }
+
+  if (!response.ok || payload?.ok !== true) {
+    throw new MiniAppApiError(payload?.error || "Не удалось загрузить данные.", response.status);
+  }
+  return payload.data;
+}
+
+export function getBootstrap() {
+  return apiRequest("/bootstrap");
+}
