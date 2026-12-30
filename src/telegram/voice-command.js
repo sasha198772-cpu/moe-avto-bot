@@ -2,9 +2,9 @@ import { parseMileage } from "../domain/parse-mileage.js";
 
 const CATEGORY_ALIASES = [
   { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "отын", "fuel", "petrol", "diesel", "gas", "gasoline", "refuel"] },
-  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop", "ходов", "подвес", "двигател", "тормоз", "сварк", "электрик"] },
-  { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part", "аккумулятор", "фильтр", "резин", "шины", "колодк", "генератор", "стартер"] },
-  { category: "other", words: ["другое", "прочее", "басқа", "other", "мойк", "парков", "эвакуатор", "штраф"] }
+  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop", "suspension", "brakes", "engine", "bodywork", "ходов", "подвес", "жүріс бөлігі", "двигател", "тормоз", "сварк", "электрик"] },
+  { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part", "аккумулятор", "фильтр", "резин", "шины", "колодк", "генератор", "стартер", "battery", "filter", "tyres", "tires", "brake pads", "alternator"] },
+  { category: "other", words: ["другое", "прочее", "басқа", "other", "мойк", "парков", "эвакуатор", "штраф", "car wash", "parking", "towing", "tow"] }
 ];
 
 const hasAny = (value, words) => words.some((word) => value.includes(word));
