@@ -517,7 +517,8 @@ var worker_default = {
             keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]],
             resize_keyboard: true
           },
-          correctionOffer: voiceCorrectionOfferKeyboard
+          correctionOffer: voiceCorrectionOfferKeyboard,
+          expenseCategories: expenseCategoryKeyboard
         },
         saveState,
         db: env.DB,
