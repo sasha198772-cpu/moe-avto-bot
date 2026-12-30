@@ -9,7 +9,7 @@ const nowSeconds = 1_800_000_000;
 
 async function signInitData(fields) {
   const dataCheckString = Object.entries(fields)
-    .filter(([key]) => key !== "hash" && key !== "signature")
+    .filter(([key]) => key !== "hash")
     .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
@@ -33,6 +33,13 @@ function baseFields(overrides = {}) {
     ...overrides
   };
 }
+
+test("includes signature in the HMAC data-check string when present", async () => {
+  const fields = baseFields({ signature: "telegram-ed25519-signature-placeholder" });
+  const raw = await signInitData(fields);
+  const result = await validateTelegramWebAppInitData(raw, token, { nowSeconds });
+  assert.equal(result.user.id, 123456789);
+});
 
 test("accepts correctly signed Telegram initData and returns a minimal trusted identity", async () => {
   const raw = await signInitData(baseFields());
