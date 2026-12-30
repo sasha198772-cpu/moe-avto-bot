@@ -88,7 +88,7 @@ export async function validateTelegramWebAppInitData(rawInitData, botToken, opti
   if (maxAgeSeconds > 0 && nowSeconds - authDate > maxAgeSeconds) throw invalidInitData("auth_data_expired");
 
   const dataCheckString = Array.from(values.entries())
-    .filter(([key]) => key !== "hash" && key !== "signature")
+    .filter(([key]) => key !== "hash")
     .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
