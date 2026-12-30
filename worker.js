@@ -437,6 +437,8 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
+        // Temporary diagnostics for the test Worker only.
+        console.log("Mini App menu button diagnostic: origin configured =", Boolean(env.MINI_APP_ORIGIN));
         // Configure Telegram's chat menu button as the Mini App launcher.
         // Unlike a reply-keyboard button, this launch method provides WebApp initData.
         if (env.MINI_APP_ORIGIN) {
@@ -454,6 +456,14 @@ var worker_default = {
                 web_app: { url: env.MINI_APP_ORIGIN }
               }
             });
+            const menuCheckResponse = await requestTelegramApi(env.BOT_TOKEN, "getChatMenuButton", { chat_id: chatId });
+            const menuCheckResult = await menuCheckResponse.json();
+            console.log("Mini App menu button diagnostic: getChatMenuButton =", JSON.stringify({
+              httpStatus: menuCheckResponse.status,
+              ok: menuCheckResult.ok,
+              description: menuCheckResult.description,
+              result: menuCheckResult.result
+            }));
           } catch (menuButtonError) {
             console.error("Mini App menu button setup failed:", menuButtonError.message);
           }
