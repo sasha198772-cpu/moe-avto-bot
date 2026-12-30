@@ -46,7 +46,7 @@ export async function enrichVoiceExpenseIntent({ ai, transcript, parsed, todayIs
             "Recognize colloquial verbs, slang, inflections, spoken numbers, and non-standard wording; do not require fixed command templates.",
             "Examples of local money slang in a clear KZT vehicle-expense context: косарь/касарь is 1,000; полтинник is 50,000; сотка and трёхсотка can mean 100,000 and 300,000 when the context clearly supports that interpretation.",
             "If a slang amount could reasonably mean more than one value, return null for amount_tenge. Never guess.",
-            "Return intent add_expense only when the user is clearly reporting money spent or paid for a vehicle-related expense.",
+            "Return intent add_expense when the user clearly reports spending or paying money. This is a vehicle-expense assistant, so do not require the user to name a car part or purpose; if no purpose is given, return an empty description and let the owner choose the category.",
             "Do not classify or choose a category. The owner will choose one of the four categories separately.",
             "description must contain only the useful expense detail for the comment, not the transaction verb, amount, currency, or date. Keep the user's original language. If no useful detail was said, return an empty string.",
             "Do not treat mileage, service intervals, litres, quantities, dates, or part numbers as money.",
