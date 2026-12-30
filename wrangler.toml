@@ -16,3 +16,6 @@ crons = ["0 3 * * *"]
 
 [ai]
 binding = "AI"
+
+[vars]
+MINI_APP_ORIGIN = "https://auto-helper-miniapp-preview.pages.dev"
