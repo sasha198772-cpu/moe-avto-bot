@@ -454,7 +454,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
     : normalized;
   const amount = findAmount(amountSource);
-  const colloquialMoneyCue = /(?:косар\\p{L}*|касар\\p{L}*|тыщ\\p{L}*|сотк\\p{L}*|полтин\\p{L}*|полтос\\p{L}*|лям\\p{L}*|grand|bucks?)/u.test(normalized);
+  const colloquialMoneyCue = /(?:косар\p{L}*|касар\p{L}*|тыщ\p{L}*|сотк\p{L}*|полтин\p{L}*|полтос\p{L}*|лям\p{L}*|grand|bucks?)/u.test(normalized);
   if (expenseIntentCue || (detectedExpenseCategory && (amount !== null || colloquialMoneyCue))) {
     const missing = [];
     if (!amount) missing.push("amount");
