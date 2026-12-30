@@ -1,4 +1,5 @@
 import { renderGarage } from "./screens/garage.js";
+import { renderFinance } from "./screens/finance.js";
 import { renderPlaceholder } from "./screens/placeholder.js";
 
 const titles = {
@@ -24,7 +25,9 @@ export function initNavigation() {
 
   function showTab(tab) {
     title.textContent = titles[tab] ?? "Автомобильный помощник";
-    screen.innerHTML = tab === "garage" ? renderGarage() : renderPlaceholder(tab);
+    if (tab === "garage") screen.innerHTML = renderGarage();
+    else if (tab === "finance") screen.innerHTML = renderFinance();
+    else screen.innerHTML = renderPlaceholder(tab);
 
     navItems.forEach((item) => {
       const selected = item.dataset.tab === tab;
