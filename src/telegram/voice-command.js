@@ -1,10 +1,10 @@
 import { parseMileage } from "../domain/parse-mileage.js";
 
 const CATEGORY_ALIASES = [
-  { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "fuel", "petrol", "diesel", "gas", "gasoline", "refuel"] },
-  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop"] },
-  { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part"] },
-  { category: "other", words: ["другое", "прочее", "басқа", "other"] }
+  { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "отын", "fuel", "petrol", "diesel", "gas", "gasoline", "refuel"] },
+  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop", "ходов", "подвес", "двигател", "тормоз", "сварк", "электрик"] },
+  { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part", "аккумулятор", "фильтр", "резин", "шины", "колодк", "генератор", "стартер"] },
+  { category: "other", words: ["другое", "прочее", "басқа", "other", "мойк", "парков", "эвакуатор", "штраф"] }
 ];
 
 const hasAny = (value, words) => words.some((word) => value.includes(word));
@@ -454,7 +454,8 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
     : normalized;
   const amount = findAmount(amountSource);
-  if (expenseIntentCue || (detectedExpenseCategory && amount !== null)) {
+  const colloquialMoneyCue = /(?:косар\\p{L}*|касар\\p{L}*|тыщ\\p{L}*|сотк\\p{L}*|полтин\\p{L}*|полтос\\p{L}*|лям\\p{L}*|grand|bucks?)/u.test(normalized);
+  if (expenseIntentCue || (detectedExpenseCategory && (amount !== null || colloquialMoneyCue))) {
     const missing = [];
     if (!amount) missing.push("amount");
     if (expenseDate.needsClarification) missing.push("date");
