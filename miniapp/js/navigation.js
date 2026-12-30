@@ -1,5 +1,5 @@
 import { renderGarage } from "./screens/garage.js";
-import { getScreen, renderPlaceholder } from "./screens/placeholder.js";
+import { renderPlaceholder } from "./screens/placeholder.js";
 
 const titles = {
   garage: "Мой гараж",
@@ -7,6 +7,14 @@ const titles = {
   service: "Сервисная история",
   reminders: "Напоминания",
   profile: "Профиль"
+};
+
+const actionLabels = {
+  expense: "Добавление расхода",
+  service: "Запись обслуживания",
+  reminder: "Создание напоминания",
+  mileage: "Обновление пробега",
+  "add-vehicle": "Добавление автомобиля"
 };
 
 export function initNavigation() {
@@ -28,6 +36,23 @@ export function initNavigation() {
 
   navItems.forEach((item) => {
     item.addEventListener("click", () => showTab(item.dataset.tab));
+  });
+
+  screen.addEventListener("click", (event) => {
+    const action = event.target.closest("[data-action]");
+    if (!action) return;
+
+    const label = actionLabels[action.dataset.action];
+    if (!label) return;
+
+    let feedback = screen.querySelector(".action-feedback");
+    if (!feedback) {
+      feedback = document.createElement("p");
+      feedback.className = "action-feedback";
+      feedback.setAttribute("role", "status");
+      screen.append(feedback);
+    }
+    feedback.textContent = `${label}: функция появится после подключения данных бота.`;
   });
 
   showTab("garage");
