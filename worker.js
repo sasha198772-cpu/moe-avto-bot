@@ -437,6 +437,24 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
+        // Apply the Mini App launch button at the final send point so it is
+        // present on /start and every keyboard path, including default menus.
+        if (keyboard2 && Array.isArray(keyboard2.keyboard) && env.MINI_APP_ORIGIN) {
+          const miniAppButtonText = locale === "kk"
+            ? "🚗 Қосымшаны ашу"
+            : locale === "en"
+              ? "🚗 Open app"
+              : "🚗 Открыть приложение";
+          const alreadyHasMiniAppButton = keyboard2.keyboard.some((row) =>
+            Array.isArray(row) && row.some((button) => button.text === miniAppButtonText)
+          );
+          if (!alreadyHasMiniAppButton) {
+            keyboard2 = {
+              ...keyboard2,
+              keyboard: [...keyboard2.keyboard, [{ text: miniAppButtonText, web_app: { url: env.MINI_APP_ORIGIN } }]]
+            };
+          }
+        }
         const textPayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
         if (parseMode2) textPayload.parse_mode = parseMode2;
         if (photoUrl2 && reply2.length > 950) {
