@@ -108,7 +108,7 @@ export async function enrichVoiceExpenseIntent({ ai, transcript, parsed, todayIs
       data: {
         ...parsed.data,
         amount,
-        notes: description || (parsed.data?.notes || fallbackNotes)
+        notes: description
       },
       missing
     };
