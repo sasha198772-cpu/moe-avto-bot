@@ -5,6 +5,16 @@ const themes = {
   violet: { label: "Фиолет", colors: ["#171222", "#b69aff"] }
 };
 
+export function applySavedAppearance() {
+  const name = localStorage.getItem("auto-helper-theme") || "graphite";
+  const theme = themes[name] || themes.graphite;
+  const accent = localStorage.getItem("auto-helper-accent") || theme.colors[1];
+  document.documentElement.dataset.theme = name;
+  document.documentElement.style.setProperty("--bg", theme.colors[0]);
+  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.style.setProperty("--accent-soft", `color-mix(in srgb, ${accent} 14%, transparent)`);
+}
+
 export function renderProfile() {
   return `
     <section class="profile-screen">
