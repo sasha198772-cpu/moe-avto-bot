@@ -449,12 +449,12 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "шығын", "жұмса", "шығындал", "төле", "бердім", "құйдым", "сатып ал", "ақша кет",
     "spent", "spend", "paid", "pay", "bought", "purchased", "purchase", "expense", "cost", "invested"
   ]);
-  if (expenseIntentCue || (detectedExpenseCategory && findAmount(normalized) !== null)) {
-    const expenseDate = resolveExpenseDate(transcript, todayIso);
-    const amountSource = expenseDate.explicitDate
-      ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
-      : normalized;
-    const amount = findAmount(amountSource);
+  const expenseDate = resolveExpenseDate(transcript, todayIso);
+  const amountSource = expenseDate.explicitDate
+    ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
+    : normalized;
+  const amount = findAmount(amountSource);
+  if (expenseIntentCue || (detectedExpenseCategory && amount !== null)) {
     const missing = [];
     if (!amount) missing.push("amount");
     if (expenseDate.needsClarification) missing.push("date");
