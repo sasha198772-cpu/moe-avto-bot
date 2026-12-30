@@ -9,10 +9,32 @@ export class MiniAppApiError extends Error {
 }
 
 export async function apiRequest(path, options = {}) {
-  const webApp = window.Telegram?.WebApp;
-  const initData = webApp?.initData || "";
+  const telegram = window.Telegram;
+  const webApp = telegram?.WebApp;
+
+  // Safe diagnostics only: never log or display the raw Telegram initData.
+  console.info("Mini App Telegram diagnostics:", {
+    telegramSdkLoaded: Boolean(telegram),
+    webAppAvailable: Boolean(webApp),
+    initDataPresent: Boolean(webApp?.initData),
+    initDataLength: webApp?.initData?.length || 0,
+    platform: webApp?.platform || "unknown",
+    version: webApp?.version || "unknown"
+  });
+
+  if (!webApp) {
+    throw new MiniAppApiError(
+      "Диагностика: Telegram WebApp SDK не обнаружен. Откройте приложение кнопкой меню внутри Telegram.",
+      401
+    );
+  }
+
+  const initData = webApp.initData || "";
   if (!initData) {
-    throw new MiniAppApiError("Откройте мини-приложение через Telegram, чтобы загрузить данные автомобиля.", 401);
+    throw new MiniAppApiError(
+      "Диагностика: Telegram WebApp загружен, но не передал initData. Значит, Telegram открыл страницу без данных авторизации.",
+      401
+    );
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
@@ -33,7 +55,7 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok || payload?.ok !== true) {
-    throw new MiniAppApiError(payload?.error || "Не удалось загрузить данные.", response.status);
+    throw new MiniAppApiError(payload?.error || `Ошибка сервера (${response.status}).`, response.status);
   }
   return payload.data;
 }
