@@ -753,10 +753,10 @@ export async function buildVoiceAssistantResponse({
       const details = notes ? (locale === "kk" ? "\nТүсініктеме: " : locale === "en" ? "\nComment: " : "\nКомментарий: ") + notes : "";
       return {
         reply: locale === "kk"
-          ? "Шығын анықталды. Сақтау үшін санатты таңдаңыз.\\n\\nСома: " + amount + " тг\\nКүні: " + today + details + "\\n\\nСанаттар: Жанармай, Қосалқы бөлшектер, Жөндеу, Басқа."
+          ? "Шығын анықталды. Сақтау үшін санатты таңдаңыз.\n\nСома: " + amount + " тг\nКүні: " + today + details + "\n\nСанаттар: Жанармай, Қосалқы бөлшектер, Жөндеу, Басқа."
           : locale === "en"
-            ? "Expense detected. Choose a category to save it.\\n\\nAmount: " + amount + " KZT\\nDate: " + today + details + "\\n\\nCategories: Fuel, Parts, Repair, Other."
-            : "Распознал расход. Выбери категорию для сохранения.\\n\\nСумма: " + amount + " тг\\nДата: " + today + details + "\\n\\nКатегории: Топливо, Запчасти, Ремонт, Другое.",
+            ? "Expense detected. Choose a category to save it.\n\nAmount: " + amount + " KZT\nDate: " + today + details + "\n\nCategories: Fuel, Parts, Repair, Other."
+            : "Распознал расход. Выбери категорию для сохранения.\n\nСумма: " + amount + " тг\nДата: " + today + details + "\n\nКатегории: Топливо, Запчасти, Ремонт, Другое.",
         keyboard: keyboards.expenseCategories || keyboards.expenses
       };
     }
