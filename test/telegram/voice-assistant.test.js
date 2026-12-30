@@ -225,11 +225,11 @@ test("voice expense confirmation delegates the write and clears the pending stat
     db, telegramId: "123", chatId: 123, vehicleId: 7,
     data: {
       intent: "add_expense",
-      data: { category: "fuel", amount: 15000 },
+      data: { category: "fuel", amount: 15000, notes: "заправка" },
       operation_key: "voice-id",
       expires_at: Date.now() + 180000
     },
-    text: "Да", locale: "ru", updateId: 7, botToken: "token",
+    text: "⛽ Топливо", locale: "ru", updateId: 7, botToken: "token",
     categoryLabels: { fuel: "⛽ Топливо" },
     keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
     getToday: () => "2026-12-28",
@@ -241,6 +241,7 @@ test("voice expense confirmation delegates the write and clears the pending stat
   assert.equal(writeArgs[1], "123");
   assert.equal(writeArgs[2], 7);
   assert.equal(writeArgs[3].amount, 15000);
+  assert.equal(writeArgs[3].notes, "заправка");
   assert.equal(writeArgs[4], "voice-id");
   assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM user_states")));
 });
@@ -351,12 +352,13 @@ test("voice response builder creates a localized expense confirmation card", asy
     locale: "ru",
     voiceInputLabel: "🎙️ Голосовой ввод",
     categoryLabels: { fuel: "⛽ Топливо" },
-    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm", expenseCategories: "expense-categories" },
     saveState: async (...args) => { saved = args; },
     getToday: () => "2026-12-28"
   });
-  assert.equal(result.keyboard, "confirm");
+  assert.equal(result.keyboard, "expense-categories");
   assert.match(result.reply, /15.000/);
+  assert.match(result.reply, /выбери категорию/i);
   assert.equal(saved[0], "voice_pending_confirmation");
   assert.equal(saved[1].operation_key, "voice-file-123");
   assert.equal(saved[1].expires_at > Date.now(), true);
@@ -393,7 +395,7 @@ test("confirmed voice expense persists the spoken date instead of replacing it w
       operation_key: "voice-date-write",
       expires_at: Date.now() + 180000
     },
-    text: "Да", locale: "ru", updateId: 88, botToken: "token",
+    text: "⛽ Топливо", locale: "ru", updateId: 88, botToken: "token",
     categoryLabels: { fuel: "⛽ Топливо" },
     keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
     getToday: () => "2026-12-28",
