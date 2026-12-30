@@ -437,22 +437,32 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
-        // Apply the Mini App launch button at the final send point so it is
-        // present on /start and every keyboard path, including default menus.
-        if (keyboard2 && Array.isArray(keyboard2.keyboard) && env.MINI_APP_ORIGIN) {
+        // Configure Telegram's chat menu button as the Mini App launcher.
+        // Unlike a reply-keyboard button, this launch method provides WebApp initData.
+        if (env.MINI_APP_ORIGIN) {
           const miniAppButtonText = locale === "kk"
-            ? "🚗 Қосымшаны ашу"
+            ? "🚗 Қосымша"
             : locale === "en"
               ? "🚗 Open app"
-              : "🚗 Открыть приложение";
-          const alreadyHasMiniAppButton = keyboard2.keyboard.some((row) =>
-            Array.isArray(row) && row.some((button) => button.text === miniAppButtonText)
-          );
-          if (!alreadyHasMiniAppButton) {
-            keyboard2 = {
-              ...keyboard2,
-              keyboard: [...keyboard2.keyboard, [{ text: miniAppButtonText, web_app: { url: env.MINI_APP_ORIGIN } }]]
-            };
+              : "🚗 Авто Помощник";
+          try {
+            await sendTelegram("setChatMenuButton", {
+              chat_id: chatId,
+              menu_button: {
+                type: "web_app",
+                text: miniAppButtonText,
+                web_app: { url: env.MINI_APP_ORIGIN }
+              }
+            });
+          } catch (menuButtonError) {
+            console.error("Mini App menu button setup failed:", menuButtonError.message);
+          }
+          if (keyboard2 && Array.isArray(keyboard2.keyboard)) {
+            const miniAppLabels = new Set(["🚗 Қосымшаны ашу", "🚗 Open app", "🚗 Открыть приложение"]);
+            const cleanedKeyboard = keyboard2.keyboard
+              .map((row) => Array.isArray(row) ? row.filter((button) => !miniAppLabels.has(button?.text)) : row)
+              .filter((row) => !Array.isArray(row) || row.length > 0);
+            keyboard2 = { ...keyboard2, keyboard: cleanedKeyboard };
           }
         }
         const textPayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
@@ -2528,25 +2538,7 @@ var worker_default = {
           keyboard = { ...keyboard, keyboard: [...keyboard.keyboard, [{ text: voiceButtonText }]] };
         }
       }
-      if (keyboard && Array.isArray(keyboard.keyboard) && env.MINI_APP_ORIGIN) {
-        const miniAppButtonText = locale === "kk"
-          ? "🚗 Қосымшаны ашу"
-          : locale === "en"
-            ? "🚗 Open app"
-            : "🚗 Открыть приложение";
-        const hasMiniAppButton = keyboard.keyboard.some((row) =>
-          Array.isArray(row) && row.some((button) => button.text === miniAppButtonText)
-        );
-        if (!hasMiniAppButton) {
-          keyboard = {
-            ...keyboard,
-            keyboard: [
-              ...keyboard.keyboard,
-              [{ text: miniAppButtonText, web_app: { url: env.MINI_APP_ORIGIN } }]
-            ]
-          };
-        }
-      }
+      // Mini App launcher is configured with setChatMenuButton in sendReply.
       if (updateId !== null) {
         diagnosticStage = "save_processed_update_response";
         await saveProcessedUpdateResponse(env.DB, chatId, (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId);
