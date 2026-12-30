@@ -404,7 +404,7 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   }
 
   const maintenanceRequested = hasAny(normalized, [
-    "обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло",
+    "обслуживание", "замена масла", "замену масла", "заменил масло",
     "поменял масло", "масло поменял", "поменял фильтр", "заменил фильтр", "техобслуживание",
     "maintenance", "service", "oil change", "changed the oil", "change the oil", "replaced the oil", "oil replacement", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
@@ -435,25 +435,28 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   }
 
   const detectedExpenseCategory = findCategory(normalized);
-  if (detectedExpenseCategory || hasAny(normalized, [
-    "расход", "потратил", "потратила", "оплатил", "оплатила", "купил", "купила",
-    "шығын", "төледім", "төледі", "құйдым", "spent", "paid", "bought", "purchase", "expense"
-  ])) {
+  const expenseIntentCue = hasAny(normalized, [
+    "расход", "потратил", "потратила", "вбухал", "вбухала",
+    "вложил", "вложила", "истратил", "истратила", "отдал", "отдала",
+    "оплатил", "оплатила", "заплатил", "заплатила", "купил", "купила",
+    "ушло", "ушел", "вылез", "вылезло", "обошлось", "обошлась",
+    "шығын", "жұмсадым", "жұмсадық", "шығындалдым", "төледім", "төледі", "бердім", "құйдым",
+    "spent", "paid", "bought", "purchase", "expense", "cost", "invested"
+  ]);
+  if (expenseIntentCue || (detectedExpenseCategory && findAmount(normalized) !== null)) {
     const expenseDate = resolveExpenseDate(transcript, todayIso);
     const amountSource = expenseDate.explicitDate
       ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
       : normalized;
     const amount = findAmount(amountSource);
-    const category = detectedExpenseCategory;
     const missing = [];
     if (!amount) missing.push("amount");
-    if (!category) missing.push("category");
     if (expenseDate.needsClarification) missing.push("date");
     return {
       intent: "add_expense",
       status: missing.length ? "needs_clarification" : "needs_confirmation",
-      confidence: amount && category && !expenseDate.needsClarification ? 0.85 : 0.65,
-      data: { amount, category, ...(expenseDate.date ? { expense_date: expenseDate.date } : {}) },
+      confidence: amount && !expenseDate.needsClarification ? 0.85 : 0.65,
+      data: { amount, notes: "", ...(expenseDate.date ? { expense_date: expenseDate.date } : {}) },
       missing
     };
   }
