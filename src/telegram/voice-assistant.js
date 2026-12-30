@@ -384,9 +384,9 @@ export async function handleVoiceAssistantConfirmation({
     };
   }
 
-  const answer = String(text || "").trim().toLowerCase();
+  const answer = String(text || "").trim().toLocaleLowerCase();
   const confirmed = ["да", "yes", "иә", "ия"].includes(answer);
-  const declined = ["нет", "no", "жоқ", "отмена", "cancel"].includes(answer);
+  const declined = ["нет", "no", "жоқ", "отмена", "cancel", "/cancel"].includes(answer);
 
   if (declined) {
     await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
@@ -394,6 +394,63 @@ export async function handleVoiceAssistantConfirmation({
     return {
       reply: locale === "kk" ? "Әрекет тоқтатылды. Ештеңе сақталған жоқ." : locale === "en" ? "Cancelled. Nothing was saved." : "Отменил. Ничего не сохранено.",
       keyboard: keyboards.main
+    };
+  }
+
+  if (data.intent === "add_expense") {
+    const aliases = {
+      fuel: ["топливо", "бензин", "дизель", "заправка", "жанармай", "отын", "fuel", "petrol", "diesel", "gas", "gasoline"],
+      repair: ["ремонт", "ходовка", "подвеска", "жөндеу", "repair"],
+      parts: ["запчасти", "запчасть", "детали", "бөлшектер", "қосалқы бөлшектер", "parts", "spare parts"],
+      other: ["другое", "прочее", "басқа", "other"]
+    };
+    const categoryKey = Object.keys(categoryLabels || {}).find((key) => {
+      const label = String(categoryLabels[key] || "").trim().toLocaleLowerCase();
+      return answer === label || (aliases[key] || []).includes(answer);
+    });
+    if (!categoryKey) {
+      return {
+        reply: locale === "kk"
+          ? "Шығынды сақтау үшін төрт санаттың бірін таңдаңыз: жанармай, қосалқы бөлшектер, жөндеу немесе басқа."
+          : locale === "en"
+            ? "Choose one of the four categories to save this expense: Fuel, Parts, Repair, or Other."
+            : "Чтобы сохранить расход, выбери одну из четырёх категорий: Топливо, Запчасти, Ремонт или Другое.",
+        keyboard: keyboards.expenseCategories || keyboards.expenses
+      };
+    }
+    if (!vehicleId) {
+      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
+      await clearUserState(db, telegramId);
+      return {
+        reply: locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.",
+        keyboard: keyboards.vehicles
+      };
+    }
+    const amount = Number(data.data?.amount);
+    const category = categoryLabels[categoryKey];
+    if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
+      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
+      await clearUserState(db, telegramId);
+      return {
+        reply: locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.",
+        keyboard: keyboards.expenses
+      };
+    }
+    const expenseDate = data.data?.expense_date || getToday().split("-").reverse().join(".");
+    const operationKey = data.operation_key || ("telegram-update-" + updateId);
+    const writeResult = await createExpense(db, telegramId, vehicleId, {
+      category,
+      expense_date: expenseDate,
+      amount,
+      notes: String(data.data?.notes || "").slice(0, 240)
+    }, operationKey, updateId);
+    await clearUserState(db, telegramId);
+    const amountText = amount.toLocaleString(locale === "en" ? "en-US" : "ru-RU");
+    return {
+      reply: writeResult.applied
+        ? (locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amountText + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amountText + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amountText + " тг, " + expenseDate + ".")
+        : (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама шығын қосылмады." : locale === "en" ? "This voice command was already applied. No duplicate expense was added." : "Эта команда уже была выполнена. Повторный расход не добавлен."),
+      keyboard: keyboards.expenses
     };
   }
 
@@ -417,35 +474,6 @@ export async function handleVoiceAssistantConfirmation({
     return {
       reply: locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.",
       keyboard: keyboards.vehicles
-    };
-  }
-
-  if (data.intent === "add_expense") {
-    const category = categoryLabels[data.data?.category];
-    const amount = Number(data.data?.amount);
-    if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
-      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
-      await clearUserState(db, telegramId);
-      return {
-        reply: locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.",
-        keyboard: keyboards.expenses
-      };
-    }
-
-    const expenseDate = data.data?.expense_date || getToday().split("-").reverse().join(".");
-    const operationKey = data.operation_key || ("telegram-update-" + updateId);
-    const writeResult = await createExpense(db, telegramId, vehicleId, {
-      category,
-      expense_date: expenseDate,
-      amount,
-      notes: ""
-    }, operationKey, updateId);
-    await clearUserState(db, telegramId);
-    return {
-      reply: writeResult.applied
-        ? (locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amount.toLocaleString("en-US") + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + ".")
-        : (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама шығын қосылмады." : locale === "en" ? "This voice command was already applied. No duplicate expense was added." : "Эта голосовая команда уже была выполнена. Повторный расход не добавлен."),
-      keyboard: keyboards.expenses
     };
   }
 
@@ -720,13 +748,16 @@ export async function buildVoiceAssistantResponse({
     }
     if (command.intent === "add_expense") {
       const today = command.data.expense_date || getToday().split("-").reverse().join(".");
+      const amount = Number(command.data.amount).toLocaleString(locale === "en" ? "en-US" : "ru-RU");
+      const notes = String(command.data.notes || "").trim();
+      const details = notes ? (locale === "kk" ? "\nТүсініктеме: " : locale === "en" ? "\nComment: " : "\nКомментарий: ") + notes : "";
       return {
         reply: locale === "kk"
-          ? "Мына деректерді сақтайын ба?\n\nСанат: " + categoryLabels[command.data.category] + "\nСома: " + Number(command.data.amount).toLocaleString("ru-RU") + " тг\nКүні: " + today + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+          ? "Шығын анықталды. Сақтау үшін санатты таңдаңыз.\n\nСома: " + amount + " тг\nКүні: " + today + details + "\n\nСанаттар: Жанармай, Қосалқы бөлшектер, Жөндеу, Басқа."
           : locale === "en"
-            ? "Should I save this expense?\n\nCategory: " + categoryLabels[command.data.category] + "\nAmount: " + Number(command.data.amount).toLocaleString("en-US") + " KZT\nDate: " + today + "\n\nReply “Yes” to confirm or “No” to cancel."
-            : "Правильно понял? Сохранить расход?\n\nКатегория: " + categoryLabels[command.data.category] + "\nСумма: " + Number(command.data.amount).toLocaleString("ru-RU") + " тг\nДата: " + today + "\n\nОтветь «Да» для сохранения или «Нет» для отмены.",
-        keyboard: keyboards.confirmation
+            ? "Expense detected. Choose a category to save it.\n\nAmount: " + amount + " KZT\nDate: " + today + details + "\n\nCategories: Fuel, Parts, Repair, Other."
+            : "Распознал расход. Выбери категорию для сохранения.\n\nСумма: " + amount + " тг\nДата: " + today + details + "\n\nКатегории: Топливо, Запчасти, Ремонт, Другое.",
+        keyboard: keyboards.expenseCategories || keyboards.expenses
       };
     }
     if (command.intent === "increment_mileage") {
