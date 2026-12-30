@@ -1,6 +1,7 @@
 import { renderGarage } from "./screens/garage.js";
 import { renderFinance } from "./screens/finance.js";
 import { renderService, initServiceFilters } from "./screens/service.js";
+import { renderReminders, initReminderCalendar } from "./screens/reminders.js";
 import { renderPlaceholder } from "./screens/placeholder.js";
 
 const titles = {
@@ -31,6 +32,9 @@ export function initNavigation() {
     else if (tab === "service") {
       screen.innerHTML = renderService();
       initServiceFilters(screen);
+    } else if (tab === "reminders") {
+      screen.innerHTML = renderReminders();
+      initReminderCalendar(screen);
     } else screen.innerHTML = renderPlaceholder(tab);
 
     navItems.forEach((item) => {
