@@ -1,5 +1,6 @@
 import { renderGarage } from "./screens/garage.js";
 import { renderFinance } from "./screens/finance.js";
+import { renderService, initServiceFilters } from "./screens/service.js";
 import { renderPlaceholder } from "./screens/placeholder.js";
 
 const titles = {
@@ -27,7 +28,10 @@ export function initNavigation() {
     title.textContent = titles[tab] ?? "Автомобильный помощник";
     if (tab === "garage") screen.innerHTML = renderGarage();
     else if (tab === "finance") screen.innerHTML = renderFinance();
-    else screen.innerHTML = renderPlaceholder(tab);
+    else if (tab === "service") {
+      screen.innerHTML = renderService();
+      initServiceFilters(screen);
+    } else screen.innerHTML = renderPlaceholder(tab);
 
     navItems.forEach((item) => {
       const selected = item.dataset.tab === tab;
