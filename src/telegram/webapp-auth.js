@@ -93,7 +93,7 @@ export async function validateTelegramWebAppInitData(rawInitData, botToken, opti
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
 
-  const secretKey = await hmacSha256(encoder.encode("WebAppData"), botToken);
+  const secretKey = await hmacSha256(encoder.encode(botToken), "WebAppData");
   const calculatedHash = toHex(await hmacSha256(secretKey, dataCheckString));
 
   if (!constantTimeEqual(calculatedHash, receivedHash.toLowerCase())) {
