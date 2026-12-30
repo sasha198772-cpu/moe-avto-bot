@@ -52,6 +52,25 @@ test("understands a colloquial amount without a numeric token", async () => {
   assert.equal(result.status, "needs_confirmation");
 });
 
+test("understands a larger colloquial amount such as a three-hundred-thousand shorthand", async () => {
+  const parsed = {
+    intent: "add_expense",
+    status: "needs_clarification",
+    confidence: 0.65,
+    data: { amount: null, notes: "" },
+    missing: ["amount"]
+  };
+  const result = await enrichVoiceExpenseIntent({
+    ai: fakeAi({ intent: "add_expense", amount_tenge: 300000, description: "В ходовку", confidence: 0.9 }),
+    transcript: "Вложил трёхсотку в ходовку",
+    parsed,
+    todayIso: "2026-12-30"
+  });
+  assert.equal(result.data.amount, 300000);
+  assert.equal(result.data.notes, "В ходовку");
+  assert.equal(result.status, "needs_confirmation");
+});
+
 test("supports mixed Kazakh and Russian phrasing", async () => {
   const parsed = {
     intent: "add_expense",
