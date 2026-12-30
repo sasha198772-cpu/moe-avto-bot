@@ -6,6 +6,7 @@ on:
       - refactor/miniapp-foundation-20261227
   push:
     branches:
+      - refactor/miniapp-foundation-20261227
       - feat/voice-expense-smart-category-20261230
 
 permissions:
