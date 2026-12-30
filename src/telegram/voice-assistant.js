@@ -748,13 +748,16 @@ export async function buildVoiceAssistantResponse({
     }
     if (command.intent === "add_expense") {
       const today = command.data.expense_date || getToday().split("-").reverse().join(".");
+      const amount = Number(command.data.amount).toLocaleString(locale === "en" ? "en-US" : "ru-RU");
+      const notes = String(command.data.notes || "").trim();
+      const details = notes ? (locale === "kk" ? "\\nТүсініктеме: " : locale === "en" ? "\\nComment: " : "\\nКомментарий: ") + notes : "";
       return {
         reply: locale === "kk"
-          ? "Мына деректерді сақтайын ба?\n\nСанат: " + categoryLabels[command.data.category] + "\nСома: " + Number(command.data.amount).toLocaleString("ru-RU") + " тг\nКүні: " + today + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+          ? "Шығын анықталды. Сақтау үшін санатты таңдаңыз.\\n\\nСома: " + amount + " тг\\nКүні: " + today + details + "\\n\\nСанаттар: Жанармай, Қосалқы бөлшектер, Жөндеу, Басқа."
           : locale === "en"
-            ? "Should I save this expense?\n\nCategory: " + categoryLabels[command.data.category] + "\nAmount: " + Number(command.data.amount).toLocaleString("en-US") + " KZT\nDate: " + today + "\n\nReply “Yes” to confirm or “No” to cancel."
-            : "Правильно понял? Сохранить расход?\n\nКатегория: " + categoryLabels[command.data.category] + "\nСумма: " + Number(command.data.amount).toLocaleString("ru-RU") + " тг\nДата: " + today + "\n\nОтветь «Да» для сохранения или «Нет» для отмены.",
-        keyboard: keyboards.confirmation
+            ? "Expense detected. Choose a category to save it.\\n\\nAmount: " + amount + " KZT\\nDate: " + today + details + "\\n\\nCategories: Fuel, Parts, Repair, Other."
+            : "Распознал расход. Выбери категорию для сохранения.\\n\\nСумма: " + amount + " тг\\nДата: " + today + details + "\\n\\nКатегории: Топливо, Запчасти, Ремонт, Другое.",
+        keyboard: keyboards.expenseCategories || keyboards.expenses
       };
     }
     if (command.intent === "increment_mileage") {
