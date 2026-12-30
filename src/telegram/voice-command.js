@@ -1,10 +1,10 @@
 import { parseMileage } from "../domain/parse-mileage.js";
 
 const CATEGORY_ALIASES = [
-  { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "fuel", "petrol", "diesel", "gas", "gasoline", "refuel"] },
-  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop"] },
-  { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part"] },
-  { category: "other", words: ["другое", "прочее", "басқа", "other"] }
+  { category: "fuel", words: ["топливо", "бензин", "дизель", "заправ", "жанармай", "отын", "fuel", "petrol", "diesel", "gas", "gasoline", "refuel"] },
+  { category: "repair", words: ["ремонт", "жөндеу", "repair", "механик", "mechanic", "workshop", "suspension", "brakes", "engine", "bodywork", "ходов", "подвес", "жүріс бөлігі", "двигател", "тормоз", "сварк", "электрик"] },
+  { category: "parts", words: ["запчаст", "детал", "бөлшек", "parts", "spare part", "аккумулятор", "фильтр", "резин", "шины", "колодк", "генератор", "стартер", "battery", "filter", "tyres", "tires", "brake pads", "alternator"] },
+  { category: "other", words: ["другое", "прочее", "басқа", "other", "мойк", "парков", "эвакуатор", "штраф", "car wash", "parking", "towing", "tow"] }
 ];
 
 const hasAny = (value, words) => words.some((word) => value.includes(word));
@@ -172,6 +172,12 @@ function findAmount(value) {
   if (millionMatch) {
     const amount = Number(millionMatch[1]) * 1000000;
     if (Number.isSafeInteger(amount) && amount > 0) return amount;
+  }
+
+  // Do not read the numeric part of colloquial money units as a literal amount.
+  // The multilingual AI fallback resolves these forms in context or asks for clarification.
+  if (/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:косар\p{L}*|касар\p{L}*|тыщ\p{L}*|сотк\p{L}*|полтинник\p{L}*|полтос\p{L}*|лям\p{L}*|grand|bucks?)/u.test(value)) {
+    return null;
   }
 
   // A quantity such as "40 liters" is not the money amount. Remove
@@ -404,14 +410,14 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   }
 
   const maintenanceRequested = hasAny(normalized, [
-    "обслуживание", "ремонт", "замена масла", "замену масла", "заменил масло",
+    "обслуживание", "замена масла", "замену масла", "заменил масло",
     "поменял масло", "масло поменял", "поменял фильтр", "заменил фильтр", "техобслуживание",
     "maintenance", "service", "oil change", "changed the oil", "change the oil", "replaced the oil", "oil replacement", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
   if (maintenanceRequested) {
-    const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(\d{1,3}(?:[\s.-]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
+    const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(?:на\s+)?(\d{1,3}(?:[\s.-]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
     const intervalKm = intervalMatch ? parseMileage(intervalMatch[1]) : null;
-    const costMatch = normalized.match(/(?:^|\s)(?:цена|стоимость|обошлось|заплатил|за|cost|price)\s*(?:в\s+|:\s*)?(.+)$/u);
+    const costMatch = normalized.match(/(?:^|\s)(?:цена|стоимость|обошлось|заплатил|за|cost|price)(?=\s|$)\s*(?:в\s+|:\s*)?(.+)$/u);
     const cost = costMatch
       ? (findAmount(costMatch[1]) || parseSpokenNumber(costMatch[1]))
       : findCurrencyAmount(normalized);
@@ -435,25 +441,30 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   }
 
   const detectedExpenseCategory = findCategory(normalized);
-  if (detectedExpenseCategory || hasAny(normalized, [
-    "расход", "потратил", "потратила", "оплатил", "оплатила", "купил", "купила",
-    "шығын", "төледім", "төледі", "құйдым", "spent", "paid", "bought", "purchase", "expense"
-  ])) {
-    const expenseDate = resolveExpenseDate(transcript, todayIso);
-    const amountSource = expenseDate.explicitDate
-      ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
-      : normalized;
-    const amount = findAmount(amountSource);
-    const category = detectedExpenseCategory;
+  const expenseIntentCue = hasAny(normalized, [
+    "расход", "потратил", "потратила", "вбухал", "вбухала",
+    "вложил", "вложила", "истратил", "истратила", "отдал", "отдала",
+    "оплатил", "оплатила", "заплатил", "заплатила", "купил", "купила",
+    "ушло", "ушел", "вылез", "вылезло", "обошлось", "обошлась",
+    "шығын", "жұмса", "шығындал", "төле", "бердім", "құйдым", "сатып ал", "ақша кет",
+    "spent", "spend", "paid", "pay", "bought", "purchased", "purchase", "expense", "cost", "invested"
+  ]);
+  const expenseDate = resolveExpenseDate(transcript, todayIso);
+  const amountSource = expenseDate.explicitDate
+    ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
+    : normalized;
+  const foreignCurrencyMention = /(?:\b(?:usd|dollars?|rub(?:le|les)?|руб(?:ль|ля|лей)?|eur|euros?|gbp|pounds?)\b|[$€£¥])/iu.test(normalized);
+  const amount = foreignCurrencyMention ? null : findAmount(amountSource);
+  const colloquialMoneyCue = /(?:косар\p{L}*|касар\p{L}*|тыщ\p{L}*|сотк\p{L}*|полтин\p{L}*|полтос\p{L}*|лям\p{L}*|grand|bucks?)/u.test(normalized);
+  if (expenseIntentCue || (detectedExpenseCategory && (amount !== null || colloquialMoneyCue))) {
     const missing = [];
     if (!amount) missing.push("amount");
-    if (!category) missing.push("category");
     if (expenseDate.needsClarification) missing.push("date");
     return {
       intent: "add_expense",
       status: missing.length ? "needs_clarification" : "needs_confirmation",
-      confidence: amount && category && !expenseDate.needsClarification ? 0.85 : 0.65,
-      data: { amount, category, ...(expenseDate.date ? { expense_date: expenseDate.date } : {}) },
+      confidence: amount && !expenseDate.needsClarification ? 0.85 : 0.65,
+      data: { amount, notes: "", ...(expenseDate.date ? { expense_date: expenseDate.date } : {}) },
       missing
     };
   }
