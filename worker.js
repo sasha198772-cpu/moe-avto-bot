@@ -1303,7 +1303,7 @@ var worker_default = {
         replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
         keyboard = documentsKeyboard;
       } else {
-        const state = message.voice ? voiceConversationState : await getUserState(env.DB, userId);
+        const state = voiceConversationState;
         if (state) {
           const data = JSON.parse(state.data || "{}");
           if (state.step === "voice_document_confirm") {
