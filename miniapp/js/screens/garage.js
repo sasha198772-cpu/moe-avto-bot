@@ -49,6 +49,7 @@ export function renderGarage(bootstrap = null, connectionError = "") {
       <p class="eyebrow">ВАШ ГАРАЖ · ${vehicles.length} ${vehicles.length === 1 ? "АВТОМОБИЛЬ" : "АВТОМОБИЛЯ"}</p>
       <h2>Автомобиль под контролем</h2>
       <p class="muted">Данные загружены из вашего гаража.</p>
+      ${vehicles.length > 1 ? '<p class="muted">Проведите по карточке влево или вправо, чтобы переключить автомобиль.</p>' : ""}
     </section>
 
     <section class="vehicle-list" aria-label="Выбранный автомобиль">
