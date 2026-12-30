@@ -453,7 +453,8 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
   const amountSource = expenseDate.explicitDate
     ? normalizeTranscript(String(transcript).replace(expenseDate.explicitDate, " "))
     : normalized;
-  const amount = findAmount(amountSource);
+  const foreignCurrencyMention = /(?:\\b(?:usd|dollars?|rub(?:le|les)?|руб(?:ль|ля|лей)?|eur|euros?|gbp|pounds?)\\b|[$€£¥])/iu.test(normalized);
+  const amount = foreignCurrencyMention ? null : findAmount(amountSource);
   const colloquialMoneyCue = /(?:косар\p{L}*|касар\p{L}*|тыщ\p{L}*|сотк\p{L}*|полтин\p{L}*|полтос\p{L}*|лям\p{L}*|grand|bucks?)/u.test(normalized);
   if (expenseIntentCue || (detectedExpenseCategory && (amount !== null || colloquialMoneyCue))) {
     const missing = [];
