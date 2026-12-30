@@ -2510,6 +2510,25 @@ var worker_default = {
           keyboard = { ...keyboard, keyboard: [...keyboard.keyboard, [{ text: voiceButtonText }]] };
         }
       }
+      if (keyboard && Array.isArray(keyboard.keyboard) && env.MINI_APP_ORIGIN) {
+        const miniAppButtonText = locale === "kk"
+          ? "🚗 Қосымшаны ашу"
+          : locale === "en"
+            ? "🚗 Open app"
+            : "🚗 Открыть приложение";
+        const hasMiniAppButton = keyboard.keyboard.some((row) =>
+          Array.isArray(row) && row.some((button) => button.text === miniAppButtonText)
+        );
+        if (!hasMiniAppButton) {
+          keyboard = {
+            ...keyboard,
+            keyboard: [
+              ...keyboard.keyboard,
+              [{ text: miniAppButtonText, web_app: { url: env.MINI_APP_ORIGIN } }]
+            ]
+          };
+        }
+      }
       if (updateId !== null) {
         diagnosticStage = "save_processed_update_response";
         await saveProcessedUpdateResponse(env.DB, chatId, (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId);
