@@ -216,6 +216,11 @@ test("does not read colloquial money units as literal numeric amounts", () => {
   assert.equal(result.intent, "add_expense");
   assert.equal(result.data.amount, null);
   assert.ok(result.missing.includes("amount"));
+
+  const withoutVerb = parseVoiceCommand("Сотка на ходовку", "ru", "2026-12-30");
+  assert.equal(withoutVerb.intent, "add_expense");
+  assert.equal(withoutVerb.data.amount, null);
+  assert.ok(withoutVerb.missing.includes("amount"));
 });
 
 test("parses Russian spoken amounts", () => {
