@@ -41,3 +41,7 @@ export async function apiRequest(path, options = {}) {
 export function getBootstrap() {
   return apiRequest("/bootstrap");
 }
+
+export function switchActiveVehicle(vehicleId) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/active`, { method: "PUT" });
+}
