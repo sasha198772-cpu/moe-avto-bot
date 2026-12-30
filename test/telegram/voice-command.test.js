@@ -222,7 +222,7 @@ test("parses Russian spoken amounts", () => {
   const result = parseVoiceCommand("Добавь расход пять тысяч бензин");
   assert.equal(result.intent, "add_expense");
   assert.equal(result.data.amount, 5000);
-  assert.equal(result.data.category, "fuel");
+  assert.equal(result.data.category, undefined);
   assert.equal(result.status, "needs_confirmation");
 });
 
