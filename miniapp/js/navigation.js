@@ -2,7 +2,7 @@ import { renderGarage } from "./screens/garage.js";
 import { renderFinance } from "./screens/finance.js";
 import { renderService, initServiceFilters } from "./screens/service.js";
 import { renderReminders, initReminderCalendar } from "./screens/reminders.js";
-import { renderProfile, initProfileSettings } from "./screens/profile.js";
+import { renderProfile, initProfileSettings, applySavedAppearance } from "./screens/profile.js";
 import { renderPlaceholder } from "./screens/placeholder.js";
 
 const titles = {
@@ -70,5 +70,6 @@ export function initNavigation() {
     feedback.textContent = `${label}: функция появится после подключения данных бота.`;
   });
 
+  applySavedAppearance();
   showTab("garage");
 }
