@@ -1,0 +1,121 @@
+const themes = {
+  graphite: { label: "Графит", colors: ["#0b1219", "#55d9e8"] },
+  ocean: { label: "Океан", colors: ["#091923", "#4da8ff"] },
+  forest: { label: "Лес", colors: ["#101b17", "#69d69a"] },
+  violet: { label: "Фиолет", colors: ["#171222", "#b69aff"] }
+};
+
+export function renderProfile() {
+  return `
+    <section class="profile-screen">
+      <section class="profile-identity">
+        <div class="profile-avatar">А</div>
+        <div>
+          <p class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
+          <h2>Ваш профиль</h2>
+          <p class="muted">Настройки приложения и внешний вид.</p>
+        </div>
+      </section>
+
+      <section class="profile-panel">
+        <div class="section-heading"><h2>Язык приложения</h2><span class="muted">3 языка</span></div>
+        <div class="profile-language-list" role="group" aria-label="Выбор языка">
+          <button type="button" class="profile-language active" data-language="ru"><span>🇷🇺</span><span><strong>Русский</strong><small>Текущий язык</small></span><b>✓</b></button>
+          <button type="button" class="profile-language" data-language="kk"><span>🇰🇿</span><span><strong>Қазақша</strong><small>Казахский</small></span><b></b></button>
+          <button type="button" class="profile-language" data-language="en"><span>🇬🇧</span><span><strong>English</strong><small>Английский</small></span><b></b></button>
+        </div>
+        <p class="profile-note">Выбор языка сохранится в этом браузере. Полный перевод экранов подключим вместе с локализацией приложения.</p>
+      </section>
+
+      <section class="profile-panel">
+        <div class="section-heading"><h2>Оформление</h2><span class="muted">Готовые темы</span></div>
+        <div class="theme-grid">
+          <button type="button" class="theme-option active" data-theme-choice="graphite"><span class="theme-preview theme-graphite"><i></i><i></i><i></i></span><strong>Графит</strong><small>TECH · основной</small></button>
+          <button type="button" class="theme-option" data-theme-choice="ocean"><span class="theme-preview theme-ocean"><i></i><i></i><i></i></span><strong>Океан</strong><small>Холодный синий</small></button>
+          <button type="button" class="theme-option" data-theme-choice="forest"><span class="theme-preview theme-forest"><i></i><i></i><i></i></span><strong>Лес</strong><small>Спокойный зелёный</small></button>
+          <button type="button" class="theme-option" data-theme-choice="violet"><span class="theme-preview theme-violet"><i></i><i></i><i></i></span><strong>Фиолет</strong><small>Глубокий оттенок</small></button>
+        </div>
+      </section>
+
+      <section class="profile-panel">
+        <div class="section-heading"><h2>Свой цвет акцента</h2><span class="muted">Тонкая настройка</span></div>
+        <label class="profile-color-row" for="profile-accent">
+          <span><strong>Цвет интерфейса</strong><small>Кнопки, выделения и значки</small></span>
+          <input id="profile-accent" type="color" value="#55d9e8" aria-label="Выбрать цвет акцента">
+        </label>
+        <button class="profile-reset" type="button" data-profile-reset>Сбросить оформление</button>
+      </section>
+
+      <p class="profile-footer">Автомобильный помощник · TECH</p>
+    </section>
+  `;
+}
+
+export function initProfileSettings(root) {
+  const savedTheme = localStorage.getItem("auto-helper-theme") || "graphite";
+  const savedAccent = localStorage.getItem("auto-helper-accent");
+  const savedLanguage = localStorage.getItem("auto-helper-language") || "ru";
+
+  function applyTheme(themeName, accent = null) {
+    const theme = themes[themeName] || themes.graphite;
+    document.documentElement.dataset.theme = themeName;
+    document.documentElement.style.setProperty("--bg", theme.colors[0]);
+    document.documentElement.style.setProperty("--accent", accent || theme.colors[1]);
+    document.documentElement.style.setProperty("--accent-soft", accent ? `color-mix(in srgb, ${accent} 14%, transparent)` : "rgba(85,217,232,.12)");
+    root.querySelectorAll("[data-theme-choice]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.themeChoice === themeName);
+    });
+  }
+
+  applyTheme(savedTheme, savedAccent);
+  const colorInput = root.querySelector("#profile-accent");
+  if (savedAccent && colorInput) colorInput.value = savedAccent;
+
+  root.querySelectorAll("[data-language]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.language === savedLanguage);
+    button.querySelector("b").textContent = button.dataset.language === savedLanguage ? "✓" : "";
+  });
+
+  root.addEventListener("click", (event) => {
+    const themeButton = event.target.closest("[data-theme-choice]");
+    if (themeButton) {
+      const themeName = themeButton.dataset.themeChoice;
+      localStorage.setItem("auto-helper-theme", themeName);
+      localStorage.removeItem("auto-helper-accent");
+      if (colorInput) colorInput.value = themes[themeName].colors[1];
+      applyTheme(themeName);
+      return;
+    }
+
+    const languageButton = event.target.closest("[data-language]");
+    if (languageButton) {
+      const language = languageButton.dataset.language;
+      localStorage.setItem("auto-helper-language", language);
+      root.querySelectorAll("[data-language]").forEach((button) => {
+        const selected = button.dataset.language === language;
+        button.classList.toggle("active", selected);
+        button.querySelector("b").textContent = selected ? "✓" : "";
+      });
+      return;
+    }
+
+    if (event.target.closest("[data-profile-reset]")) {
+      localStorage.removeItem("auto-helper-theme");
+      localStorage.removeItem("auto-helper-accent");
+      localStorage.removeItem("auto-helper-language");
+      if (colorInput) colorInput.value = themes.graphite.colors[1];
+      applyTheme("graphite");
+      root.querySelectorAll("[data-language]").forEach((button) => {
+        const selected = button.dataset.language === "ru";
+        button.classList.toggle("active", selected);
+        button.querySelector("b").textContent = selected ? "✓" : "";
+      });
+    }
+  });
+
+  colorInput?.addEventListener("input", () => {
+    const accent = colorInput.value;
+    localStorage.setItem("auto-helper-accent", accent);
+    applyTheme(document.documentElement.dataset.theme || "graphite", accent);
+  });
+}
