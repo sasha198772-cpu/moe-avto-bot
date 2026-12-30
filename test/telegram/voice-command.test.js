@@ -211,6 +211,13 @@ test("keeps existing oil-change maintenance commands separate from ordinary expe
   assert.equal(paidForOil.intent, "add_maintenance");
 });
 
+test("does not silently treat foreign-currency amounts as tenge", () => {
+  const result = parseVoiceCommand("Paid 50 dollars for fuel", "en", "2026-12-30");
+  assert.equal(result.intent, "add_expense");
+  assert.equal(result.data.amount, null);
+  assert.ok(result.missing.includes("amount"));
+});
+
 test("does not read colloquial money units as literal numeric amounts", () => {
   const result = parseVoiceCommand("Вбухал 50 косарей на ходовку", "ru", "2026-12-30");
   assert.equal(result.intent, "add_expense");
