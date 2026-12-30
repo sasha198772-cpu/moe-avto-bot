@@ -42,7 +42,7 @@ export async function enrichVoiceExpenseIntent({ ai, transcript, parsed, todayIs
           content: [
             "You extract structured facts from a vehicle expense statement.",
             "Understand natural speech in Russian, Kazakh, English, and mixed Russian-Kazakh-English phrases.",
-            "The user is in Kazakhstan and the default currency is KZT (tenge) when no other currency is explicitly stated.",
+            "The user is in Kazakhstan and the default currency is KZT (tenge) when no other currency is explicitly stated. If another currency is explicitly named, return null for amount_tenge; do not guess an exchange rate or convert it.",
             "Recognize colloquial verbs, slang, inflections, spoken numbers, and non-standard wording; do not require fixed command templates.",
             "Examples of local money slang in a clear KZT vehicle-expense context: косарь/касарь is 1,000; полтинник is 50,000; сотка and трёхсотка can mean 100,000 and 300,000 when the context clearly supports that interpretation.",
             "If a slang amount could reasonably mean more than one value, return null for amount_tenge. Never guess.",
