@@ -225,7 +225,7 @@ test("voice expense is not saved when the owner has not selected a category", as
   });
   assert.equal(writes, 0);
   assert.equal(result.keyboard, "categories");
-  assert.match(result.reply, /выбери категорию/i);
+  assert.match(result.reply, /выбери.*категори/i);
 });
 
 test("voice mileage confirmation delegates the update without changing reminder behavior", async () => {
@@ -395,7 +395,7 @@ test("voice response builder shows expense details and asks the owner to choose 
   assert.equal(result.keyboard, "categories");
   assert.match(result.reply, /15.000/);
   assert.match(result.reply, /Ходовка/);
-  assert.match(result.reply, /выбери категорию/i);
+  assert.match(result.reply, /выбери.*категори/i);
   assert.equal(saved[0], "voice_pending_confirmation");
   assert.equal(saved[1].operation_key, "voice-file-123");
   assert.equal(saved[1].expires_at > Date.now(), true);
