@@ -446,8 +446,8 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "вложил", "вложила", "истратил", "истратила", "отдал", "отдала",
     "оплатил", "оплатила", "заплатил", "заплатила", "купил", "купила",
     "ушло", "ушел", "вылез", "вылезло", "обошлось", "обошлась",
-    "шығын", "жұмсадым", "жұмсадық", "шығындалдым", "төледім", "төледі", "бердім", "құйдым",
-    "spent", "paid", "bought", "purchase", "expense", "cost", "invested"
+    "шығын", "жұмса", "шығындал", "төле", "бердім", "құйдым", "сатып ал", "ақша кет",
+    "spent", "spend", "paid", "pay", "bought", "purchased", "purchase", "expense", "cost", "invested"
   ]);
   if (expenseIntentCue || (detectedExpenseCategory && findAmount(normalized) !== null)) {
     const expenseDate = resolveExpenseDate(transcript, todayIso);
