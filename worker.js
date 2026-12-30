@@ -259,9 +259,9 @@ var worker_default = {
       const commandTranscript = voiceTranscript || (
         rawText && !actionByLabel.has(rawText) && !voiceConversationState ? rawText : null
       );
-      const voiceCorrectionRules = commandTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
+      const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
       let voiceCommand = parseVoiceAssistantCommand(commandTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
-      voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: commandTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
+      voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
       voiceCommand = await enrichVoiceExpenseIntent({ ai: env.AI, transcript: commandTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
       if (commandTranscript && !voiceOperationKey) {
         voiceOperationKey = "telegram-update-" + updateId;
