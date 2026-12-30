@@ -176,7 +176,7 @@ function findAmount(value) {
 
   // Do not read the numeric part of colloquial money units as a literal amount.
   // The multilingual AI fallback resolves these forms in context or asks for clarification.
-  if (/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:косар\p{L}*|касар\p{L}*|тыщ\p{L}*|сотк\p{L}*|полтинник\p{L}*|лям\p{L}*)/u.test(value)) {
+  if (/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:косар\p{L}*|касар\p{L}*|тыщ\p{L}*|сотк\p{L}*|полтинник\p{L}*|полтос\p{L}*|лям\p{L}*|grand|bucks?)/u.test(value)) {
     return null;
   }
 
