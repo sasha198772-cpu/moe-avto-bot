@@ -249,10 +249,20 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
+      if (!message.voice) {
+        voiceConversationState = await getUserState(env.DB, userId);
+      }
+      const commandTranscript = voiceTranscript || (
+        rawText && !actionByLabel.has(rawText) && !voiceConversationState ? rawText : null
+      );
       const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
-      let voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
+      let voiceCommand = parseVoiceAssistantCommand(commandTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
       voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
-      voiceCommand = await enrichVoiceExpenseIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
+      voiceCommand = await enrichVoiceExpenseIntent({ ai: env.AI, transcript: commandTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
+      if (commandTranscript && voiceCommand?.status === "needs_confirmation" && !voiceOperationKey) {
+        voiceOperationKey = "telegram-update-" + updateId;
+      }
+      voiceContext.voiceOperationKey = voiceOperationKey;
       if (voiceCommand?.status === "ready" && voiceCommand.intent === "set_language") {
         const targetLanguage = voiceCommand.data?.language;
         if (["kk", "ru", "en"].includes(targetLanguage)) {
