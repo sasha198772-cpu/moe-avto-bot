@@ -263,7 +263,7 @@ var worker_default = {
       let voiceCommand = parseVoiceAssistantCommand(commandTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
       voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
       voiceCommand = await enrichVoiceExpenseIntent({ ai: env.AI, transcript: commandTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
-      if (commandTranscript && !voiceOperationKey) {
+      if (commandTranscript && voiceCommand?.status === "needs_confirmation" && !voiceOperationKey) {
         voiceOperationKey = "telegram-update-" + updateId;
       }
       voiceContext.voiceOperationKey = voiceOperationKey;
