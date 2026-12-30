@@ -750,7 +750,7 @@ export async function buildVoiceAssistantResponse({
       const today = command.data.expense_date || getToday().split("-").reverse().join(".");
       const amount = Number(command.data.amount).toLocaleString(locale === "en" ? "en-US" : "ru-RU");
       const notes = String(command.data.notes || "").trim();
-      const details = notes ? (locale === "kk" ? "\\nТүсініктеме: " : locale === "en" ? "\\nComment: " : "\\nКомментарий: ") + notes : "";
+      const details = notes ? (locale === "kk" ? "\nТүсініктеме: " : locale === "en" ? "\nComment: " : "\nКомментарий: ") + notes : "";
       return {
         reply: locale === "kk"
           ? "Шығын анықталды. Сақтау үшін санатты таңдаңыз.\\n\\nСома: " + amount + " тг\\nКүні: " + today + details + "\\n\\nСанаттар: Жанармай, Қосалқы бөлшектер, Жөндеу, Басқа."
