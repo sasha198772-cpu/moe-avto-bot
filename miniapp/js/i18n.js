@@ -77,7 +77,7 @@ function translateValue(value) {
   if (!dictionary || !value) return value;
   const trimmed = value.trim();
   if (dictionary[trimmed]) return value.replace(trimmed, dictionary[trimmed]);
-  const garageHeading = trimmed.match(/^ВАШ ГАРАЖ · (\\d+) (АВТОМОБИЛЬ|АВТОМОБИЛЯ)$/);
+  const garageHeading = trimmed.match(/^ВАШ ГАРАЖ · (\d+) (АВТОМОБИЛЬ|АВТОМОБИЛЯ)$/);
   if (garageHeading) {
     const count = garageHeading[1];
     const translated = activeLanguage === "en"
