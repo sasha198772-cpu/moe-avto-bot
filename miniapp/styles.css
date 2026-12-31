@@ -1696,3 +1696,50 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .reminder-add-button:active { transform:translateY(1px) scale(.99); filter:brightness(1.16); }
 .reminder-add-button:focus-visible { outline:2px solid #e6bd82; outline-offset:5px; border-radius:18px; }
 @media (prefers-reduced-motion:reduce) { .reminder-add-button { transition:none; } }
+
+
+/* Ornate bronze-and-petrol photo-frame border around the calendar */
+.calendar-panel {
+  position:relative;
+  isolation:isolate;
+  border:8px solid transparent;
+  border-radius:23px;
+  background:
+    linear-gradient(150deg,#172a36,#101b24) padding-box,
+    linear-gradient(135deg,#e0c18e 0%,#72563c 13%,#d6b27b 24%,#354b55 38%,#c5a477 52%,#5d4938 68%,#d9bd8d 83%,#806044 100%) border-box;
+  box-shadow:
+    inset 0 0 0 1px rgba(238,211,163,.2),
+    inset 0 0 18px rgba(0,0,0,.35),
+    0 0 0 1px rgba(9,15,20,.9),
+    0 8px 22px rgba(0,0,0,.28);
+}
+.calendar-panel::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:2px;
+  border:2px solid rgba(232,202,151,.62);
+  border-radius:14px;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 8px 8px,rgba(242,211,157,.95) 0 1.2px,rgba(116,82,52,.9) 1.5px 3px,transparent 3.5px),
+    radial-gradient(circle at calc(100% - 8px) 8px,rgba(242,211,157,.95) 0 1.2px,rgba(116,82,52,.9) 1.5px 3px,transparent 3.5px),
+    radial-gradient(circle at 8px calc(100% - 8px),rgba(242,211,157,.95) 0 1.2px,rgba(116,82,52,.9) 1.5px 3px,transparent 3.5px),
+    radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),rgba(242,211,157,.95) 0 1.2px,rgba(116,82,52,.9) 1.5px 3px,transparent 3.5px),
+    repeating-linear-gradient(45deg,transparent 0 7px,rgba(219,183,128,.08) 7px 8px,transparent 8px 14px);
+  opacity:.9;
+}
+.calendar-panel::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:6px;
+  border:1px solid rgba(219,185,132,.22);
+  border-radius:13px;
+  pointer-events:none;
+  box-shadow:inset 0 0 0 1px rgba(9,17,22,.65);
+}
+.calendar-panel > * {
+  position:relative;
+  z-index:1;
+}
