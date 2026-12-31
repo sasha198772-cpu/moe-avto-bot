@@ -81,6 +81,11 @@ export function renderGarage(bootstrap = null, connectionError = "") {
             <div><span>Текущий пробег</span><strong>${escapeHtml(mileage)}</strong></div>
             <div><span>Автомобилей в гараже</span><strong>${vehicles.length}</strong></div>
           </div>
+          <div class="vehicle-management-actions">
+            <button class="vehicle-edit-plaque" type="button" data-action="vehicle-edit"><span aria-hidden="true">✎</span><strong>Настроить авто</strong></button>
+            <button class="vehicle-photo-plaque" type="button" data-vehicle-photo-pick><span aria-hidden="true">▧</span><strong>Фото автомобиля</strong></button>
+            <input class="vehicle-photo-input" type="file" accept="image/*" hidden>
+          </div>
           <div class="vehicle-actions">
             <button class="action-chip" type="button" data-action="expense">＋ Расход</button>
             <button class="action-chip" type="button" data-action="service">＋ Сервис</button>
@@ -105,6 +110,7 @@ export function renderGarage(bootstrap = null, connectionError = "") {
         <article class="detail-tile"><span>Пробег</span><strong>${escapeHtml(mileage)}</strong><small>Текущие показания</small></article>
         <article class="detail-tile"><span>Двигатель</span><strong>${escapeHtml(active.engine || "Не указан")}</strong><small>${escapeHtml(active.engine_volume ? `${active.engine_volume} л` : "Объём не указан")}</small></article>
         <article class="detail-tile"><span>Год выпуска</span><strong>${escapeHtml(active.year || "Не указан")}</strong><small>Данные автомобиля</small></article>
+        <article class="detail-tile detail-tile-vin"><span>VIN / номер рамы</span><strong>${escapeHtml(active.vin || "Не указан")}</strong><small>Идентификационный номер автомобиля</small></article>
       </div>
     </section>
     <p class="notice">Подключение к тестовой базе. Пока доступна загрузка данных гаража.</p>
