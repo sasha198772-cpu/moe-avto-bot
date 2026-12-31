@@ -88,6 +88,14 @@ export function createReminder(vehicleId, reminder) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/reminders`, { method: "POST", body: reminder });
 }
 
+export function updateReminder(vehicleId, reminderId, reminder) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/reminders/${encodeURIComponent(reminderId)}`, { method: "PATCH", body: reminder });
+}
+
+export function deleteReminder(vehicleId, reminderId) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/reminders/${encodeURIComponent(reminderId)}`, { method: "DELETE" });
+}
+
 export function updateMileage(vehicleId, mileage) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/mileage`, { method: "PATCH", body: { mileage } });
 }
