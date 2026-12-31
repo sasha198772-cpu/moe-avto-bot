@@ -1081,3 +1081,46 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   color:#8ce8d8;
   text-shadow:0 0 7px rgba(92,238,211,.6);
 }
+
+/* Precision instrument display for the grand total */
+.finance-total-card .finance-total-display {
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  padding:3px 0 7px;
+  color:#e8fff9;
+  background:linear-gradient(100deg,#f4ffff 0%,#83f4e8 34%,#d8e8ff 62%,#f5d79a 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  font-family:"Arial Narrow","Roboto Condensed",system-ui,sans-serif;
+  font-size:clamp(29px,8vw,42px);
+  font-weight:950;
+  line-height:1.12;
+  letter-spacing:-.055em;
+  font-variant-numeric:tabular-nums lining-nums;
+  overflow-wrap:anywhere;
+  filter:drop-shadow(0 2px 0 rgba(4,15,22,.75)) drop-shadow(0 0 7px rgba(91,244,225,.22));
+  text-shadow:0 0 18px rgba(91,244,225,.16);
+}
+.finance-total-card .finance-total-display::after {
+  content:"";
+  display:block;
+  width:38%;
+  min-width:72px;
+  height:2px;
+  margin-top:5px;
+  border-radius:2px;
+  background:linear-gradient(90deg,#72f5e6,rgba(114,245,230,0));
+  box-shadow:0 0 8px rgba(91,244,225,.55);
+}
+.finance-total-card .finance-total-display small {
+  margin-left:5px;
+  color:#f1d69a;
+  -webkit-text-fill-color:#f1d69a;
+  font-size:.48em;
+  font-weight:850;
+  letter-spacing:.04em;
+  vertical-align:baseline;
+  text-shadow:0 0 9px rgba(241,214,154,.35);
+}
