@@ -2834,23 +2834,28 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 }
 
 
-/* Smooth section transitions — handled locally in the Telegram WebView */
-#screen.screen-section-enter {
-  animation: screen-section-enter .3s cubic-bezier(.2,.72,.25,1) both;
+/* Smooth section transitions — animate the newly rendered section itself */
+#screen > .screen-section-enter {
+  animation: screen-section-enter .42s cubic-bezier(.18,.72,.22,1) both;
   transform-origin: 50% 12%;
+  backface-visibility: hidden;
 }
 @keyframes screen-section-enter {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(0, 11px, 0) scale(.992);
+    transform: translate3d(0, 22px, 0) scale(.985);
   }
-  to {
+  65% {
+    opacity: .92;
+    transform: translate3d(0, -2px, 0) scale(1.002);
+  }
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #screen.screen-section-enter {
+  #screen > .screen-section-enter {
     animation: none;
   }
 }
