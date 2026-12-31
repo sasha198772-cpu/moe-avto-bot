@@ -727,3 +727,23 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   .vehicle-actions .action-chip-reminder span,
   .vehicle-actions .action-chip-mileage span { font-size:10px; }
 }
+
+
+/* Refined silhouettes: keep the playful asymmetry, remove the jagged sawtooth edge */
+.vehicle-actions .action-chip-reminder,
+.vehicle-actions .action-chip-mileage {
+  border-radius:0;
+  clip-path:polygon(
+    0 22%, 8% 5%, 20% 0, 83% 0, 96% 13%,
+    100% 31%, 96% 76%, 88% 100%, 16% 100%,
+    3% 86%, 0 66%, 5% 45%
+  );
+}
+.vehicle-actions .action-chip-reminder::before,
+.vehicle-actions .action-chip-mileage::before {
+  clip-path:polygon(
+    0 22%, 8% 5%, 20% 0, 83% 0, 96% 13%,
+    100% 31%, 96% 76%, 88% 100%, 16% 100%,
+    3% 86%, 0 66%, 5% 45%
+  );
+}
