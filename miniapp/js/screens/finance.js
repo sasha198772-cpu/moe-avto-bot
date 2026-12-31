@@ -87,7 +87,7 @@ export function renderFinance(dashboard = {}) {
 
       <section class="finance-panel">
         <div class="section-heading">
-          <h2>Последние расходы</h2>
+          <h2 class="finance-history-title">Последние расходы <span class="finance-history-currency">$</span></h2>
           <span class="muted">До 20 записей</span>
         </div>
         <div class="finance-history">${historyMarkup}</div>
