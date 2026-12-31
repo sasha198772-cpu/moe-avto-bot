@@ -1,7 +1,7 @@
 import { renderGarage } from "./screens/garage.js";
 import {
   getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, getVehiclePhoto,
-  createExpense, updateExpense, deleteExpense, createMaintenance, createReminder, updateMileage, submitVoiceCommand,
+  createExpense, updateExpense, deleteExpense, createMaintenance, createReminder, updateReminder, deleteReminder, updateMileage, submitVoiceCommand,
   createDocument, updateDocument, deleteDocument, getDocumentHistory
 } from "./api.js";
 import { renderDocuments } from "./screens/documents.js";
@@ -94,6 +94,13 @@ function actionFormMarkup(action, vehicle, record = null) {
       fields: `
         <label>Что нужно сделать<input name="title" required maxlength="120" placeholder="Например, заменить масло"></label>
         <label>Дата напоминания<input name="date" type="date" required min="${today}" value="${today}"></label>`
+    },
+    "reminder-edit": {
+      title: "Изменить напоминание",
+      fields: `
+        <input type="hidden" name="reminder_id" value="${Number(record?.id) || 0}">
+        <label>Что нужно сделать<input name="title" required maxlength="120" value="${escapeHtml(record?.title || "")}"></label>
+        <label>Дата напоминания<input name="date" type="date" required min="${today}" value="${record?.reminder_date || today}"></label>`
     },
     mileage: {
       title: "Обновить пробег",
@@ -778,6 +785,29 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       }
       return;
     }
+    const reminderAction = event.target.closest("[data-reminder-action]");
+    if (reminderAction) {
+      const reminderId = Number(reminderAction.dataset.reminderId);
+      const current = (dashboard?.reminders || []).find((item) => Number(item.id) === reminderId);
+      const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+      if (!Number.isSafeInteger(reminderId) || reminderId <= 0 || !current || !vehicleId) {
+        showFeedback("Не удалось определить напоминание. Обнови экран и попробуй снова.", true);
+        return;
+      }
+      if (reminderAction.dataset.reminderAction === "edit") {
+        openActionForm("reminder-edit", current);
+      } else if (reminderAction.dataset.reminderAction === "delete" && window.confirm(`Удалить напоминание «${current.title}»?`)) {
+        try {
+          await deleteReminder(vehicleId, reminderId);
+          await refreshData();
+          showTab("reminders");
+          showFeedback("Напоминание удалено.");
+        } catch (error) {
+          showFeedback(error?.message || "Не удалось удалить напоминание.", true);
+        }
+      }
+      return;
+    }
     const action = event.target.closest("[data-action]");
     if (action) openActionForm(action.dataset.action);
     const documentAction = event.target.closest("[data-document-action]");
@@ -862,11 +892,10 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
           interval_km: data.get("interval_km") ? Number(data.get("interval_km")) : null,
           notes: String(data.get("notes") || "").trim()
         });
-      } else if (action === "reminder") {
-        await createReminder(vehicleId, {
-          title: String(data.get("title") || "").trim(),
-          reminder_date: String(data.get("date") || "")
-        });
+      } else if (action === "reminder" || action === "reminder-edit") {
+        const reminder = { title: String(data.get("title") || "").trim(), reminder_date: String(data.get("date") || "") };
+        if (action === "reminder-edit") await updateReminder(vehicleId, Number(data.get("reminder_id")), reminder);
+        else await createReminder(vehicleId, reminder);
       } else if (action === "mileage") {
         await updateMileage(vehicleId, Number(data.get("mileage")));
       } else if (action === "document-add") {
