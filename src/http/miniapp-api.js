@@ -7,6 +7,7 @@ import { listVoiceCorrectionRules } from "../data/voice-correction-dictionary.js
 import { consumeVoiceRequestLimit } from "../data/voice-request-limits.js";
 import { getUserLanguage } from "../application/user-service.js";
 import { getKazakhstanToday } from "../domain/dates.js";
+import { getVehiclePhotoForOwner } from "../data/vehicle-photos.js";
 import {
   getMiniAppBootstrap,
   getMiniAppVehicleDashboard,
@@ -114,6 +115,50 @@ async function handleMiniAppVoiceCommand(request, env, ownerId) {
   return { transcript, command };
 }
 
+async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) {
+  const savedPhoto = await getVehiclePhotoForOwner(db, vehicleId, ownerId);
+  if (!savedPhoto?.file_id) {
+    throw Object.assign(new Error("Vehicle photo not found"), { status: 404 });
+  }
+
+  const fileInfoResponse = await fetch(
+    `https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(savedPhoto.file_id)}`
+  );
+  if (!fileInfoResponse.ok) {
+    throw Object.assign(new Error("Telegram could not locate the vehicle photo"), { status: 502 });
+  }
+
+  const fileInfo = await fileInfoResponse.json();
+  if (!fileInfo?.ok || typeof fileInfo.result?.file_path !== "string") {
+    throw Object.assign(new Error("Telegram returned invalid vehicle photo information"), { status: 502 });
+  }
+
+  const photoResponse = await fetch(
+    `https://api.telegram.org/file/bot${botToken}/${fileInfo.result.file_path}`
+  );
+  if (!photoResponse.ok) {
+    throw Object.assign(new Error("Telegram could not download the vehicle photo"), { status: 502 });
+  }
+
+  const contentType = photoResponse.headers.get("Content-Type") || "image/jpeg";
+  if (!/^image\/(jpeg|png|webp|gif)$/i.test(contentType)) {
+    throw Object.assign(new Error("Telegram returned an unsupported vehicle photo format"), { status: 502 });
+  }
+
+  return new Response(photoResponse.body, {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Vary": "Origin",
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Confirm-Delete"
+    }
+  });
+}
+
 async function dispatch(request, env, ownerId, url) {
   const method = request.method.toUpperCase();
   const parts = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean);
@@ -143,6 +188,9 @@ async function dispatch(request, env, ownerId, url) {
     const vehicleId = parseId(parts[1]);
     if (!vehicleId) throw routeNotFound();
 
+    if (parts.length === 3 && parts[2] === "photo" && method === "GET") {
+      return getMiniAppVehiclePhoto(env.DB, ownerId, vehicleId, env.BOT_TOKEN, env.MINI_APP_ORIGIN);
+    }
     if (parts.length === 3 && parts[2] === "dashboard" && method === "GET") {
       return getMiniAppVehicleDashboard(env.DB, ownerId, vehicleId);
     }
@@ -238,6 +286,7 @@ export async function handleMiniAppApi(request, env) {
       maxAgeSeconds: 24 * 60 * 60
     });
     const result = await dispatch(request, env, String(identity.user.id), url);
+    if (result instanceof Response) return result;
     return jsonResponse({ ok: true, data: result ?? null }, 200, configuredOrigin);
   } catch (error) {
     const status = Number.isInteger(error?.status)
