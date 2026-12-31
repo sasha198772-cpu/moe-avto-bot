@@ -46,15 +46,19 @@ function translateElement(element) {
   for (const attr of ["placeholder", "aria-label", "title"]) {
     const value = element.getAttribute(attr);
     if (value) {
-      const translated = translateValue(value);
+      let originals = originalAttributes.get(element);
+      if (!originals) { originals = {}; originalAttributes.set(element, originals); }
+      if (originals[attr] === undefined) originals[attr] = value;
+      const translated = translateValue(originals[attr]);
       if (translated !== value) element.setAttribute(attr, translated);
     }
   }
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) return;
   for (const node of element.childNodes) {
     if (node.nodeType === Node.TEXT_NODE) {
-      const next = translateValue(node.nodeValue);
-      if (next !== node.nodeValue) node.nodeValue = next;
+      if (!originalText.has(node)) originalText.set(node, node.nodeValue);
+      const translated = translateValue(originalText.get(node));
+      if (translated !== node.nodeValue) node.nodeValue = translated;
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       translateElement(node);
     }
@@ -78,15 +82,15 @@ export function initLocalization(language = "ru") {
         record.addedNodes.forEach((node) => {
           if (node.nodeType === Node.ELEMENT_NODE) translateElement(node);
           else if (node.nodeType === Node.TEXT_NODE) {
-            const next = translateValue(node.nodeValue);
-            if (next !== node.nodeValue) node.nodeValue = next;
+            if (!originalText.has(node)) originalText.set(node, node.nodeValue);
+            const translated = translateValue(originalText.get(node));
+            if (translated !== node.nodeValue) node.nodeValue = translated;
           }
         });
       } else if (record.type === "characterData") {
-        const next = translateValue(record.target.nodeValue);
-        if (next !== record.target.nodeValue) record.target.nodeValue = next;
+        if (!originalText.has(record.target)) originalText.set(record.target, record.target.nodeValue);
+        const translated = translateValue(originalText.get(record.target));
+        if (translated !== record.target.nodeValue) record.target.nodeValue = translated;
       }
     }
   });
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-}
