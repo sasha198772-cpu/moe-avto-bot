@@ -132,7 +132,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   display:grid; place-items:center; width:154px; aspect-ratio:1; border-radius:50%;
   background:var(--pie-gradient); position:relative;
   clip-path:circle(0% at 50% 50%);
-  animation:finance-pie-reveal 1.05s cubic-bezier(.2,.72,.22,1) .08s forwards;
+  animation:finance-pie-reveal 2.8s cubic-bezier(.2,.72,.22,1) .18s forwards;
   filter:drop-shadow(0 5px 13px rgba(0,0,0,.22));
 }
 .finance-pie-hole {
@@ -145,7 +145,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .finance-category-track i {
   display:block; width:var(--bar-width); height:100%; border-radius:inherit;
   transform:scaleX(0); transform-origin:left center;
-  animation:finance-bar-fill .9s cubic-bezier(.18,.72,.22,1) .12s forwards;
+  animation:finance-bar-fill 2.35s cubic-bezier(.18,.72,.22,1) .28s forwards;
 }
 @keyframes finance-pie-reveal {
   from { clip-path:circle(0% at 50% 50%); transform:rotate(-24deg) scale(.92); }
