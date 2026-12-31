@@ -2392,3 +2392,42 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   box-shadow:0 0 9px rgba(126,210,255,.55);
   pointer-events:none;
 }
+
+
+/* Appearance panel — colorful aurora enamel frame, distinct from language panel */
+.profile-screen > .profile-panel:nth-of-type(3) {
+  position:relative;
+  isolation:isolate;
+  border:1px solid transparent;
+  border-radius:19px;
+  background:
+    linear-gradient(150deg,rgba(9,20,25,.97),rgba(20,18,34,.97)) padding-box,
+    linear-gradient(135deg,#9df06e 0%,#42d8b5 22%,#42b8e8 43%,#8f82f5 65%,#e58ad5 82%,#f0bd65 100%) border-box;
+  box-shadow:
+    0 0 0 1px rgba(111,231,184,.07),
+    0 7px 20px rgba(25,190,151,.09),
+    0 0 18px rgba(143,130,245,.09),
+    inset 0 1px 0 rgba(255,255,255,.08);
+}
+.profile-screen > .profile-panel:nth-of-type(3)::before {
+  content:"";
+  position:absolute;
+  inset:6px;
+  z-index:-1;
+  border:1px solid rgba(123,225,191,.18);
+  border-radius:12px;
+  background:linear-gradient(115deg,rgba(116,236,143,.035),transparent 36%,rgba(176,126,239,.045));
+  pointer-events:none;
+}
+.profile-screen > .profile-panel:nth-of-type(3)::after {
+  content:"";
+  position:absolute;
+  left:17px;
+  bottom:0;
+  width:42%;
+  height:2px;
+  border-radius:2px;
+  background:linear-gradient(90deg,#a4f078,#48dfbf,#63b9ef,transparent);
+  box-shadow:0 0 8px rgba(93,224,184,.45);
+  pointer-events:none;
+}
