@@ -1335,3 +1335,57 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   background:#8b8cff;
   box-shadow:0 0 8px rgba(139,140,255,.65);
 }
+
+/* Asymmetric mechanical frame for the recent-expenses panel */
+.finance-history-panel {
+  position:relative;
+  isolation:isolate;
+  border:1px solid rgba(190,155,255,.24);
+  border-radius:19px 9px 19px 9px;
+  background:
+    linear-gradient(115deg,rgba(128,103,190,.09),transparent 42%),
+    linear-gradient(300deg,rgba(76,155,173,.07),transparent 48%),
+    var(--panel);
+  box-shadow:
+    inset 0 0 0 1px rgba(226,210,255,.035),
+    inset 0 0 18px rgba(140,111,200,.045),
+    0 8px 20px rgba(0,0,0,.17);
+}
+.finance-history-panel::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-3px;
+  border:1px solid rgba(178,148,235,.55);
+  border-radius:21px 11px 21px 11px;
+  clip-path:polygon(0 7%,4% 7%,4% 0,24% 0,27% 3%,73% 3%,76% 0,96% 0,96% 8%,100% 8%,100% 91%,96% 91%,96% 100%,66% 100%,63% 97%,15% 97%,12% 100%,4% 100%,4% 91%,0 91%);
+  filter:drop-shadow(0 0 5px rgba(170,137,240,.24));
+  pointer-events:none;
+}
+.finance-history-panel::after {
+  content:"";
+  position:absolute;
+  top:13px;
+  right:-3px;
+  width:5px;
+  height:42px;
+  border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,#b9a0f4,#6d91bb 55%,#65d3c8);
+  box-shadow:0 0 9px rgba(169,145,240,.4);
+  pointer-events:none;
+}
+.finance-history-panel .section-heading {
+  position:relative;
+  padding:0 0 11px;
+  border-bottom:1px dashed rgba(179,155,224,.2);
+}
+.finance-history-panel .section-heading::before {
+  content:"";
+  position:absolute;
+  left:-17px;
+  bottom:-2px;
+  width:46px;
+  height:3px;
+  background:linear-gradient(90deg,#9c82df,rgba(156,130,223,0));
+  box-shadow:0 0 8px rgba(156,130,223,.35);
+}
