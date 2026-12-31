@@ -228,6 +228,95 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     feedback.classList.toggle("error", isError);
   }
 
+  const voiceButton = document.querySelector("#voice-assistant-button");
+  let voiceRecognition = null;
+  let voiceListening = false;
+
+  function routeVoiceTranscript(transcript) {
+    const normalized = transcript.toLocaleLowerCase("ru-RU");
+    let action = "expense";
+    if (/напомн|напоминан|напомни/.test(normalized)) action = "reminder";
+    else if (/замен|ремонт|обслуж|сервис|поменял|почин/.test(normalized)) action = "service";
+    else if (/пробег|одометр|километр/.test(normalized)) action = "mileage";
+
+    openActionForm(action);
+    const form = screen.querySelector("[data-action-form]");
+    if (!form) return;
+    const amountMatch = transcript.match(/(\d[\d\s.,]*)(\s*(?:тысяч(?:а|и)?|тыс\.?|тенге|тг|₸))?/i);
+    let amount = "";
+    if (amountMatch) {
+      amount = Number(amountMatch[1].replace(/[\s.,]/g, ""));
+      if (/тысяч|тыс/i.test(amountMatch[2] || "")) amount *= 1000;
+      if (!Number.isFinite(amount)) amount = "";
+    }
+    const set = (name, value) => {
+      const field = form.elements.namedItem(name);
+      if (field && value !== "") field.value = String(value);
+    };
+    if (action === "expense") {
+      set("category", transcript);
+      set("amount", amount);
+    } else if (action === "service") {
+      set("service_name", transcript);
+      set("cost", amount);
+    } else if (action === "reminder") {
+      set("title", transcript.replace(/напомни(?:ть)?\s*/i, "").trim());
+    } else if (action === "mileage") {
+      set("mileage", amount);
+    }
+    const firstField = form.querySelector('input:not([type="date"]), textarea');
+    firstField?.focus();
+    showFeedback("Голос распознан. Проверь данные и нажми «Сохранить».");
+  }
+
+  if (voiceButton) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      voiceButton.addEventListener("click", () => {
+        showFeedback("Голосовой ввод не поддерживается этим браузером. Открой Mini App в Telegram на Android или в поддерживаемом браузере.", true);
+      });
+    } else {
+      voiceRecognition = new SpeechRecognition();
+      voiceRecognition.lang = "ru-RU";
+      voiceRecognition.continuous = false;
+      voiceRecognition.interimResults = false;
+      voiceRecognition.maxAlternatives = 1;
+      voiceRecognition.onstart = () => {
+        voiceListening = true;
+        voiceButton.classList.add("is-listening");
+        voiceButton.setAttribute("aria-pressed", "true");
+        voiceButton.innerHTML = '<span aria-hidden="true">■</span><small>Слушаю…</small>';
+      };
+      voiceRecognition.onend = () => {
+        voiceListening = false;
+        voiceButton.classList.remove("is-listening");
+        voiceButton.setAttribute("aria-pressed", "false");
+        voiceButton.innerHTML = '<span aria-hidden="true">🎙</span><small>Голос</small>';
+      };
+      voiceRecognition.onerror = (event) => {
+        showFeedback(event.error === "not-allowed"
+          ? "Нет доступа к микрофону. Разреши использование микрофона для Telegram."
+          : "Не удалось распознать речь. Попробуй ещё раз.", true);
+      };
+      voiceRecognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript) routeVoiceTranscript(transcript);
+        else showFeedback("Не удалось разобрать речь. Попробуй ещё раз.", true);
+      };
+      voiceButton.addEventListener("click", () => {
+        if (voiceListening) {
+          voiceRecognition.stop();
+          return;
+        }
+        try {
+          voiceRecognition.start();
+        } catch {
+          showFeedback("Микрофон уже запускается. Подожди немного и попробуй снова.", true);
+        }
+      });
+    }
+  }
+
   navItems.forEach((item) => {
     item.addEventListener("click", () => showTab(item.dataset.tab));
   });
