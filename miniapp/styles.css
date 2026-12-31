@@ -276,3 +276,10 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   .action-modal { padding:16px; }
   .form-grid-two { grid-template-columns:1fr; }
 }
+
+
+/* Visible vehicle switch controls */
+.vehicle-switcher { display:flex; align-items:center; justify-content:center; gap:18px; }
+.vehicle-switcher button { display:grid; place-items:center; width:42px; height:38px; border:1px solid rgba(85,217,232,.35); border-radius:12px; background:var(--accent-soft); color:var(--accent); font-size:25px; line-height:1; cursor:pointer; }
+.vehicle-switcher button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.vehicle-switcher span { min-width:54px; color:var(--muted); font-size:11px; text-align:center; }
