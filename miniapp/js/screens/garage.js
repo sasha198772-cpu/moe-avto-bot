@@ -102,7 +102,7 @@ export function renderGarage(bootstrap = null, connectionError = "") {
 
     <section class="vehicle-details">
       <div class="section-heading">
-        <h2 class="vehicle-details-starlight">Информация об автомобиле</h2>
+        <h2 class="vehicle-details-starlight" data-starlight-text="Информация об автомобиле">Информация об автомобиле</h2>
         <span class="muted">Из гаража</span>
       </div>
       <div class="details-grid">
