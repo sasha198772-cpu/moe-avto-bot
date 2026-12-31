@@ -64,6 +64,8 @@ function actionFormMarkup(action, vehicle) {
         <label>Дата работ<input name="date" type="date" required value="${today}"></label>
         <label>Пробег, км<input name="mileage" type="number" min="0" step="1" required value="${mileage}" inputmode="numeric"></label>
         <label>Стоимость, ₸<input name="cost" type="number" min="0" step="1" required value="0" inputmode="numeric"></label>
+        <label>Интервал до следующей замены масла, км<input name="interval_km" type="number" min="1000" max="50000" step="500" inputmode="numeric" placeholder="Например, 8000"></label>
+        <p class="form-hint">Заполняй интервал, если записываешь замену масла. Тогда помощник рассчитает следующую замену.</p>
         <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно"></textarea></label>`
     },
     reminder: {
@@ -354,7 +356,8 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       setVoiceFormField(form, "date", voiceDateToInput(data.service_date));
       setVoiceFormField(form, "cost", data.cost);
       setVoiceFormField(form, "mileage", vehicle?.mileage);
-      showFeedback(`Распознано: «${transcript}». Проверь запись обслуживания и нажми «Сохранить».`);
+      setVoiceFormField(form, "interval_km", data.interval_km);
+      showFeedback(`Распознано: «${transcript}». Проверь запись обслуживания и нажми «Сохранить». Интервал замены масла тоже будет сохранён.`);
       return;
     }
 
@@ -508,6 +511,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
           service_date: toDotDate(data.get("date")),
           mileage: Number(data.get("mileage")),
           cost: Number(data.get("cost")),
+          interval_km: data.get("interval_km") ? Number(data.get("interval_km")) : null,
           notes: String(data.get("notes") || "").trim()
         });
       } else if (action === "reminder") {
