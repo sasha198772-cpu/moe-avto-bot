@@ -37,7 +37,7 @@ function toDotDate(value) {
 }
 
 function fromDotDate(value) {
-  const match = String(value || "").match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/);
+  const match = String(value || "").match(/^([0-9]{2})\.([0-9]{2})\.([0-9]{4})$/);
   return match ? `${match[3]}-${match[2]}-${match[1]}` : todayISO();
 }
 
