@@ -2259,7 +2259,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 
 
 /* Language heading — raised titanium control lettering */
-.profile-panel:first-of-type .section-heading h2 {
+.profile-screen > .profile-panel:nth-of-type(2) .section-heading h2 {
   display:inline-block;
   position:relative;
   font-family:"Trebuchet MS",Arial,sans-serif;
