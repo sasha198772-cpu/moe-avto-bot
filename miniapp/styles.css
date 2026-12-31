@@ -2465,3 +2465,45 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 13px rgba(153,133,238,.2),inset 0 0 13px rgba(255,255,255,.045);
 }
 .theme-grid .theme-option:active { transform:scale(.985); }
+
+
+/* Accent color panel — stained-glass spectrum frame */
+.profile-screen > .profile-panel:nth-of-type(4) {
+  position:relative;
+  isolation:isolate;
+  border:1.5px solid transparent;
+  border-radius:19px;
+  background:
+    linear-gradient(150deg,rgba(13,17,29,.97),rgba(20,17,29,.97)) padding-box,
+    conic-gradient(from 210deg at 50% 50%,#ff786f,#ffbf69,#e8e66f,#72dfa0,#62dce1,#779dff,#bd8cff,#f28bc7,#ff786f) border-box;
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.035),
+    0 0 16px rgba(210,117,190,.11),
+    0 0 22px rgba(93,191,220,.08),
+    inset 0 0 18px rgba(255,255,255,.035);
+}
+.profile-screen > .profile-panel:nth-of-type(4)::before {
+  content:"";
+  position:absolute;
+  inset:5px;
+  z-index:-1;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:13px;
+  background:
+    linear-gradient(118deg,rgba(255,122,111,.055),transparent 23%,rgba(113,220,207,.045) 48%,transparent 70%,rgba(191,140,255,.055));
+  pointer-events:none;
+}
+.profile-screen > .profile-panel:nth-of-type(4)::after {
+  content:"";
+  position:absolute;
+  top:12px;
+  right:13px;
+  width:34px;
+  height:7px;
+  border-radius:2px;
+  background:linear-gradient(90deg,#ff8b78,#ffc76d,#a8e77c,#68d9e5,#a88aff);
+  transform:skewX(-28deg);
+  box-shadow:0 0 9px rgba(164,155,255,.3);
+  opacity:.9;
+  pointer-events:none;
+}
