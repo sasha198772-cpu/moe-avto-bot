@@ -53,7 +53,7 @@ export function renderFinance(dashboard = {}) {
         return `<article class="finance-expense-row">
           <div class="finance-expense-main"><strong>${label}</strong><small>${dateLabel(item.expense_date)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ""}</small><b>${money(item.amount)}</b></div>
           <div class="finance-expense-actions">
-            <button type="button" data-expense-action="edit" data-expense-id="${Number(item.id)}">Изменить</button>
+            <button type="button" data-expense-action="edit" data-expense-id="${Number(item.id)}" data-expense-category="${escapeHtml(item.category)}" data-expense-date="${escapeHtml(item.expense_date)}" data-expense-amount="${Number(item.amount) || 0}" data-expense-notes="${escapeHtml(item.notes || "")}">Изменить</button>
             <button type="button" data-expense-action="delete" data-expense-id="${Number(item.id)}">Удалить</button>
           </div>
         </article>`;
