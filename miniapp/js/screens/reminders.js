@@ -69,7 +69,19 @@ export function renderReminders(dashboard = {}) {
       <div class="calendar-legend"><span><i></i> Сегодня</span><span><b></b> Выбранный день</span><span><em></em> Есть напоминание</span></div>
     </section>
     <section class="reminders-list-section"><div class="section-heading"><h2>Список напоминаний</h2><span class="muted" data-reminder-date>Все активные</span></div><div data-reminder-list>${listMarkup(reminders)}</div></section>
-    <button class="reminder-add-button" data-action="reminder">＋ Создать напоминание</button><p class="notice">Напоминания привязаны к выбранному автомобилю.</p>
+    <button class="reminder-add-button" data-action="reminder" aria-label="Создать напоминание">
+      <span class="reminder-watch-strap reminder-watch-strap-left"><span>СОЗДАТЬ</span></span>
+      <span class="reminder-watch-face" aria-hidden="true">
+        <svg viewBox="0 0 48 48" role="img">
+          <circle cx="24" cy="24" r="17.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <path d="M24 13v11l7 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18 4h12M18 44h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+          <circle cx="36.5" cy="11.5" r="7.5" fill="#142630" stroke="#e6bd82" stroke-width="1.5"/>
+          <path d="M36.5 8v7M33 11.5h7" stroke="#f3d5a6" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="reminder-watch-strap reminder-watch-strap-right"><span>НАПОМИНАНИЕ</span></span>
+    </button><p class="notice">Напоминания привязаны к выбранному автомобилю.</p>
   </section>`;
 }
 export function initReminderCalendar(root, dashboard = {}) {
