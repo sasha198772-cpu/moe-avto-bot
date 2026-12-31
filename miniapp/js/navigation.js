@@ -41,6 +41,8 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     } else if (["finance", "service", "reminders"].includes(tab)) {
       if (dashboardError) {
         screen.innerHTML = `<section class="empty-screen" role="status"><div class="empty-screen-icon">↗</div><h2>Не удалось загрузить данные</h2><p class="muted">${escapeHtml(dashboardError)}</p><button class="action-chip" type="button" data-retry-dashboard>Повторить</button></section>`;
+      } else if (!bootstrap?.activeVehicle && !bootstrap?.vehicles?.length) {
+        screen.innerHTML = '<section class="empty-screen" role="status"><div class="empty-screen-icon">🚙</div><h2>Сначала добавьте автомобиль</h2><p class="muted">После регистрации автомобиля здесь появятся его расходы, обслуживание и напоминания.</p></section>';
       } else if (!dashboard) {
         screen.innerHTML = '<section class="empty-screen" role="status"><div class="empty-screen-icon">◷</div><h2>Загружаем данные</h2><p class="muted">Получаем информацию из вашего гаража…</p></section>';
       } else if (tab === "finance") {
@@ -72,6 +74,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     if (!vehicleId) {
       dashboard = null;
       dashboardError = "";
+      showTab(activeTab);
       return;
     }
     dashboard = null;
