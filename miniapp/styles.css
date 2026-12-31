@@ -2219,3 +2219,40 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   text-transform:uppercase;
   text-shadow:none;
 }
+
+
+/* Profile title — sculpted 3D metal lettering */
+.profile-identity h2 {
+  position:relative;
+  display:inline-block;
+  margin:0 0 7px;
+  padding:1px 2px 5px;
+  font-family:Georgia, "Times New Roman", serif;
+  font-size:clamp(25px,6vw,29px);
+  font-weight:900;
+  font-style:italic;
+  letter-spacing:.015em;
+  line-height:1.12;
+  color:#d9f4ed;
+  background:linear-gradient(180deg,#fff8df 0%,#b9e5df 19%,#f4f0d9 36%,#6d9e9a 54%,#e6d3a5 73%,#6e8e86 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 0 #f2e4bd)
+         drop-shadow(0 2px 0 #8a795b)
+         drop-shadow(0 3px 0 #354d4b)
+         drop-shadow(0 5px 2px rgba(0,0,0,.85))
+         drop-shadow(0 0 9px rgba(106,202,190,.22));
+  transform:perspective(180px) rotateX(4deg);
+}
+.profile-identity h2::after {
+  content:"";
+  position:absolute;
+  left:3px;
+  right:8px;
+  bottom:0;
+  height:2px;
+  border-radius:50%;
+  background:linear-gradient(90deg,transparent,#d7c28f 18%,#83c6b9 72%,transparent);
+  box-shadow:0 1px 4px rgba(111,207,191,.4);
+}
