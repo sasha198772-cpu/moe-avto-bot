@@ -1,18 +1,31 @@
 # Mini App UI
 
-This directory contains the browser interface for the Telegram Mini App.
+Static Telegram Mini App frontend for «Автомобильный помощник».
 
-## Current stage
+## Current implementation
 
-- Static HTML, CSS, and JavaScript; no framework or dependency download required.
-- UI is isolated from the Telegram Worker and its existing bot flows.
-- The five-tab navigation is a first working shell; labels and screen contents can be refined against the agreed product design.
-- API integration is intentionally not enabled yet. It will be added only after the UI shell is reviewed and the Telegram WebApp launch origin is configured.
+- Five-tab navigation: Garage, Finance, Service, Reminders, Profile.
+- Telegram WebApp SDK initialization and verified initData authorization through the test Worker.
+- Garage bootstrap data and active-vehicle switching.
+- Vehicle dashboard reads for expenses, maintenance history, maintenance totals and reminders.
+- Finance shows all-time category totals and up to 20 latest expenses. It deliberately does not label the limited history as monthly/yearly totals.
+- Service shows up to 20 latest records and all-time maintenance totals.
+- Reminders show upcoming reminders in a calendar.
+- Profile saves the selected language preference to the account and stores appearance settings locally. Full interface translation is still pending.
 
-## Local preview
+## Not yet implemented in the frontend
 
-Open `index.html` in a browser. Telegram-specific authentication and API calls require opening the app inside Telegram.
+- Create/edit forms for expenses, maintenance, reminders, mileage and vehicles.
+- Expense edit/delete controls.
+- Document management screens and vehicle photo upload.
+- Accurate month/year expense summaries and charts (the API needs period-based aggregation).
+- Complete Russian/Kazakh/English interface localization.
+- End-to-end UI smoke tests for every tab and write action.
 
-## Safety
+## Development and safety
 
-This branch is separate from the deployed test branch and production. Do not merge or deploy it until the UI and API integration have been reviewed.
+- This branch is the Cloudflare Pages frontend preview branch.
+- The API base URL currently points to the isolated test Worker.
+- Do not point it to production or change production bot/database configuration without explicit approval.
+- Keep Telegram initData, bot tokens and other credentials out of logs and UI.
+- Open the app inside the Telegram test bot to exercise authenticated API calls; a normal browser preview cannot supply Telegram initData.
