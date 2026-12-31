@@ -140,12 +140,58 @@ async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) 
     throw Object.assign(new Error("Telegram could not download the vehicle photo"), { status: 502 });
   }
 
-  const contentType = photoResponse.headers.get("Content-Type") || "image/jpeg";
-  if (!/^image\/(jpeg|png|webp|gif)$/i.test(contentType)) {
+  const photoBytes = await photoResponse.arrayBuffer();
+  const bytes = new Uint8Array(photoBytes);
+  let contentType = "";
+
+  // Telegram may serve a valid photo as application/octet-stream.
+  // Trust the file signature rather than the HTTP Content-Type header.
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    contentType = "image/jpeg";
+  } else if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    contentType = "image/png";
+  } else if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    contentType = "image/gif";
+  } else if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    contentType = "image/webp";
+  } else {
     throw Object.assign(new Error("Telegram returned an unsupported vehicle photo format"), { status: 502 });
   }
 
-  return new Response(photoResponse.body, {
+  return new Response(photoBytes, {
     status: 200,
     headers: {
       "Content-Type": contentType,
