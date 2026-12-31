@@ -101,3 +101,35 @@ export async function getVehiclePhoto(vehicleId) {
   }
   return response.blob();
 }
+
+
+export async function submitVoiceCommand(audioBlob, durationSeconds) {
+  const webApp = window.Telegram?.WebApp;
+  const initData = webApp?.initData || "";
+  if (!initData) {
+    throw new MiniAppApiError("Telegram не передал данные авторизации. Откройте приложение из тестового бота.", 401);
+  }
+  if (!(audioBlob instanceof Blob) || !audioBlob.size) {
+    throw new MiniAppApiError("Аудиозапись пустая. Попробуйте ещё раз.", 400);
+  }
+  const form = new FormData();
+  const mimeType = audioBlob.type || "audio/webm";
+  const extension = mimeType.includes("ogg") ? "ogg" : mimeType.includes("mp4") ? "m4a" : "webm";
+  form.append("audio", audioBlob, `voice.${extension}`);
+  form.append("duration", String(durationSeconds));
+  const response = await fetch(`${API_BASE}/voice/command`, {
+    method: "POST",
+    headers: { "Authorization": `tma ${initData}` },
+    body: form
+  });
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new MiniAppApiError("Сервер вернул некорректный ответ.", response.status);
+  }
+  if (!response.ok || payload?.ok !== true) {
+    throw new MiniAppApiError(payload?.error || `Ошибка сервера (${response.status}).`, response.status);
+  }
+  return payload.data;
+}
