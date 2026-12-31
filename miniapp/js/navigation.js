@@ -100,7 +100,7 @@ function actionFormMarkup(action, vehicle, record = null) {
       fields: `
         <input type="hidden" name="reminder_id" value="${Number(record?.id) || 0}">
         <label>Что нужно сделать<input name="title" required maxlength="120" value="${escapeHtml(record?.title || "")}"></label>
-        <label>Дата напоминания<input name="date" type="date" required min="${today}" value="${record?.reminder_date || today}"></label>`
+        <label>Дата напоминания<input name="date" type="date" required value="${record?.reminder_date || today}"></label>`
     },
     mileage: {
       title: "Обновить пробег",
