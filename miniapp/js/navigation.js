@@ -168,8 +168,8 @@ function actionFormMarkup(action, vehicle, record = null) {
   const config = fields[action];
   if (!config) return "";
   return `
-    <div class="action-modal-backdrop" data-action-modal>
-      <form class="action-modal" data-action-form="${action}">
+    <div class="action-modal-backdrop${action === "reminder-edit" ? " reminder-edit-backdrop" : ""}" data-action-modal>
+      <form class="action-modal${action === "reminder-edit" ? " reminder-edit-dialog" : ""}" data-action-form="${action}">
         ${action === "expense-edit" ? `<input type="hidden" name="expense_id" value="${Number(record?.id) || 0}">` : ""}
         <div class="action-modal-heading"><div><p class="eyebrow">АВТОМОБИЛЬНЫЙ ПОМОЩНИК</p><h2>${config.title}</h2></div><button type="button" class="action-modal-close" data-close-action-form aria-label="Закрыть">×</button></div>
         <div class="action-modal-fields">${config.fields}</div>
