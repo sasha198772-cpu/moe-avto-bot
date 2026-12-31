@@ -11,7 +11,7 @@ function dismissLaunchSplash() {
 }
 
 async function startMiniApp() {
-  const minimumSplashTime = new Promise((resolve) => window.setTimeout(resolve, 1050));
+  const minimumSplashTime = new Promise((resolve) => window.setTimeout(resolve, 3200));
   const webApp = window.Telegram?.WebApp;
   webApp?.ready();
   webApp?.expand();
