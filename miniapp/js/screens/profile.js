@@ -18,9 +18,10 @@ export function applySavedAppearance() {
 }
 
 export function renderProfile(bootstrap = {}) {
-  const currentLanguage = ["kk", "ru", "en"].includes(bootstrap?.user?.language)
-    ? bootstrap.user.language
-    : (localStorage.getItem("auto-helper-language") || "ru");
+  const savedLanguage = localStorage.getItem("auto-helper-language");
+  const currentLanguage = ["kk", "ru", "en"].includes(savedLanguage)
+    ? savedLanguage
+    : (["kk", "ru", "en"].includes(bootstrap?.user?.language) ? bootstrap.user.language : "ru");
   return `
     <section class="profile-screen">
       <section class="profile-identity">
@@ -69,9 +70,10 @@ export function renderProfile(bootstrap = {}) {
 export function initProfileSettings(root, bootstrap = {}) {
   const savedTheme = localStorage.getItem("auto-helper-theme") || "graphite";
   const savedAccent = localStorage.getItem("auto-helper-accent");
-  const savedLanguage = ["kk", "ru", "en"].includes(bootstrap?.user?.language)
-    ? bootstrap.user.language
-    : (localStorage.getItem("auto-helper-language") || "ru");
+  const localLanguage = localStorage.getItem("auto-helper-language");
+  const savedLanguage = ["kk", "ru", "en"].includes(localLanguage)
+    ? localLanguage
+    : (["kk", "ru", "en"].includes(bootstrap?.user?.language) ? bootstrap.user.language : "ru");
 
   function applyTheme(themeName, accent = null) {
     const theme = themes[themeName] || themes.graphite;
