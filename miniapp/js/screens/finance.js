@@ -42,7 +42,7 @@ export function renderFinance(dashboard = {}) {
     const amount = totals[item.key];
     const percent = total > 0 ? Math.round(amount / total * 100) : 0;
     return `<div class="finance-category-row">
-      <div><strong>${item.label}</strong><span>${money(amount)} <small>${percent}%</small></span></div>
+      <div><strong class="finance-category-name">${item.label}</strong><span>${money(amount)} <small>${percent}%</small></span></div>
       <div class="finance-category-track"><i style="width:${percent}%"></i></div>
     </div>`;
   }).join("");
@@ -79,7 +79,7 @@ export function renderFinance(dashboard = {}) {
 
       <section class="finance-panel">
         <div class="section-heading">
-          <h2>Расходы по категориям</h2>
+          <h2 class="finance-categories-title">Расходы по категориям</h2>
           <span class="muted">Доля от общей суммы</span>
         </div>
         ${categoryMarkup}
