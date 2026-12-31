@@ -580,7 +580,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   overflow:hidden;
   border:1px solid rgba(255,190,91,.78);
   border-radius:0;
-  clip-path:polygon(0 17%,9% 0,83% 0,100% 25%,100% 83%,91% 100%,17% 100%,0 75%);
+  clip-path:polygon(0 29%,8% 17%,15% 20%,21% 4%,34% 10%,43% 0,55% 8%,68% 1%,78% 14%,91% 8%,100% 27%,95% 43%,100% 59%,91% 75%,94% 91%,78% 100%,65% 92%,51% 100%,37% 92%,22% 100%,9% 86%,0 69%,5% 49%);
   background:
     linear-gradient(120deg,rgba(255,174,64,.22),transparent 58%),
     repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 1px,transparent 1px 6px),
@@ -603,7 +603,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   z-index:-1;
   inset:4px;
   border:1px solid rgba(255,211,145,.28);
-  clip-path:polygon(0 17%,9% 0,83% 0,100% 25%,100% 83%,91% 100%,17% 100%,0 75%);
+  clip-path:polygon(0 29%,8% 17%,15% 20%,21% 4%,34% 10%,43% 0,55% 8%,68% 1%,78% 14%,91% 8%,100% 27%,95% 43%,100% 59%,91% 75%,94% 91%,78% 100%,65% 92%,51% 100%,37% 92%,22% 100%,9% 86%,0 69%,5% 49%);
   pointer-events:none;
 }
 .vehicle-actions .action-chip-service::before { border-color:rgba(117,218,247,.3); }
