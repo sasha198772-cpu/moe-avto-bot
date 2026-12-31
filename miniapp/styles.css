@@ -852,3 +852,39 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .vehicle-photo::after {
   border:1px solid rgba(209,176,111,.2);
 }
+
+
+/* Signature holographic title in the Mini App top bar */
+.topbar h1#screen-title {
+  position:relative;
+  display:inline-block;
+  margin:0;
+  font-family:"Arial Narrow","Roboto Condensed",system-ui,sans-serif;
+  font-size:clamp(29px,7vw,34px);
+  font-weight:950;
+  font-stretch:condensed;
+  letter-spacing:-.065em;
+  line-height:1.08;
+  color:transparent;
+  background:linear-gradient(108deg,
+    #f5fbff 0%,
+    #8de9f4 18%,
+    #b8a2ff 36%,
+    #f2d59b 52%,
+    #79dce9 68%,
+    #eaf8ff 84%,
+    #8de9f4 100%);
+  background-size:240% 100%;
+  background-clip:text;
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px 0 rgba(4,12,19,.95)) drop-shadow(0 0 9px rgba(91,205,235,.2));
+  animation:garage-title-shimmer 8s ease-in-out infinite alternate;
+}
+@keyframes garage-title-shimmer {
+  from { background-position:0% 50%; }
+  to { background-position:100% 50%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .topbar h1#screen-title { animation:none; }
+}
