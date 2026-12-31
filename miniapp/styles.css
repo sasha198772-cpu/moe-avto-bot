@@ -888,3 +888,34 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 @media (prefers-reduced-motion:reduce) {
   .topbar h1#screen-title { animation:none; }
 }
+
+
+/* Industrial instrument-panel treatment for the garage status heading */
+.garage-intro .garage-control-title {
+  position:relative;
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  margin:2px 0 10px;
+  padding:3px 0 8px 13px;
+  border-left:3px solid #73d9e8;
+  color:#eaf7fa;
+  font-family:"Arial Narrow","Roboto Condensed",system-ui,sans-serif;
+  font-size:clamp(21px,5.6vw,25px);
+  font-weight:900;
+  font-style:italic;
+  letter-spacing:-.045em;
+  line-height:1.12;
+  text-transform:uppercase;
+  text-shadow:1px 2px 0 #07131a,0 0 12px rgba(85,217,232,.18);
+}
+.garage-intro .garage-control-title::after {
+  content:"";
+  position:absolute;
+  left:13px;
+  bottom:0;
+  width:68%;
+  height:2px;
+  background:linear-gradient(90deg,#73d9e8 0%,rgba(115,217,232,.48) 58%,transparent 100%);
+  box-shadow:0 0 8px rgba(85,217,232,.4);
+}
