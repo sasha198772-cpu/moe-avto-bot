@@ -954,3 +954,53 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   transform:rotate(45deg);
   box-shadow:0 0 5px rgba(210,174,111,.28);
 }
+
+
+/* Starlit observatory typography for the vehicle information heading */
+.vehicle-details .section-heading h2.vehicle-details-starlight {
+  position:relative;
+  display:inline-block;
+  max-width:100%;
+  margin:0;
+  color:#dce9f5;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  font-size:clamp(20px,5.2vw,24px);
+  font-weight:800;
+  font-style:oblique 8deg;
+  letter-spacing:-.045em;
+  line-height:1.16;
+  text-transform:uppercase;
+  text-shadow:
+    0 1px 0 rgba(255,255,255,.16),
+    0 2px 0 #111d2b,
+    0 4px 10px rgba(0,0,0,.65);
+  isolation:isolate;
+}
+.vehicle-details .section-heading h2.vehicle-details-starlight::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  color:transparent;
+  -webkit-text-fill-color:transparent;
+  background-image:
+    radial-gradient(circle,rgba(255,220,133,1) 0 1px,rgba(255,220,133,.35) 1.4px,transparent 3px),
+    radial-gradient(circle,rgba(133,226,255,1) 0 1px,rgba(133,226,255,.32) 1.5px,transparent 3.2px),
+    radial-gradient(circle,rgba(206,165,255,1) 0 .9px,rgba(206,165,255,.3) 1.4px,transparent 3px),
+    radial-gradient(circle,rgba(255,255,255,.95) 0 .8px,transparent 2.8px);
+  background-size:100% 100%;
+  background-position:12% 38%,39% 72%,68% 27%,91% 58%;
+  background-repeat:no-repeat;
+  background-clip:text;
+  -webkit-background-clip:text;
+  animation:vehicle-starlight-twinkle 7.8s ease-in-out infinite;
+  filter:drop-shadow(0 0 3px rgba(133,210,255,.45));
+}
+@keyframes vehicle-starlight-twinkle {
+  0%,13%,19%,42%,48%,73%,79%,100% { opacity:0; }
+  15%,17%,44%,46%,75%,77% { opacity:.95; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .vehicle-details .section-heading h2.vehicle-details-starlight::after { animation:none; opacity:.25; }
+}
