@@ -2033,3 +2033,34 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   height:1px;
   background:linear-gradient(90deg,rgba(211,174,111,.9),rgba(211,174,111,.35) 68%,transparent);
 }
+
+
+/* Document names — inked ledger typography */
+.document-card h3 {
+  position:relative;
+  display:inline-block;
+  max-width:100%;
+  margin:0 0 5px;
+  padding:2px 9px 4px 11px;
+  border-left:2px solid rgba(116,166,171,.9);
+  border-bottom:1px dotted rgba(191,163,112,.58);
+  color:#d9e2d7;
+  font-family:"Courier New", Courier, monospace;
+  font-size:15px;
+  font-weight:700;
+  letter-spacing:.025em;
+  line-height:1.35;
+  text-shadow:0 1px 1px rgba(0,0,0,.9),0 0 7px rgba(119,171,170,.13);
+  background:linear-gradient(90deg,rgba(119,159,155,.12),rgba(119,159,155,.035) 72%,transparent);
+  overflow-wrap:anywhere;
+}
+.document-card h3::before {
+  content:"";
+  position:absolute;
+  left:-2px;
+  top:0;
+  bottom:0;
+  width:2px;
+  background:linear-gradient(180deg,#d9c18e,#729a9a 55%,#d9c18e);
+  box-shadow:0 0 5px rgba(129,183,181,.35);
+}
