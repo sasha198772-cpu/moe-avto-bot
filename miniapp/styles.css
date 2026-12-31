@@ -960,15 +960,18 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .vehicle-details .section-heading h2.vehicle-details-starlight {
   position:relative;
   display:inline-block;
+  flex:0 1 auto;
+  min-width:0;
   max-width:100%;
   margin:0;
   color:#dce9f5;
   font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
-  font-size:clamp(20px,5.2vw,24px);
+  font-size:clamp(14px,4.35vw,21px);
   font-weight:800;
   font-style:oblique 8deg;
-  letter-spacing:-.045em;
+  letter-spacing:-.05em;
   line-height:1.16;
+  white-space:nowrap;
   text-transform:uppercase;
   text-shadow:
     0 1px 0 rgba(255,255,255,.16),
@@ -977,13 +980,14 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   isolation:isolate;
 }
 .vehicle-details .section-heading h2.vehicle-details-starlight::after {
-  content:"";
+  content:attr(data-starlight-text);
   position:absolute;
   inset:0;
   z-index:1;
   pointer-events:none;
   color:transparent;
   -webkit-text-fill-color:transparent;
+  white-space:inherit;
   background-image:
     radial-gradient(circle,rgba(255,220,133,1) 0 1px,rgba(255,220,133,.35) 1.4px,transparent 3px),
     radial-gradient(circle,rgba(133,226,255,1) 0 1px,rgba(133,226,255,.32) 1.5px,transparent 3.2px),
@@ -994,7 +998,8 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   background-repeat:no-repeat;
   background-clip:text;
   -webkit-background-clip:text;
-  animation:vehicle-starlight-twinkle 7.8s ease-in-out infinite;
+  animation:vehicle-starlight-twinkle 4.6s ease-in-out infinite;
+  will-change:opacity;
   filter:drop-shadow(0 0 3px rgba(133,210,255,.45));
 }
 @keyframes vehicle-starlight-twinkle {
