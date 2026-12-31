@@ -47,7 +47,7 @@ export function renderGarage(bootstrap = null, connectionError = "") {
   return `
     <section class="garage-intro">
       <p class="eyebrow">ВАШ ГАРАЖ · ${vehicles.length} ${vehicles.length === 1 ? "АВТОМОБИЛЬ" : "АВТОМОБИЛЯ"}</p>
-      <h2>Автомобиль под контролем</h2>
+      <h2 class="garage-control-title">Автомобиль под контролем</h2>
       <p class="muted">Данные загружены из вашего гаража.</p>
       ${vehicles.length > 1 ? '<p class="muted">Переключайте автомобили стрелками или свайпом.</p>' : ""}
     </section>
