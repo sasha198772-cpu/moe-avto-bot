@@ -83,3 +83,21 @@ export function createReminder(vehicleId, reminder) {
 export function updateMileage(vehicleId, mileage) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/mileage`, { method: "PATCH", body: { mileage } });
 }
+
+
+export async function getVehiclePhoto(vehicleId) {
+  const webApp = window.Telegram?.WebApp;
+  const initData = webApp?.initData || "";
+  if (!initData) {
+    throw new MiniAppApiError("Telegram не передал данные авторизации.", 401);
+  }
+  const response = await fetch(`${API_BASE}/vehicles/${encodeURIComponent(vehicleId)}/photo`, {
+    method: "GET",
+    headers: { "Authorization": `tma ${initData}` }
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new MiniAppApiError(`Не удалось загрузить фотографию (${response.status}).`, response.status);
+  }
+  return response.blob();
+}
