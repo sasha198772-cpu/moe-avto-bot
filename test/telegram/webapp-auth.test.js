@@ -9,7 +9,7 @@ const nowSeconds = 1_800_000_000;
 
 async function signInitData(fields) {
   const dataCheckString = Object.entries(fields)
-    .filter(([key]) => key !== "hash" && key !== "signature")
+    .filter(([key]) => key !== "hash")
     .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
@@ -41,6 +41,14 @@ test("accepts correctly signed Telegram initData and returns a minimal trusted i
     user: { id: 123456789, first_name: "Test", username: "test_user", language_code: "ru", last_name: undefined },
     authDate: nowSeconds - 60
   });
+});
+
+test("includes Telegram signature field in bot-token HMAC validation", async () => {
+  const raw = await signInitData(baseFields({ signature: "telegram-ed25519-signature" }));
+  const result = await validateTelegramWebAppInitData(raw, token, { nowSeconds });
+  assert.equal(result.user.id, 123456789);
+  const modified = raw.replace("telegram-ed25519-signature", "modified-signature");
+  await assert.rejects(validateTelegramWebAppInitData(modified, token, { nowSeconds }));
 });
 
 test("rejects a modified user payload", async () => {
