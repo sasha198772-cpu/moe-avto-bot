@@ -65,7 +65,7 @@ export function renderFinance(dashboard = {}) {
       <div class="finance-heading">
         <div>
           <p class="eyebrow">ФИНАНСЫ АВТОМОБИЛЯ</p>
-          <h2>Расходы и бюджет</h2>
+          <h2 class="finance-title">Расходы и бюджет</h2>
           <p class="muted">По выбранному автомобилю</p>
         </div>
         <span class="finance-period">Вся история</span>
