@@ -1,4 +1,5 @@
 import { handleMiniAppApi } from "./src/http/miniapp-api.js";
+import { getVoiceAssistantTranscript } from "./src/telegram/command-routing.js";
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { getSkipKeyboard, isOptionalFieldSkip } from "./src/telegram/optional-field.js";
@@ -253,9 +254,12 @@ var worker_default = {
       if (!message.voice) {
         voiceConversationState = await getUserState(env.DB, userId);
       }
-      const commandTranscript = voiceTranscript || (
-        rawText && !actionByLabel.has(rawText) && !voiceConversationState ? rawText : null
-      );
+      const commandTranscript = getVoiceAssistantTranscript({
+        voiceTranscript,
+        rawText,
+        actionByLabel,
+        voiceConversationState
+      });
       const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
       let voiceCommand = parseVoiceAssistantCommand(commandTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
       voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
@@ -2505,6 +2509,28 @@ if (state.step === "voice_document_confirm") {
         );
         if (!alreadyHasVoiceButton) {
           keyboard = { ...keyboard, keyboard: [...keyboard.keyboard, [{ text: voiceButtonText }]] };
+        }
+      }
+      if (text === "/start" && env.MINI_APP_ORIGIN) {
+        try {
+          const miniAppUrl = new URL(env.MINI_APP_ORIGIN);
+          if (miniAppUrl.protocol === "https:" && miniAppUrl.hostname) {
+            const menuButtonText = locale === "kk" ? "Гаражды ашу" : locale === "en" ? "Open garage" : "Открыть гараж";
+            const menuButtonResponse = await requestTelegramApi(env.BOT_TOKEN, "setChatMenuButton", {
+              chat_id: chatId,
+              menu_button: {
+                type: "web_app",
+                text: menuButtonText,
+                web_app: { url: miniAppUrl.toString() }
+              }
+            });
+            const menuButtonResult = await menuButtonResponse.json();
+            if (!menuButtonResponse.ok || !menuButtonResult.ok) {
+              console.error("Не удалось настроить кнопку Mini App:", menuButtonResult.description || menuButtonResponse.status);
+            }
+          }
+        } catch (menuButtonError) {
+          console.error("Ошибка настройки кнопки Mini App:", menuButtonError);
         }
       }
       if (updateId !== null) {
