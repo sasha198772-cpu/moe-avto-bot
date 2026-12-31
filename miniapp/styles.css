@@ -212,3 +212,40 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .profile-color-row input { width:48px; height:42px; padding:3px; border:1px solid var(--line); border-radius:11px; background:var(--panel-soft); cursor:pointer; }
 .profile-reset { justify-self:start; padding:8px 0; border:0; background:transparent; color:var(--accent); font-size:11px; cursor:pointer; }
 .profile-footer { margin:0; color:var(--muted); font-size:9px; letter-spacing:.12em; text-align:center; }
+
+
+/* Live dashboard data */
+.finance-category-row { display:grid; gap:7px; padding:10px 0; border-bottom:1px solid var(--line); }
+.finance-category-row:last-child { border-bottom:0; }
+.finance-category-row > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.finance-category-row strong,.finance-category-row span { font-size:11px; }
+.finance-category-row span { color:var(--muted); font-variant-numeric:tabular-nums; }
+.finance-category-track { height:6px; overflow:hidden; border-radius:99px; background:rgba(154,210,222,.1); }
+.finance-category-track i { display:block; height:100%; border-radius:inherit; background:var(--accent); }
+.finance-history { display:grid; }
+.finance-expense-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+.finance-expense-row:last-child { border-bottom:0; }
+.finance-expense-row > div { display:grid; gap:3px; min-width:0; }
+.finance-expense-row strong { font-size:12px; }
+.finance-expense-row small { overflow-wrap:anywhere; color:var(--muted); font-size:10px; }
+.finance-expense-row b { flex:0 0 auto; color:var(--accent); font-size:12px; font-variant-numeric:tabular-nums; }
+.finance-history-empty { margin:0; padding:10px 0; font-size:12px; }
+
+.service-record { position:relative; display:flex; gap:13px; padding:12px 0 14px 8px; }
+.service-record-dot { position:relative; z-index:1; flex:0 0 10px; width:10px; height:10px; margin-top:4px; border:2px solid var(--accent); border-radius:50%; background:var(--bg); }
+.service-record-content { flex:1; min-width:0; padding:0 0 12px; border-bottom:1px solid var(--line); }
+.service-record-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.service-record-heading strong { font-size:12px; }
+.service-record-heading b { flex:0 0 auto; color:var(--accent); font-size:11px; }
+.service-record-content p { margin:5px 0 0; color:var(--muted); font-size:10px; }
+.service-record-content small { display:block; margin-top:5px; color:var(--muted); font-size:10px; }
+.service-filter-empty { padding:14px 8px; font-size:11px; }
+.calendar-day.has-reminder::after { content:""; position:absolute; bottom:4px; left:50%; width:4px; height:4px; border-radius:50%; background:var(--accent); transform:translateX(-50%); }
+.calendar-day { position:relative; }
+.calendar-legend em { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.reminder-item { display:flex; align-items:center; gap:11px; padding:12px; border:1px solid var(--line); border-radius:13px; background:var(--panel); }
+.reminder-item + .reminder-item { margin-top:8px; }
+.reminder-item-icon { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border-radius:11px; background:var(--accent-soft); color:var(--accent); font-size:18px; }
+.reminder-item > div { display:grid; gap:3px; }
+.reminder-item strong { font-size:12px; }
+.reminder-item small { color:var(--muted); font-size:10px; }
