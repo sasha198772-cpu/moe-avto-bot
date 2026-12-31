@@ -2603,3 +2603,24 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   .vehicle-actions .action-chip-reminder > span,
   .vehicle-actions .action-chip-mileage > span { font-size:10px; letter-spacing:.025em; }
 }
+
+
+/* Add-vehicle call-to-action — vivid warm trail lettering */
+.add-vehicle-card .add-vehicle-copy > strong {
+  font-family:Georgia,"Trebuchet MS",serif;
+  font-size:clamp(10px,2.9vw,12px);
+  line-height:1.16;
+  font-weight:900;
+  font-style:italic;
+  letter-spacing:.035em;
+  color:#fff4d8;
+  background:linear-gradient(180deg,#fffef1 0%,#ffe49a 27%,#eaffb0 53%,#ffb7a7 78%,#fff0c8 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.98)) drop-shadow(0 0 4px rgba(255,210,112,.28));
+}
+@media (max-width:360px) {
+  .add-vehicle-card .add-vehicle-copy > strong { font-size:10px; letter-spacing:.02em; }
+}
