@@ -23,6 +23,8 @@ const translations = {
 
 let activeLanguage = "ru";
 let observer = null;
+const originalText = new WeakMap();
+const originalAttributes = new WeakMap();
 
 function translateValue(value) {
   const dictionary = translations[activeLanguage];
