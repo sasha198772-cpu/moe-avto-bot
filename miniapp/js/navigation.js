@@ -301,11 +301,29 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     const nextIndex = (currentIndex + step + vehicles.length) % vehicles.length;
     const stage = screen.querySelector("[data-vehicle-carousel]");
     switchingVehicle = true;
-    stage?.classList.add(step > 0 ? "is-moving-next" : "is-moving-prev");
+    const directionClass = step > 0 ? "is-moving-next" : "is-moving-prev";
+    stage?.classList.add(directionClass);
+    const motionFinished = new Promise((resolve) => {
+      if (!stage) return resolve();
+      const activeCard = stage.querySelector(".vehicle-card-active");
+      if (!activeCard) return resolve();
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        activeCard.removeEventListener("animationend", onAnimationEnd);
+        resolve();
+      };
+      const onAnimationEnd = (event) => {
+        if (event.target === activeCard && event.animationName.startsWith("vehicle-card-exit-")) finish();
+      };
+      activeCard.addEventListener("animationend", onAnimationEnd);
+      setTimeout(finish, 520);
+    });
     try {
       await Promise.all([
         switchActiveVehicle(vehicles[nextIndex].id),
-        new Promise((resolve) => setTimeout(resolve, 210))
+        motionFinished
       ]);
       await refreshData();
       showTab("garage");
