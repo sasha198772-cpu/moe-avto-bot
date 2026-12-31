@@ -41,7 +41,7 @@ export function renderProfile(bootstrap = {}) {
           <button type="button" class="profile-language${currentLanguage === "kk" ? " active" : ""}" data-language="kk"><span>🇰🇿</span><span><strong>Қазақша</strong><small>Казахский</small></span><b></b></button>
           <button type="button" class="profile-language${currentLanguage === "en" ? " active" : ""}" data-language="en"><span>🇬🇧</span><span><strong>English</strong><small>Английский</small></span><b></b></button>
         </div>
-        <p class="profile-note" data-language-status>Выбор языка сохраняется в профиле. Перевод всех экранов подключается отдельно.</p>
+        <p class="profile-note" data-language-status>Выбор языка сохраняется в профиле.</p>
       </section>
 
       <section class="profile-panel">
