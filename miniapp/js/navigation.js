@@ -286,9 +286,18 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
     const nextChange = lastChange + interval;
     const remaining = nextChange - mileage;
-    const result = remaining > 0
-      ? `До следующей замены масла примерно ${remaining.toLocaleString("ru-RU")} км. Плановый пробег: ${nextChange.toLocaleString("ru-RU")} км.`
-      : `Замена масла уже по пробегу: превышение интервала на ${Math.abs(remaining).toLocaleString("ru-RU")} км. Плановый пробег был ${nextChange.toLocaleString("ru-RU")} км.`;
+    const result = [
+      "🛢️ ЗАМЕНА МАСЛА",
+      `Текущий пробег: ${mileage.toLocaleString("ru-RU")} км`,
+      `Последняя замена: ${lastChange.toLocaleString("ru-RU")} км`,
+      `Интервал замены: ${interval.toLocaleString("ru-RU")} км`,
+      `Следующая замена: ${nextChange.toLocaleString("ru-RU")} км`,
+      remaining > 0
+        ? `✅ До следующей замены осталось ${remaining.toLocaleString("ru-RU")} км.`
+        : remaining === 0
+          ? "🟡 Пора менять масло."
+          : `🔴 Замена масла просрочена на ${Math.abs(remaining).toLocaleString("ru-RU")} км.`
+    ].join("\\n");
     showTab("service");
     showFeedback(result);
   }
@@ -357,7 +366,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       setVoiceFormField(form, "cost", data.cost);
       setVoiceFormField(form, "mileage", vehicle?.mileage);
       setVoiceFormField(form, "interval_km", data.interval_km);
-      showFeedback(`Распознано: «${transcript}». Проверь запись обслуживания и нажми «Сохранить». Интервал замены масла тоже будет сохранён.`);
+      showFeedback(`Распознано: «${transcript}». Проверь запись обслуживания и нажми «Сохранить».${data.interval_km ? " Интервал замены масла тоже будет сохранён." : ""}`);
       return;
     }
 
