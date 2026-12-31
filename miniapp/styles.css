@@ -368,7 +368,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .reminder-item-icon { flex:0 0 34px; }
 .reminder-item-content { flex:1 1 130px; min-width:0; }
 .reminder-item-content strong { overflow-wrap:anywhere; }
-.reminder-item-actions { display:flex; gap:7px; width:100%; padding-left:45px; }
+.reminder-item .reminder-item-actions { display:flex; gap:7px; width:100%; padding-left:45px; }
 .reminder-item-actions button { min-height:32px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:var(--panel); color:var(--text); font-size:10px; font-weight:700; cursor:pointer; }
 .reminder-item-actions button[data-reminder-action="delete"] { color:#ff8585; border-color:rgba(255,110,110,.25); }
 .reminder-overdue .reminder-item-icon { color:#ff6464; background:rgba(255,80,80,.16); box-shadow:0 0 0 1px rgba(255,80,80,.18); }
