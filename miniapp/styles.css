@@ -2869,28 +2869,34 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 }
 
 
-/* Smooth section transitions — animate the newly rendered section itself */
+/* Stronger section transitions — a clear sideways glide with a soft settle */
 #screen > .screen-section-enter {
-  animation: screen-section-enter .42s cubic-bezier(.18,.72,.22,1) both;
+  animation: screen-section-enter .58s cubic-bezier(.18,.78,.22,1) both;
   transform-origin: 50% 12%;
   backface-visibility: hidden;
+  will-change: transform, opacity;
 }
 @keyframes screen-section-enter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 22px, 0) scale(.985);
+    transform: translate3d(58px, 14px, 0) scale(.975);
   }
-  65% {
-    opacity: .92;
-    transform: translate3d(0, -2px, 0) scale(1.002);
+  68% {
+    opacity: .96;
+    transform: translate3d(-5px, -1px, 0) scale(1.004);
+  }
+  86% {
+    transform: translate3d(2px, 0, 0) scale(.999);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+    will-change: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   #screen > .screen-section-enter {
     animation: none;
+    will-change: auto;
   }
 }
