@@ -1,8 +1,10 @@
 import { renderGarage } from "./screens/garage.js";
 import {
   getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, getVehiclePhoto,
-  createExpense, createMaintenance, createReminder, updateMileage, submitVoiceCommand
+  createExpense, createMaintenance, createReminder, updateMileage, submitVoiceCommand,
+  createDocument, updateDocument, deleteDocument, getDocumentHistory
 } from "./api.js";
+import { renderDocuments } from "./screens/documents.js";
 import { renderFinance } from "./screens/finance.js";
 import { renderService, initServiceFilters } from "./screens/service.js";
 import { renderReminders, initReminderCalendar } from "./screens/reminders.js";
@@ -14,6 +16,7 @@ const titles = {
   finance: "Финансы",
   service: "Сервисная история",
   reminders: "Напоминания",
+  documents: "Документы",
   profile: "Профиль"
 };
 
@@ -79,6 +82,30 @@ function actionFormMarkup(action, vehicle) {
       fields: `
         <label>Текущий пробег, км<input name="mileage" type="number" min="0" step="1" required value="${mileage}" inputmode="numeric"></label>
         <p class="form-hint">Укажи показание одометра. Изменение сохранится в карточке автомобиля.</p>`
+    },
+    "document-add": {
+      title: "Добавить документ",
+      fields: `
+        <label>Тип документа
+          <select name="document_type" required>
+            <option value="" selected disabled>Выбери документ</option>
+            <option value="🛡️ Страховка">🛡️ Страховка</option>
+            <option value="🔍 Техосмотр">🔍 Техосмотр</option>
+            <option value="📄 Техпаспорт автомобиля">📄 Техпаспорт автомобиля</option>
+            <option value="🪪 Водительское удостоверение">🪪 Водительское удостоверение</option>
+          </select>
+        </label>
+        <label>Дата окончания действия<input name="expiry_date" type="date" min="${today}"></label>
+        <p class="form-hint">Если срока окончания нет, оставь дату пустой.</p>
+        <label>Примечание / номер документа<textarea name="notes" rows="2" maxlength="500" placeholder="Например, номер полиса или серия документа"></textarea></label>`
+    },
+    "document-edit": {
+      title: "Изменить документ",
+      fields: `
+        <input type="hidden" name="document_id">
+        <label>Дата окончания действия<input name="expiry_date" type="date" min="${today}"></label>
+        <p class="form-hint">Оставь дату пустой, если документ бессрочный.</p>
+        <label>Примечание / номер документа<textarea name="notes" rows="2" maxlength="500" placeholder="Номер полиса, серия документа и т. п."></textarea></label>`
     },
     "add-vehicle": {
       title: "Добавить автомобиль",
@@ -164,7 +191,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     if (tab === "garage") {
       screen.innerHTML = renderGarage(bootstrap, connectionError);
       if (!connectionError) void loadGaragePhoto();
-    } else if (["finance", "service", "reminders"].includes(tab)) {
+    } else if (["finance", "service", "reminders", "documents"].includes(tab)) {
       if (dashboardError) {
         screen.innerHTML = `<section class="empty-screen" role="status"><div class="empty-screen-icon">↗</div><h2>Не удалось загрузить данные</h2><p class="muted">${escapeHtml(dashboardError)}</p><button class="action-chip" type="button" data-retry-dashboard>Повторить</button></section>`;
       } else if (!bootstrap?.activeVehicle && !bootstrap?.vehicles?.length) {
@@ -176,9 +203,11 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       } else if (tab === "service") {
         screen.innerHTML = renderService(dashboard);
         initServiceFilters(screen);
-      } else {
+      } else if (tab === "reminders") {
         screen.innerHTML = renderReminders(dashboard);
         initReminderCalendar(screen, dashboard);
+      } else {
+        screen.innerHTML = renderDocuments(dashboard);
       }
     } else if (tab === "profile") {
       screen.innerHTML = renderProfile(bootstrap);
@@ -333,13 +362,42 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     const readOnlyTabs = {
       expense_totals: ["finance", "Показываю итоги расходов."],
       expense_history: ["finance", "Открываю историю расходов."],
-      document_list: ["profile", "Открываю документы автомобиля."],
-      document_expiry: ["profile", "Открываю документы, чтобы проверить срок действия."],
+      document_list: ["documents", "Открываю документы автомобиля."],
       reminder_list: ["reminders", "Показываю ваши напоминания."],
       service_history: ["service", "Открываю историю обслуживания."],
       switch_vehicle: ["garage", "Открываю гараж для переключения автомобиля."],
       change_language: ["profile", "Открываю настройки языка."]
     };
+    if (command.intent === "document_expiry") {
+      await loadDashboard();
+      showTab("documents");
+      const patterns = {
+        insurance: /страх|осаго|insurance|policy|сақтандыру/i,
+        inspection: /техосмотр|техническ|inspection|байқау|тексеру/i,
+        license: /водительск|водительские права|водительское удостоверение|права|license|driver|жүргізуші|куәлік/i
+      };
+      const item = (dashboard?.documents || []).find((doc) => patterns[data.document_type]?.test(String(doc.document_type || "")));
+      if (!item) showFeedback("Такой документ ещё не добавлен. Сначала сохрани его в разделе «Документы».", true);
+      else if (!item.expiry_date) showFeedback(`${item.document_type}: дата окончания не указана.`);
+      else {
+        const expiry = new Date(`${item.expiry_date}T00:00:00`);
+        const today = new Date(); today.setHours(0,0,0,0);
+        const days = Math.round((expiry - today) / 86400000);
+        const date = item.expiry_date.split("-").reverse().join(".");
+        const status = days < 0 ? "🔴 Срок истёк" : days <= 30 ? "🟡 Скоро закончится" : "🟢 Действует";
+        showFeedback(`📄 ${item.document_type}\\nДействует до: ${date}\\n${status}`);
+      }
+      return;
+    }
+    if (command.intent === "add_document") {
+      openActionForm("document-add");
+      const form = screen.querySelector('[data-action-form="document-add"]');
+      const types = { insurance: "🛡️ Страховка", inspection: "🔍 Техосмотр", license: "🪪 Водительское удостоверение" };
+      setVoiceFormField(form, "document_type", types[data.document_type] || "");
+      setVoiceFormField(form, "expiry_date", voiceDateToInput(data.expiry_date));
+      showFeedback(`Распознано: «${transcript}». Проверь тип документа и срок. Запись сохранится только после нажатия «Сохранить».`);
+      return;
+    }
     if (readOnlyTabs[command.intent]) {
       await loadDashboard();
       const [tab, message] = readOnlyTabs[command.intent];
@@ -468,6 +526,10 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   });
 
   screen.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-close-document-history]") || event.target.matches("[data-document-history-modal]")) {
+      screen.querySelector("[data-document-history-modal]")?.remove();
+      return;
+    }
     if (event.target.closest("[data-close-action-form]") || event.target.matches("[data-action-modal]")) {
       screen.querySelector("[data-action-modal]")?.remove();
       return;
@@ -500,6 +562,38 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
     const action = event.target.closest("[data-action]");
     if (action) openActionForm(action.dataset.action);
+    const documentAction = event.target.closest("[data-document-action]");
+    if (documentAction) {
+      const kind = documentAction.dataset.documentAction;
+      const documentId = documentAction.dataset.documentId;
+      const current = (dashboard?.documents || []).find((item) => String(item.id) === String(documentId));
+      const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+      if (kind === "add") openActionForm("document-add");
+      else if (kind === "edit" && current) {
+        openActionForm("document-edit");
+        const form = screen.querySelector('[data-action-form="document-edit"]');
+        setVoiceFormField(form, "document_id", current.id);
+        setVoiceFormField(form, "expiry_date", current.expiry_date || "");
+        setVoiceFormField(form, "notes", current.notes || "");
+      } else if (kind === "delete" && current && window.confirm(`Удалить документ «${current.document_type}»? Его история сохранится.`)) {
+        try {
+          await deleteDocument(vehicleId, current.id);
+          await refreshData(); showTab("documents");
+          showFeedback("Документ удалён. История изменений сохранена.");
+        } catch (error) { showFeedback(error?.message || "Не удалось удалить документ.", true); }
+      } else if (kind === "history" && current) {
+        try {
+          const rows = await getDocumentHistory(vehicleId, current.id);
+          const content = rows.length ? rows.map((entry) => {
+            const date = entry.expiry_date ? entry.expiry_date.split("-").reverse().join(".") : "Без срока окончания";
+            const label = entry.action === "deleted" ? "Удалённая версия" : "Предыдущая версия";
+            return `<article class="document-history-entry"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(entry.document_type)}</span><span>Срок: ${escapeHtml(date)}</span>${entry.notes ? `<span>Примечание: ${escapeHtml(entry.notes)}</span>` : ""}<small>${escapeHtml(entry.changed_at || "")}</small></article>`;
+          }).join("") : '<p class="muted">История пока пуста.</p>';
+          screen.insertAdjacentHTML("beforeend", `<div class="action-modal-backdrop" data-document-history-modal><section class="action-modal"><div class="action-modal-heading"><div><p class="eyebrow">АРХИВ ИЗМЕНЕНИЙ</p><h2>История документа</h2></div><button type="button" class="action-modal-close" data-close-document-history>×</button></div><div class="document-history-list">${content}</div><div class="action-modal-buttons"><button type="button" class="action-modal-cancel" data-close-document-history>Закрыть</button></div></section></div>`);
+        } catch (error) { showFeedback(error?.message || "Не удалось загрузить историю.", true); }
+      }
+      return;
+    }
   });
 
   screen.addEventListener("change", (event) => {
@@ -552,6 +646,19 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
         });
       } else if (action === "mileage") {
         await updateMileage(vehicleId, Number(data.get("mileage")));
+      } else if (action === "document-add") {
+        await createDocument(vehicleId, {
+          document_type: String(data.get("document_type") || "").trim(),
+          expiry_date: String(data.get("expiry_date") || "") || null,
+          notes: String(data.get("notes") || "").trim()
+        });
+        activeTab = "documents";
+      } else if (action === "document-edit") {
+        await updateDocument(vehicleId, Number(data.get("document_id")), {
+          expiry_date: String(data.get("expiry_date") || "") || null,
+          notes: String(data.get("notes") || "").trim()
+        });
+        activeTab = "documents";
       } else if (action === "add-vehicle") {
         const volume = String(data.get("engine_volume") || "").trim();
         await createVehicle({
