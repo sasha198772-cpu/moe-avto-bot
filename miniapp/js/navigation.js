@@ -293,6 +293,30 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     await loadDashboard();
   }
 
+  async function switchVehicleByStep(step) {
+    const vehicles = bootstrap?.vehicles ?? [];
+    const activeId = String(bootstrap?.activeVehicle?.id ?? vehicles[0]?.id ?? "");
+    const currentIndex = vehicles.findIndex((vehicle) => String(vehicle.id) === activeId);
+    if (switchingVehicle || vehicles.length < 2 || currentIndex < 0) return;
+    const nextIndex = (currentIndex + step + vehicles.length) % vehicles.length;
+    const stage = screen.querySelector("[data-vehicle-carousel]");
+    switchingVehicle = true;
+    stage?.classList.add(step > 0 ? "is-moving-next" : "is-moving-prev");
+    try {
+      await Promise.all([
+        switchActiveVehicle(vehicles[nextIndex].id),
+        new Promise((resolve) => setTimeout(resolve, 210))
+      ]);
+      await refreshData();
+      showTab("garage");
+    } catch (error) {
+      stage?.classList.remove("is-moving-next", "is-moving-prev");
+      showFeedback(error?.message || "Не удалось переключить автомобиль.", true);
+    } finally {
+      switchingVehicle = false;
+    }
+  }
+
   function openActionForm(action, record = null) {
     const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
     if (action !== "add-vehicle" && !vehicle) {
@@ -744,25 +768,8 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       return;
     }
     const vehicleStep = event.target.closest("[data-vehicle-step]");
-    if (vehicleStep && !switchingVehicle) {
-      const vehicles = bootstrap?.vehicles ?? [];
-      const activeId = String(bootstrap?.activeVehicle?.id ?? vehicles[0]?.id ?? "");
-      const currentIndex = vehicles.findIndex((vehicle) => String(vehicle.id) === activeId);
-      if (vehicles.length > 1 && currentIndex >= 0) {
-        const step = Number(vehicleStep.dataset.vehicleStep);
-        const nextIndex = (currentIndex + step + vehicles.length) % vehicles.length;
-        switchingVehicle = true;
-        showFeedback("Переключаем автомобиль…");
-        try {
-          await switchActiveVehicle(vehicles[nextIndex].id);
-          await refreshData();
-          showTab("garage");
-        } catch (error) {
-          showFeedback(error?.message || "Не удалось переключить автомобиль.", true);
-        } finally {
-          switchingVehicle = false;
-        }
-      }
+    if (vehicleStep) {
+      await switchVehicleByStep(Number(vehicleStep.dataset.vehicleStep) || 1);
       return;
     }
     const deleteConfirm = event.target.closest("[data-expense-delete-confirm]");
@@ -1026,7 +1033,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   });
 
   screen.addEventListener("touchstart", (event) => {
-    const card = event.target.closest(".vehicle-card");
+    const card = event.target.closest(".vehicle-carousel-stage");
     if (!card || !event.touches?.length) return;
     touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
   }, { passive: true });
@@ -1044,23 +1051,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
 
-    const vehicles = bootstrap.vehicles;
-    const activeId = String(bootstrap.activeVehicle?.id ?? vehicles[0]?.id ?? "");
-    const currentIndex = vehicles.findIndex((vehicle) => String(vehicle.id) === activeId);
-    if (currentIndex < 0 || vehicles.length < 2) return;
-    const nextIndex = (currentIndex + (dx < 0 ? 1 : -1) + vehicles.length) % vehicles.length;
-    const nextVehicle = vehicles[nextIndex];
-    switchingVehicle = true;
-    showFeedback("Переключаем автомобиль…");
-    try {
-      await switchActiveVehicle(nextVehicle.id);
-      await refreshData();
-      showTab("garage");
-    } catch (error) {
-      showFeedback(error?.message || "Не удалось переключить автомобиль.", true);
-    } finally {
-      switchingVehicle = false;
-    }
+    await switchVehicleByStep(dx < 0 ? 1 : -1);
   }, { passive: true });
 
   applySavedAppearance();
