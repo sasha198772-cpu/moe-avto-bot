@@ -2309,3 +2309,23 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .profile-language.active small {
   color:#c9c5a9;
 }
+
+
+/* Language names — clearly distinct condensed display lettering */
+.profile-language > span:nth-child(2) > strong {
+  display:block;
+  width:fit-content;
+  color:#d9edf0;
+  font-family:"Roboto Condensed","Arial Narrow","Trebuchet MS",sans-serif;
+  font-size:15px;
+  font-weight:900;
+  font-style:normal;
+  letter-spacing:.085em;
+  line-height:1.15;
+  text-transform:none;
+  text-shadow:0 1px 0 rgba(0,0,0,.8),0 0 10px rgba(106,206,210,.22);
+}
+.profile-language.active > span:nth-child(2) > strong {
+  color:#f0dfb8;
+  text-shadow:0 1px 0 rgba(0,0,0,.85),0 0 11px rgba(230,190,112,.28);
+}
