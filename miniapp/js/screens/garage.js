@@ -72,7 +72,7 @@ export function renderGarage(bootstrap = null, connectionError = "") {
           <div class="vehicle-card-heading">
             <div>
               <p class="eyebrow">ВЫБРАННЫЙ АВТОМОБИЛЬ</p>
-              <h3>${title}</h3>
+              <h3 class="vehicle-name-emblem">${title}</h3>
               <p class="muted">${details || "Данные автомобиля"}</p>
             </div>
             <span class="selected-mark" aria-label="Выбран">✓</span>
