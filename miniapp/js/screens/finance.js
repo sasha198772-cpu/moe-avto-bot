@@ -93,7 +93,11 @@ export function renderFinance(dashboard = {}) {
         <div class="finance-history">${historyMarkup}</div>
       </section>
 
-      <button class="finance-add-button" data-action="expense">＋ Добавить расход</button>
+      <button class="finance-add-button" data-action="expense">
+        <span class="finance-add-icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M7 4.8h13l5 5v17.4H7z" /><path d="M20 4.8v5h5M11 15h10M11 19h6M16 12v9" /></svg></span>
+        <span class="finance-add-label">Добавить расход</span>
+        <span class="finance-add-mark" aria-hidden="true">＋</span>
+      </button>
       <p class="notice">Новые и старые записи учитываются в общей сумме. Неизвестные старые категории входят в «Другое».</p>
     </section>
   `;
