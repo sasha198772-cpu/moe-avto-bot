@@ -77,7 +77,7 @@ export function renderFinance(dashboard = {}) {
         <span class="finance-empty-note finance-note-tech">Сумма по всем пяти категориям за всё время</span>
       </article>
 
-      <section class="finance-panel">
+      <section class="finance-panel finance-categories-panel">
         <div class="section-heading">
           <h2 class="finance-categories-title">Расходы по категориям</h2>
           <span class="muted">Доля от общей суммы</span>
