@@ -259,10 +259,14 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
 
   async function showOilChangeStatus(transcript) {
     await loadDashboard();
-    const mileage = Number(dashboard?.mileage?.mileage ?? bootstrap?.activeVehicle?.mileage ?? bootstrap?.vehicles?.[0]?.mileage);
-    const lastChange = Number(dashboard?.oil?.oil_change_mileage);
-    const interval = Number(dashboard?.oil?.oil_change_interval_km);
-    if (!Number.isFinite(mileage) || !Number.isFinite(lastChange) || !Number.isFinite(interval) || interval <= 0) {
+    const mileageValue = dashboard?.mileage?.mileage ?? bootstrap?.activeVehicle?.mileage ?? bootstrap?.vehicles?.[0]?.mileage;
+    const lastChangeValue = dashboard?.oil?.oil_change_mileage;
+    const intervalValue = dashboard?.oil?.oil_change_interval_km;
+    const mileage = Number(mileageValue);
+    const lastChange = Number(lastChangeValue);
+    const interval = Number(intervalValue);
+    if (mileageValue == null || lastChangeValue == null || intervalValue == null ||
+        !Number.isFinite(mileage) || !Number.isFinite(lastChange) || !Number.isFinite(interval) || interval <= 0) {
       showFeedback(`Распознано: «${transcript}». Для расчёта следующей замены масла не хватает данных о пробеге последней замены или интервале.`, true);
       return;
     }
