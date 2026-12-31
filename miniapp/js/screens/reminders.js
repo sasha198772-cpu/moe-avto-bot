@@ -86,13 +86,13 @@ export function renderReminders(dashboard = {}) {
   `;
 }
 
-export function initReminderCalendar(root) {
+export function initReminderCalendar(root, dashboard = {}) {
   const state = root.querySelector(".reminders-screen");
   if (!state) return;
   let year = Number(state.dataset.calendarYear);
   let month = Number(state.dataset.calendarMonth);
   let selectedDay = Number(state.dataset.selectedDay);
-  const reminders = window.__miniAppDashboard?.reminders || [];
+  const reminders = Array.isArray(dashboard.reminders) ? dashboard.reminders : [];
 
   function render() {
     root.querySelector("[data-calendar-title]").textContent = `${monthNames[month]} ${year}`;
