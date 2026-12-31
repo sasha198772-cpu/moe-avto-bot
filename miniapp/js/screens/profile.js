@@ -26,7 +26,7 @@ export function renderProfile(bootstrap = {}) {
   return `
     <section class="profile-screen">
       <section class="profile-identity">
-        <div class="profile-avatar">${(window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || "Пользователь").trim().charAt(0).toLocaleUpperCase()}</div>
+        <div class="profile-avatar">•</div>
         <div>
           <p class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
           <h2>Ваш профиль</h2>
@@ -69,6 +69,9 @@ export function renderProfile(bootstrap = {}) {
 }
 
 export function initProfileSettings(root, bootstrap = {}) {
+  const firstName = window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || "";
+  const avatar = root.querySelector(".profile-avatar");
+  if (avatar) avatar.textContent = firstName.trim() ? Array.from(firstName.trim())[0].toLocaleUpperCase() : "•";
   const savedTheme = localStorage.getItem("auto-helper-theme") || "graphite";
   const savedAccent = localStorage.getItem("auto-helper-accent");
   const localLanguage = localStorage.getItem("auto-helper-language");
