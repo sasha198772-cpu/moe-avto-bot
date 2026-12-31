@@ -9,7 +9,7 @@ async function startMiniApp() {
 
   try {
     const bootstrap = await getBootstrap();
-    initLocalization(localStorage.getItem("auto-helper-language") || bootstrap?.user?.language || "ru");
+    initLocalization(bootstrap?.user?.language || localStorage.getItem("auto-helper-language") || "ru");
     const telegramUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
     const displayName = [telegramUser?.first_name, telegramUser?.last_name].filter(Boolean).join(" ");
     const avatar = document.querySelector(".topbar .avatar");
