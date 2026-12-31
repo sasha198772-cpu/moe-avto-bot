@@ -287,6 +287,58 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     voiceButton.classList.toggle("is-listening", Boolean(voiceRecorder && voiceRecorder.state === "recording"));
   }
 
+  function confirmVoiceCommand(transcript) {
+    return new Promise((resolve) => {
+      const previousOverflow = document.body.style.overflow;
+      screen.insertAdjacentHTML("beforeend", `
+        <div class="voice-review-backdrop" data-voice-review-backdrop>
+          <section class="voice-review-panel" role="dialog" aria-modal="true" aria-labelledby="voice-review-title" aria-describedby="voice-review-transcript">
+            <div class="voice-review-inner">
+              <div class="voice-review-topline"><span class="voice-review-mic" aria-hidden="true">🎙</span><span class="voice-review-kicker">СИСТЕМА РАСПОЗНАВАНИЯ</span><span class="voice-review-signal" aria-hidden="true"></span></div>
+              <p class="voice-review-eyebrow">АВТОМОБИЛЬНЫЙ ПОМОЩНИК</p>
+              <h2 id="voice-review-title">Проверка команды</h2>
+              <p class="voice-review-hint">Убедись, что система правильно тебя поняла</p>
+              <div class="voice-review-transcript"><span>РАСПОЗНАННЫЙ ТЕКСТ</span><p id="voice-review-transcript">${escapeHtml(transcript)}</p></div>
+              <p class="voice-review-note">Продолжить обработку этой команды?</p>
+              <div class="voice-review-actions">
+                <button type="button" class="voice-review-cancel" data-voice-review-cancel>Отмена</button>
+                <button type="button" class="voice-review-continue" data-voice-review-continue>Продолжить <span aria-hidden="true">↗</span></button>
+              </div>
+            </div>
+          </section>
+        </div>`);
+      const backdrop = screen.querySelector("[data-voice-review-backdrop]");
+      const cancel = backdrop.querySelector("[data-voice-review-cancel]");
+      const proceed = backdrop.querySelector("[data-voice-review-continue]");
+      let settled = false;
+      document.body.style.overflow = "hidden";
+      const finish = (accepted) => {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener("keydown", onKeyDown);
+        document.body.style.overflow = previousOverflow;
+        backdrop.remove();
+        resolve(accepted);
+      };
+      const onKeyDown = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          finish(false);
+        } else if (event.key === "Tab") {
+          event.preventDefault();
+          (document.activeElement === proceed ? cancel : proceed).focus();
+        }
+      };
+      cancel.addEventListener("click", () => finish(false));
+      proceed.addEventListener("click", () => finish(true));
+      backdrop.addEventListener("click", (event) => {
+        if (event.target === backdrop) finish(false);
+      });
+      document.addEventListener("keydown", onKeyDown);
+      proceed.focus();
+    });
+  }
+
   function setVoiceFormField(form, name, value) {
     if (value === undefined || value === null || value === "") return;
     const field = form?.elements?.namedItem(name);
@@ -357,7 +409,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
     const data = command.data || {};
     const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
-    if (!window.confirm(`🎙️ Распознано:\n«${transcript}»\n\nПродолжить обработку этой команды? Если распознано неверно, нажми «Отмена» — данные не изменятся.`)) {
+    if (!await confirmVoiceCommand(transcript)) {
       showFeedback("Голосовая команда отменена. Ничего не изменено.");
       return;
     }
