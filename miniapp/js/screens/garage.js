@@ -65,6 +65,7 @@ export function renderGarage(bootstrap = null, connectionError = "") {
           <span class="vehicle-photo-glow"></span>
           <span class="vehicle-placeholder" aria-hidden="true">🚙</span>
           <img class="vehicle-photo-image" alt="Фотография автомобиля" hidden>
+          <span class="vehicle-photo-status" role="status">Проверяем фотографию…</span>
           <span class="vehicle-photo-label">АВТОМОБИЛЬ</span>
         </div>
         <div class="vehicle-card-body">
