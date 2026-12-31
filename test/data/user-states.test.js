@@ -120,5 +120,5 @@ test("workflow state guard uses the same account and approved state list", async
   const db={prepare(sql){return {bind(...values){captured={sql,values};return {async first(){return {step:"support_user_reply"};}};}};}};
   assert.deepEqual(await getActiveVehicleOrSupportWorkflowState(db,"telegram-123"),{step:"support_user_reply"});
   assert.deepEqual(captured.values,["telegram-123"]);
-  assert.match(captured.sql,/step IN \('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage', 'support_user_new', 'support_user_select', 'support_user_reply', 'support_admin_select', 'support_admin_reply'\)/);
+  assert.match(captured.sql,/step IN \('brand', 'model', 'year', 'engine', 'engine_volume', 'mileage', 'vin', 'support_user_new', 'support_user_select', 'support_user_reply', 'support_admin_select', 'support_admin_reply'\)/);
 });

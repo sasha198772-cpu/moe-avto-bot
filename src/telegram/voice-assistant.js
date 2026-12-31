@@ -18,7 +18,9 @@ import {
   markVoiceInputAcceptedForUser,
   releaseVoiceInputReceiptForUser,
   createVoiceExpenseOnceForUser,
-  updateVoiceMileageOnceForUser
+  updateVoiceMileageOnceForUser,
+  incrementVoiceMileageOnceForUser,
+  createVoiceMaintenanceOnceForUser
 } from "../application/voice-operation-service.js";
 import {
   acquireVoiceProcessingLock,
@@ -26,7 +28,7 @@ import {
 } from "../data/voice-processing-locks.js";
 import { getUserState, clearUserState } from "./conversation-state.js";
 import { getKazakhstanToday } from "../domain/dates.js";
-import { getOilChangeSettings, markOilChangeNotified } from "../application/vehicle-service.js";
+import { getOilChangeSettings, markOilChangeNotified, getVehicleMileageDetailsForUser } from "../application/vehicle-service.js";
 import { requestTelegramApi } from "./api.js";
 import { consumeVoiceRequestLimit } from "../data/voice-request-limits.js";
 
@@ -333,6 +335,14 @@ export async function updateVoiceAssistantMileage(db, telegramId, vehicleId, mil
   return updateVoiceMileageOnceForUser(db, telegramId, vehicleId, mileage, operationKey);
 }
 
+export async function incrementVoiceAssistantMileage(db, telegramId, vehicleId, distanceKm, operationKey) {
+  return incrementVoiceMileageOnceForUser(db, telegramId, vehicleId, distanceKm, operationKey);
+}
+
+export async function createVoiceAssistantMaintenance(db, telegramId, vehicleId, record, operationKey, updateId) {
+  return createVoiceMaintenanceOnceForUser(db, telegramId, vehicleId, record, operationKey, updateId);
+}
+
 
 /**
  * Applies the existing three-minute voice confirmation card. All vehicle data
@@ -352,6 +362,9 @@ export async function handleVoiceAssistantConfirmation({
   keyboards,
   createExpense = createVoiceAssistantExpense,
   updateMileage = updateVoiceAssistantMileage,
+  incrementMileage = incrementVoiceAssistantMileage,
+  createMaintenance = createVoiceAssistantMaintenance,
+  getVehicleMileage = getVehicleMileageDetailsForUser,
   getToday = getKazakhstanToday,
   getOilSettings = getOilChangeSettings,
   markOilNotified = markOilChangeNotified,
@@ -371,9 +384,9 @@ export async function handleVoiceAssistantConfirmation({
     };
   }
 
-  const answer = String(text || "").trim().toLowerCase();
+  const answer = String(text || "").trim().toLocaleLowerCase();
   const confirmed = ["да", "yes", "иә", "ия"].includes(answer);
-  const declined = ["нет", "no", "жоқ", "отмена", "cancel"].includes(answer);
+  const declined = ["нет", "no", "жоқ", "отмена", "cancel", "/cancel"].includes(answer);
 
   if (declined) {
     await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
@@ -381,6 +394,63 @@ export async function handleVoiceAssistantConfirmation({
     return {
       reply: locale === "kk" ? "Әрекет тоқтатылды. Ештеңе сақталған жоқ." : locale === "en" ? "Cancelled. Nothing was saved." : "Отменил. Ничего не сохранено.",
       keyboard: keyboards.main
+    };
+  }
+
+  if (data.intent === "add_expense") {
+    const aliases = {
+      fuel: ["топливо", "бензин", "дизель", "заправка", "жанармай", "отын", "fuel", "petrol", "diesel", "gas", "gasoline"],
+      repair: ["ремонт", "ходовка", "подвеска", "жөндеу", "repair"],
+      parts: ["запчасти", "запчасть", "детали", "бөлшектер", "қосалқы бөлшектер", "parts", "spare parts"],
+      other: ["другое", "прочее", "басқа", "other"]
+    };
+    const categoryKey = Object.keys(categoryLabels || {}).find((key) => {
+      const label = String(categoryLabels[key] || "").trim().toLocaleLowerCase();
+      return answer === label || (aliases[key] || []).includes(answer);
+    });
+    if (!categoryKey) {
+      return {
+        reply: locale === "kk"
+          ? "Шығынды сақтау үшін төрт санаттың бірін таңдаңыз: жанармай, қосалқы бөлшектер, жөндеу немесе басқа."
+          : locale === "en"
+            ? "Choose one of the four categories to save this expense: Fuel, Parts, Repair, or Other."
+            : "Чтобы сохранить расход, выбери одну из четырёх категорий: Топливо, Запчасти, Ремонт или Другое.",
+        keyboard: keyboards.expenseCategories || keyboards.expenses
+      };
+    }
+    if (!vehicleId) {
+      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
+      await clearUserState(db, telegramId);
+      return {
+        reply: locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.",
+        keyboard: keyboards.vehicles
+      };
+    }
+    const amount = Number(data.data?.amount);
+    const category = categoryLabels[categoryKey];
+    if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
+      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
+      await clearUserState(db, telegramId);
+      return {
+        reply: locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.",
+        keyboard: keyboards.expenses
+      };
+    }
+    const expenseDate = data.data?.expense_date || getToday().split("-").reverse().join(".");
+    const operationKey = data.operation_key || ("telegram-update-" + updateId);
+    const writeResult = await createExpense(db, telegramId, vehicleId, {
+      category,
+      expense_date: expenseDate,
+      amount,
+      notes: String(data.data?.notes || "").slice(0, 240)
+    }, operationKey, updateId);
+    await clearUserState(db, telegramId);
+    const amountText = amount.toLocaleString(locale === "en" ? "en-US" : "ru-RU");
+    return {
+      reply: writeResult.applied
+        ? (locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amountText + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amountText + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amountText + " тг, " + expenseDate + ".")
+        : (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама шығын қосылмады." : locale === "en" ? "This voice command was already applied. No duplicate expense was added." : "Эта команда уже была выполнена. Повторный расход не добавлен."),
+      keyboard: keyboards.expenses
     };
   }
 
@@ -407,33 +477,38 @@ export async function handleVoiceAssistantConfirmation({
     };
   }
 
-  if (data.intent === "add_expense") {
-    const category = categoryLabels[data.data?.category];
-    const amount = Number(data.data?.amount);
-    if (!category || !Number.isSafeInteger(amount) || amount <= 0) {
+  if (data.intent === "increment_mileage") {
+    const distanceKm = Number(data.data?.distance_km);
+    if (!Number.isSafeInteger(distanceKm) || distanceKm <= 0) {
       await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
       await clearUserState(db, telegramId);
-      return {
-        reply: locale === "kk" ? "Деректерді тексеру мүмкін болмады. Шығын сақталған жоқ." : locale === "en" ? "I couldn't validate the details. The expense was not saved." : "Не удалось проверить данные. Расход не сохранён.",
-        keyboard: keyboards.expenses
-      };
+      return { reply: locale === "kk" ? "Жол қашықтығын тексеру мүмкін болмады. Деректер өзгертілмеді." : locale === "en" ? "I couldn't validate the trip distance. Nothing was changed." : "Не удалось проверить расстояние поездки. Данные не изменены.", keyboard: keyboards.main };
     }
-
-    const expenseDate = data.data?.expense_date || getToday().split("-").reverse().join(".");
     const operationKey = data.operation_key || ("telegram-update-" + updateId);
-    const writeResult = await createExpense(db, telegramId, vehicleId, {
-      category,
-      expense_date: expenseDate,
-      amount,
-      notes: ""
-    }, operationKey, updateId);
+    const writeResult = await incrementMileage(db, telegramId, vehicleId, distanceKm, operationKey);
     await clearUserState(db, telegramId);
-    return {
-      reply: writeResult.applied
-        ? (locale === "kk" ? "✅ Шығын сақталды: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + "." : locale === "en" ? "✅ Expense saved: " + category + ", " + amount.toLocaleString("en-US") + " KZT, " + expenseDate + "." : "✅ Расход сохранён: " + category + ", " + amount.toLocaleString("ru-RU") + " тг, " + expenseDate + ".")
-        : (locale === "kk" ? "Бұл дауыс командасы бұрын орындалған. Қайталама шығын қосылмады." : locale === "en" ? "This voice command was already applied. No duplicate expense was added." : "Эта голосовая команда уже была выполнена. Повторный расход не добавлен."),
-      keyboard: keyboards.expenses
-    };
+    if (!writeResult.applied) {
+      return { reply: locale === "kk" ? "Бұл дауыс командасы бұрын орындалған немесе көлік табылмады. Қайталама өзгеріс жасалмады." : locale === "en" ? "This voice command was already applied or the vehicle was not found. No duplicate mileage update was made." : "Эта голосовая команда уже выполнена или автомобиль не найден. Повторное изменение пробега не выполнялось.", keyboard: keyboards.main };
+    }
+    const mileage = Number(writeResult.mileage);
+    const oil = await getOilSettings(db, vehicleId, telegramId);
+    if (oil && oil.oil_change_mileage !== null && oil.oil_change_interval_km) {
+      const nextOilMileage = Number(oil.oil_change_mileage) + Number(oil.oil_change_interval_km);
+      if (mileage >= nextOilMileage - 500 && Number(oil.oil_change_notified) === 0) {
+        const notice = (locale === "kk" ? "🛢️ Май ауыстыру уақыты жақындады!" : locale === "en" ? "🛢️ Oil change is coming up!" : "🛢️ Скоро замена масла!") +
+          "\n\n" + (locale === "kk" ? "Ағымдағы жүріс: " : locale === "en" ? "Current mileage: " : "Текущий пробег: ") + mileage.toLocaleString("ru-RU") + " км\n" +
+          (locale === "kk" ? "Келесі ауыстыру: " : locale === "en" ? "Next change: " : "Следующая замена: ") + nextOilMileage.toLocaleString("ru-RU") + " км.\n" +
+          (locale === "kk" ? "Май ауыстыруды жоспарлаңыз." : locale === "en" ? "Please plan the oil change." : "Пора запланировать замену масла.");
+        try {
+          const sent = await sendMessage({ chat_id: chatId, text: notice });
+          const sentResult = await sent.json();
+          if (sent.ok && sentResult.ok) await markOilNotified(db, vehicleId, telegramId);
+        } catch (notificationError) {
+          console.warn("Не удалось отправить уведомление о замене масла:", notificationError instanceof Error ? notificationError.name : "unknown error");
+        }
+      }
+    }
+    return { reply: locale === "kk" ? "✅ " + distanceKm.toLocaleString("ru-RU") + " км қосылды. Жаңа жүріс: " + mileage.toLocaleString("ru-RU") + " км." : locale === "en" ? "✅ Added " + distanceKm.toLocaleString("en-US") + " km. New mileage: " + mileage.toLocaleString("en-US") + " km." : "✅ Добавил " + distanceKm.toLocaleString("ru-RU") + " км. Новый пробег: " + mileage.toLocaleString("ru-RU") + " км.", keyboard: keyboards.main };
   }
 
   if (data.intent === "update_mileage") {
@@ -483,6 +558,33 @@ export async function handleVoiceAssistantConfirmation({
     }
 
     return { reply, keyboard: keyboards.main };
+  }
+
+  if (data.intent === "add_maintenance") {
+    const vehicle = await getVehicleMileage(db, vehicleId, telegramId);
+    const currentMileage = Number(vehicle?.mileage);
+    if (!vehicle || !Number.isSafeInteger(currentMileage) || currentMileage < 0) {
+      await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
+      await clearUserState(db, telegramId);
+      return { reply: locale === "kk" ? "Көліктің ағымдағы жүрісін оқу мүмкін болмады. Қызмет жазбасы сақталған жоқ." : locale === "en" ? "I couldn't read the vehicle's current mileage. The maintenance record was not saved." : "Не удалось прочитать текущий пробег автомобиля. Запись обслуживания не сохранена.", keyboard: keyboards.main };
+    }
+    const record = {
+      service_name: String(data.data?.service_name || "Обслуживание"),
+      service_date: data.data?.service_date || getToday().split("-").reverse().join("."),
+      mileage: currentMileage,
+      cost: data.data?.cost ?? null,
+      notes: "",
+      ...(data.data?.interval_km ? { interval_km: Number(data.data.interval_km) } : {})
+    };
+    const operationKey = data.operation_key || ("telegram-update-" + updateId);
+    const writeResult = await createMaintenance(db, telegramId, vehicleId, record, operationKey, updateId);
+    await clearUserState(db, telegramId);
+    if (!writeResult.applied) {
+      return { reply: locale === "kk" ? "Бұл дауыс командасы бұрын орындалған немесе сақталмады. Қайталама жазба жасалған жоқ." : locale === "en" ? "This voice command was already applied or could not be saved. No duplicate record was created." : "Эта голосовая команда уже выполнялась или не сохранилась. Повторная запись не создана.", keyboard: keyboards.main };
+    }
+    const costText = record.cost === null ? "" : (locale === "kk" ? "\nҚұны: " : locale === "en" ? "\nCost: " : "\nСтоимость: ") + Number(record.cost).toLocaleString("ru-RU") + " тг";
+    const intervalText = record.interval_km ? (locale === "kk" ? "\nКелесі ауыстыру: " : locale === "en" ? "\nNext oil change: " : "\nСледующая замена масла: ") + (currentMileage + record.interval_km).toLocaleString("ru-RU") + " км." : "";
+    return { reply: locale === "kk" ? "✅ Қызмет жазылды: " + record.service_name + "\nЖүріс: " + currentMileage.toLocaleString("ru-RU") + " км" + costText + intervalText : locale === "en" ? "✅ Maintenance saved: " + record.service_name + "\nMileage: " + currentMileage.toLocaleString("en-US") + " km" + costText + intervalText : "✅ Обслуживание записано: " + record.service_name + "\nПробег: " + currentMileage.toLocaleString("ru-RU") + " км" + costText + intervalText, keyboard: keyboards.main };
   }
 
   await releaseVoiceAssistantOperation(db, telegramId, data.operation_key);
@@ -609,10 +711,10 @@ export async function buildVoiceAssistantResponse({
   if (text === voiceInputLabel) {
     return {
       reply: locale === "kk"
-        ? "🎙️ Микрофон белгішесін басып, дауыстық хабарлама жіберіңіз. Мысалы: «5000 теңгеге жанармай құйдым» немесе «Пробег 319740»."
+        ? "🎙️ Дауыстық көмекші\n\nДауыстық хабарлама жіберу үшін хабарлама енгізетін өрістің жанындағы микрофон белгішесін тап.\n\nЕгер микрофонның орнына камера белгішесі тұрса:\n1. Камера белгішесін бір рет бас — ол микрофонға ауысады.\n2. Микрофон пайда болған соң, оны басып ұстап тұр.\n3. Сөйлеп болған соң, жазбаны жіберу үшін батырманы жібер.\n\nКез келген арнайы пәрмендерді жаттаудың қажеті жоқ — не істеу керегін өз сөзіңмен айт.\n\n🚗 Шығындар\n• «Бүгін жүріс бөлігіне 50 мың теңге жұмсадым».\n• «15 мың теңгеге жанармай құйдым».\n• «20 мыңға қосалқы бөлшек сатып алдым».\n\nБот соманы және сипаттаманы таниды, ал шығын санатын өзің таңдайсың.\n\n🔧 Қызмет көрсету\n• «Бүгін майды ауыстырдым».\n• «Майды 15 мың теңгеге ауыстырдым, келесі ауыстыру 8 мың километрден кейін».\n\n📏 Жүріс\n• «Қазіргі жүріс 320 мың километр».\n\n💡 Маңызды\nОрысша, қазақша немесе ағылшынша сөйлеуге болады. Тіпті тілдерді араластырып айтуға да болады.\n\nТану аяқталған соң, бот мәтінді тексеру үшін көрсетеді:\n• «Жалғастыру» — бәрі дұрыс болса.\n• «Түзету» — бір нәрсені өзгерту керек болса.\n• «Болдырмау» — ойыңнан қайтсаң.\n\nЕгер бот нақтылау сұрағын қойса, оған жауап бер."
         : locale === "en"
-          ? "🎙️ Tap the microphone icon and send a voice message. For example: “I spent 5000 on fuel” or “Mileage 319740”."
-          : "🎙️ Нажми значок микрофона и отправь голосовое сообщение. Например: «Потратил 5000 на бензин» или «Пробег 319740».",
+          ? "🎙️ Voice assistant\n\nTo send a voice message, find the microphone icon next to the message field.\n\nIf you see a camera icon instead of the microphone:\n1. Tap the camera icon once — it will switch to the microphone.\n2. When the microphone appears, press and hold it.\n3. Say what you need, then release the button to send the recording.\n\nYou don't need to memorize special commands or use exact phrases — just speak naturally.\n\n🚗 Expenses\n• “I spent 50 thousand on suspension work today.”\n• “I filled up for 15 thousand tenge.”\n• “I bought spare parts for 20 thousand.”\n\nThe bot recognizes the amount and description. You choose the expense category yourself.\n\n🔧 Maintenance\n• “I changed the oil today.”\n• “I changed the oil for 15 thousand, and the next change is due in 8 thousand kilometres.”\n\n📏 Mileage\n• “The current mileage is 320 thousand kilometres.”\n\n💡 Good to know\nYou can speak Russian, Kazakh, or English. You can even mix the languages.\n\nAfter transcription, the bot will show the recognized text for you to check:\n• “Continue” — if everything is correct.\n• “Correct” — if something needs changing.\n• “Cancel” — if you change your mind.\n\nIf the bot asks you to clarify something, simply answer its question."
+          : "🎙️ Голосовой помощник\n\nЧтобы отправить голосовое сообщение, найди значок микрофона рядом с полем ввода сообщения.\n\nЕсли вместо микрофона видишь значок камеры:\n1. Нажми на значок камеры — он переключится на микрофон.\n2. Когда появится микрофон, нажми и удерживай его.\n3. Произнеси сообщение и отпусти кнопку, чтобы отправить запись.\n\nНе нужно искать специальные команды или говорить определёнными фразами — рассказывай своими словами, как обычно.\n\n🚗 Расходы\n• «Сегодня потратил 50 тысяч на ходовку».\n• «Заправился на 15 тысяч тенге».\n• «Купил запчасти за 20 тысяч».\n\nБот распознает сумму и описание, а категорию расхода ты выберешь сам.\n\n🔧 Обслуживание\n• «Сегодня заменил масло».\n• «Заменил масло за 15 тысяч, следующая замена через 8 тысяч километров».\n\n📏 Пробег\n• «Текущий пробег 320 тысяч километров».\n\n💡 Важно знать\nГоворить можно на русском, казахском или английском языках. Можно даже смешивать их.\n\nПосле распознавания бот покажет текст для проверки:\n• «Продолжить» — если всё распознано правильно.\n• «Исправить» — если нужно что-то изменить.\n• «Отмена» — если передумал.\n\nЕсли бот попросит уточнить информацию, просто ответь на его вопрос.",
       keyboard: keyboards.main
     };
   }
@@ -646,21 +748,33 @@ export async function buildVoiceAssistantResponse({
     }
     if (command.intent === "add_expense") {
       const today = command.data.expense_date || getToday().split("-").reverse().join(".");
+      const amount = Number(command.data.amount).toLocaleString(locale === "en" ? "en-US" : "ru-RU");
+      const notes = String(command.data.notes || "").trim();
+      const details = notes ? (locale === "kk" ? "\nТүсініктеме: " : locale === "en" ? "\nComment: " : "\nКомментарий: ") + notes : "";
       return {
         reply: locale === "kk"
-          ? "Мына деректерді сақтайын ба?\n\nСанат: " + categoryLabels[command.data.category] + "\nСома: " + Number(command.data.amount).toLocaleString("ru-RU") + " тг\nКүні: " + today + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+          ? "Шығын анықталды. Сақтау үшін санатты таңдаңыз.\n\nСома: " + amount + " тг\nКүні: " + today + details + "\n\nСанаттар: Жанармай, Қосалқы бөлшектер, Жөндеу, Басқа."
           : locale === "en"
-            ? "Should I save this expense?\n\nCategory: " + categoryLabels[command.data.category] + "\nAmount: " + Number(command.data.amount).toLocaleString("en-US") + " KZT\nDate: " + today + "\n\nReply “Yes” to confirm or “No” to cancel."
-            : "Правильно понял? Сохранить расход?\n\nКатегория: " + categoryLabels[command.data.category] + "\nСумма: " + Number(command.data.amount).toLocaleString("ru-RU") + " тг\nДата: " + today + "\n\nОтветь «Да» для сохранения или «Нет» для отмены.",
-        keyboard: keyboards.confirmation
+            ? "Expense detected. Choose a category to save it.\n\nAmount: " + amount + " KZT\nDate: " + today + details + "\n\nCategories: Fuel, Parts, Repair, Other."
+            : "Распознал расход. Выбери категорию для сохранения.\n\nСумма: " + amount + " тг\nДата: " + today + details + "\n\nКатегории: Топливо, Запчасти, Ремонт, Другое.",
+        keyboard: keyboards.expenseCategories || keyboards.expenses
       };
+    }
+    if (command.intent === "increment_mileage") {
+      const distance = Number(command.data.distance_km).toLocaleString(locale === "en" ? "en-US" : "ru-RU");
+      return { reply: locale === "kk" ? distance + " км қосайын ба? Растау үшін «Иә», бас тарту үшін «Жоқ»." : locale === "en" ? "Should I add " + distance + " km to the current mileage? Reply “Yes” to confirm or “No” to cancel." : "Добавить " + distance + " км к текущему пробегу? Ответь «Да» для подтверждения или «Нет» для отмены.", keyboard: keyboards.confirmation };
+    }
+    if (command.intent === "add_maintenance") {
+      const costText = command.data.cost === undefined ? (locale === "kk" ? "көрсетілмеген" : locale === "en" ? "not specified" : "не указана") : Number(command.data.cost).toLocaleString("ru-RU") + " тг";
+      const intervalText = command.data.interval_km ? (locale === "kk" ? "\nАралық: " : locale === "en" ? "\nInterval: " : "\nИнтервал: ") + Number(command.data.interval_km).toLocaleString("ru-RU") + " км" : "";
+      return { reply: locale === "kk" ? "Қызметті жазайын ба?\n\n" + command.data.service_name + "\nҚұны: " + costText + intervalText + "\n\nРастау үшін «Иә», бас тарту үшін «Жоқ»." : locale === "en" ? "Save this maintenance record?\n\n" + command.data.service_name + "\nCost: " + costText + intervalText + "\n\nReply “Yes” to confirm or “No” to cancel." : "Записать обслуживание?\n\n" + command.data.service_name + "\nСтоимость: " + costText + intervalText + "\n\nОтветь «Да» для сохранения или «Нет» для отмены.", keyboard: keyboards.confirmation };
     }
     return {
       reply: locale === "kk"
-        ? "Ағымдағы жүрісті " + Number(command.data.mileage).toLocaleString("ru-RU") + " км етіп өзгертейін бе? Растау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
+        ? "Ағымдағы жүрісті " + Number(command.data.mileage).toLocaleString("ru-RU") + " км етіп өзгертейін бе? Бұл бұрынғы көрсеткіштен төмен болса да, жаңа мәнмен алмастырады. Растау үшін «Иә», бас тарту үшін «Жоқ» деп жазыңыз."
         : locale === "en"
-          ? "Should I update the current mileage to " + Number(command.data.mileage).toLocaleString("en-US") + " km? Reply “Yes” to confirm or “No” to cancel."
-          : "Правильно понял? Обновить текущий пробег до " + Number(command.data.mileage).toLocaleString("ru-RU") + " км? Ответь «Да» для подтверждения или «Нет» для отмены.",
+          ? "Should I replace the current odometer reading with " + Number(command.data.mileage).toLocaleString("en-US") + " km? This will also allow a lower reading. Reply “Yes” to confirm or “No” to cancel."
+          : "Правильно понял? Заменить текущее показание одометра на " + Number(command.data.mileage).toLocaleString("ru-RU") + " км? Даже если оно меньше предыдущего. Ответь «Да» для подтверждения или «Нет» для отмены.",
       keyboard: keyboards.confirmation
     };
   }
@@ -670,6 +784,8 @@ export async function buildVoiceAssistantResponse({
       amount: locale === "kk" ? "сомасын" : locale === "en" ? "the amount" : "сумму",
       category: locale === "kk" ? "санатын" : locale === "en" ? "the category" : "категорию",
       mileage: locale === "kk" ? "жүрісті" : locale === "en" ? "the mileage" : "пробег",
+      distance_km: locale === "kk" ? "жол қашықтығын" : locale === "en" ? "the trip distance" : "расстояние поездки",
+      interval_km: locale === "kk" ? "ауыстыру аралығын (км)" : locale === "en" ? "the interval in kilometres" : "интервал замены в километрах",
       service_date: locale === "kk" ? "қызмет күнін" : locale === "en" ? "the service date" : "дату обслуживания",
       cost: locale === "kk" ? "құнын" : locale === "en" ? "the cost" : "стоимость",
       title: locale === "kk" ? "атауын" : locale === "en" ? "a title" : "название",
@@ -677,6 +793,16 @@ export async function buildVoiceAssistantResponse({
       document_type: locale === "kk" ? "құжат түрін" : locale === "en" ? "the document type" : "тип документа",
       expiry_date: locale === "kk" ? "аяқталу күнін" : locale === "en" ? "the expiry date" : "дату окончания"
     };
+    if ((command.missing || []).includes("document_type")) {
+      return {
+        reply: locale === "kk"
+          ? "Қай құжаттың мерзімін сұрап тұрғаныңызды нақтылаңыз: жүргізуші куәлігі, сақтандыру немесе техникалық байқау. Сұрауды толық қайталаңыз."
+          : locale === "en"
+            ? "Which document do you mean: your driver's license, insurance, or vehicle inspection? Please repeat the full request."
+            : "Уточни, пожалуйста, какой документ заканчивается: водительские права, страховка или техосмотр. Повтори запрос полностью.",
+        keyboard: keyboards.main
+      };
+    }
     const missing = (command.missing || []).map((key) => prompts[key] || key);
     return {
       reply: locale === "kk"

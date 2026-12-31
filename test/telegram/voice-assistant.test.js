@@ -179,20 +179,20 @@ test("voice confirmation expiry clears state and does not write data", async () 
   assert.equal(writes, 0);
 });
 
-test("voice expense confirmation delegates the write and clears the pending state", async () => {
+test("voice expense is saved only after the owner selects a category", async () => {
   const db = createDb();
   let writeArgs;
   const result = await handleVoiceAssistantConfirmation({
     db, telegramId: "123", chatId: 123, vehicleId: 7,
     data: {
       intent: "add_expense",
-      data: { category: "fuel", amount: 15000 },
+      data: { amount: 15000, notes: "Ходовка" },
       operation_key: "voice-id",
       expires_at: Date.now() + 180000
     },
-    text: "Да", locale: "ru", updateId: 7, botToken: "token",
+    text: "⛽ Топливо", locale: "ru", updateId: 7, botToken: "token",
     categoryLabels: { fuel: "⛽ Топливо" },
-    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses", expenseCategories: "categories" },
     getToday: () => "2026-12-28",
     createExpense: async (...args) => { writeArgs = args; return { applied: true }; }
   });
@@ -202,8 +202,30 @@ test("voice expense confirmation delegates the write and clears the pending stat
   assert.equal(writeArgs[1], "123");
   assert.equal(writeArgs[2], 7);
   assert.equal(writeArgs[3].amount, 15000);
+  assert.equal(writeArgs[3].category, "⛽ Топливо");
+  assert.equal(writeArgs[3].notes, "Ходовка");
   assert.equal(writeArgs[4], "voice-id");
   assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM user_states")));
+});
+
+test("voice expense is not saved when the owner has not selected a category", async () => {
+  let writes = 0;
+  const result = await handleVoiceAssistantConfirmation({
+    db: createDb(), telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "add_expense",
+      data: { amount: 50000, notes: "Ходовка" },
+      operation_key: "voice-category-pending",
+      expires_at: Date.now() + 180000
+    },
+    text: "Да", locale: "ru", updateId: 9, botToken: "token",
+    categoryLabels: { fuel: "⛽ Топливо", repair: "🛠 Ремонт", parts: "🔩 Запчасти", other: "📦 Другое" },
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses", expenseCategories: "categories" },
+    createExpense: async () => { writes += 1; return { applied: true }; }
+  });
+  assert.equal(writes, 0);
+  assert.equal(result.keyboard, "categories");
+  assert.match(result.reply, /выбери.*категори/i);
 });
 
 test("voice mileage confirmation delegates the update without changing reminder behavior", async () => {
@@ -229,8 +251,63 @@ test("voice mileage confirmation delegates the update without changing reminder 
   assert.equal(mileageArgs[4], "voice-mileage");
 });
 
-test("voice mileage confirmation refuses a lower odometer value without changing the vehicle", async () => {
+test("voice trip-distance confirmation applies an atomic mileage increment", async () => {
   const db = createDb();
+  let args;
+  const result = await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "increment_mileage",
+      data: { distance_km: 350 },
+      operation_key: "voice-trip-distance",
+      expires_at: Date.now() + 180000
+    },
+    text: "Да", locale: "ru", updateId: 901, botToken: "token",
+    categoryLabels: {},
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    incrementMileage: async (...values) => { args = values; return { applied: true, mileage: 320090 }; },
+    getOilSettings: async () => null
+  });
+  assert.equal(args[1], "123");
+  assert.equal(args[2], 7);
+  assert.equal(args[3], 350);
+  assert.equal(args[4], "voice-trip-distance");
+  assert.match(result.reply, /Добавил 350 км/);
+  assert.match(result.reply, /320.090 км/);
+});
+
+test("voice maintenance confirmation stores a service with optional cost and oil interval", async () => {
+  const db = createDb();
+  let args;
+  const result = await handleVoiceAssistantConfirmation({
+    db, telegramId: "123", chatId: 123, vehicleId: 7,
+    data: {
+      intent: "add_maintenance",
+      data: { service_name: "Замена масла", service_date: "29.12.2026", interval_km: 8000 },
+      operation_key: "voice-oil-service",
+      expires_at: Date.now() + 180000
+    },
+    text: "Да", locale: "ru", updateId: 902, botToken: "token",
+    categoryLabels: {},
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    getVehicleMileage: async () => ({ mileage: 319740 }),
+    createMaintenance: async (...values) => { args = values; return { applied: true }; }
+  });
+  assert.equal(args[1], "123");
+  assert.equal(args[2], 7);
+  assert.equal(args[3].mileage, 319740);
+  assert.equal(args[3].cost, null);
+  assert.equal(args[3].interval_km, 8000);
+  assert.equal(args[4], "voice-oil-service");
+  assert.equal(args[5], 902);
+  assert.match(result.reply, /Пробег: 319.740 км/);
+  assert.match(result.reply, /Следующая замена масла: 327.740 км/);
+  assert.doesNotMatch(result.reply, /Стоимость:/);
+});
+
+test("voice mileage confirmation accepts a lower odometer reading after explicit confirmation", async () => {
+  const db = createDb();
+  let updatedMileage;
   const result = await handleVoiceAssistantConfirmation({
     db, telegramId: "123", chatId: 123, vehicleId: 7,
     data: {
@@ -242,11 +319,12 @@ test("voice mileage confirmation refuses a lower odometer value without changing
     text: "Да", locale: "ru", updateId: 9, botToken: "token",
     categoryLabels: {},
     keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
-    updateMileage: async () => ({ applied: false, reason: "lower_than_current", currentMileage: 320000 })
+    updateMileage: async (...args) => { updatedMileage = args[3]; return { applied: true }; },
+    getOilSettings: async () => null
   });
-  assert.match(result.reply, /меньше текущего показания/);
-  assert.match(result.reply, /320/);
-  assert.match(result.reply, /Данные не изменены/);
+  assert.equal(updatedMileage, 319000);
+  assert.match(result.reply, /319.000/);
+  assert.match(result.reply, /обновлён/);
   assert.equal(result.keyboard, "main");
 });
 
@@ -297,25 +375,27 @@ test("voice response builder releases the accepted file receipt if saving confir
   assert.ok(db.calls.some(call => call.sql.includes("DELETE FROM voice_operation_receipts")));
 });
 
-test("voice response builder creates a localized expense confirmation card", async () => {
+test("voice response builder shows expense details and asks the owner to choose a category", async () => {
   let saved;
   const result = await buildVoiceAssistantResponse({
     context: { voiceOperationKey: "voice-file-123" },
     command: {
       intent: "add_expense",
       status: "needs_confirmation",
-      data: { category: "fuel", amount: 15000 }
+      data: { amount: 15000, notes: "Ходовка" }
     },
     text: "Заправка 15000",
     locale: "ru",
     voiceInputLabel: "🎙️ Голосовой ввод",
-    categoryLabels: { fuel: "⛽ Топливо" },
-    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    categoryLabels: {},
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm", expenseCategories: "categories" },
     saveState: async (...args) => { saved = args; },
     getToday: () => "2026-12-28"
   });
-  assert.equal(result.keyboard, "confirm");
+  assert.equal(result.keyboard, "categories");
   assert.match(result.reply, /15.000/);
+  assert.match(result.reply, /Ходовка/);
+  assert.match(result.reply, /выбери.*категори/i);
   assert.equal(saved[0], "voice_pending_confirmation");
   assert.equal(saved[1].operation_key, "voice-file-123");
   assert.equal(saved[1].expires_at > Date.now(), true);
@@ -327,13 +407,13 @@ test("voice expense confirmation card displays the parsed spoken date", async ()
     command: {
       intent: "add_expense",
       status: "needs_confirmation",
-      data: { category: "fuel", amount: 15000, expense_date: "27.12.2026" }
+      data: { amount: 15000, notes: "Бензин", expense_date: "27.12.2026" }
     },
     text: "Вчера потратил 15 тысяч на бензин",
     locale: "ru",
     voiceInputLabel: "🎤 Голосовой помощник",
-    categoryLabels: { fuel: "⛽ Топливо" },
-    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+    categoryLabels: {},
+    keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm", expenseCategories: "categories" },
     saveState: async () => {},
     getToday: () => "2026-12-28"
   });
@@ -348,13 +428,13 @@ test("confirmed voice expense persists the spoken date instead of replacing it w
     db, telegramId: "123", chatId: 123, vehicleId: 7,
     data: {
       intent: "add_expense",
-      data: { category: "fuel", amount: 15000, expense_date: "27.12.2026" },
+      data: { amount: 15000, notes: "Бензин", expense_date: "27.12.2026" },
       operation_key: "voice-date-write",
       expires_at: Date.now() + 180000
     },
-    text: "Да", locale: "ru", updateId: 88, botToken: "token",
+    text: "⛽ Топливо", locale: "ru", updateId: 88, botToken: "token",
     categoryLabels: { fuel: "⛽ Топливо" },
-    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses" },
+    keyboards: { main: "main", vehicles: "vehicles", expenses: "expenses", expenseCategories: "categories" },
     getToday: () => "2026-12-28",
     createExpense: async (...args) => { savedExpense = args[3]; return { applied: true }; }
   });
@@ -499,4 +579,44 @@ test("voice correction dictionary list renders real line breaks", async () => {
   });
   assert.match(result.reply, /\n\n/);
   assert.doesNotMatch(result.reply, /\\n/);
+});
+
+
+test("voice response asks the user to name the document for an incomplete expiry question", async () => {
+  for (const [locale, expected] of [
+    ["ru", /водительские права, страховка или техосмотр/],
+    ["kk", /жүргізуші куәлігі, сақтандыру немесе техникалық байқау/],
+    ["en", /driver's license, insurance, or vehicle inspection/]
+  ]) {
+    const result = await buildVoiceAssistantResponse({
+      context: {},
+      command: { intent: "document_expiry", status: "needs_clarification", missing: ["document_type"] },
+      text: "Expiry date", locale,
+      voiceInputLabel: "Voice", keyboards: { main: "main" }, categoryLabels: {}, saveState: async () => {}
+    });
+    assert.match(result.reply, expected);
+    assert.equal(result.keyboard, "main");
+  }
+});
+
+test("lower mileage replacement confirmation is explicit in Russian, Kazakh and English", async () => {
+  const expected = {
+    ru: /Даже если оно меньше предыдущего/,
+    kk: /төмен болса да/,
+    en: /allow a lower reading/
+  };
+  for (const locale of ["ru", "kk", "en"]) {
+    const result = await buildVoiceAssistantResponse({
+      context: {},
+      command: { intent: "update_mileage", status: "needs_confirmation", data: { mileage: 319000 } },
+      text: "update mileage",
+      locale,
+      voiceInputLabel: "🎤 Voice assistant",
+      keyboards: { main: "main", review: "review", vehicles: "vehicles", confirmation: "confirm" },
+      categoryLabels: {},
+      saveState: async () => {}
+    });
+    assert.match(result.reply, expected[locale]);
+    assert.equal(result.keyboard, "confirm");
+  }
 });

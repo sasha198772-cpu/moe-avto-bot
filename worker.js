@@ -10,6 +10,8 @@ import { listOpenTicketsForUser, listOpenSupportTickets, createSupportTicket, ge
 import { runScheduled } from "./src/application/run-scheduled.js";
 import { requestTelegramApi } from "./src/telegram/api.js";
 import { prepareVoiceMessage, parseVoiceAssistantCommand, releaseVoiceAssistantLock, releaseVoiceAssistantOperation, handleVoiceAssistantConfirmation, handleVoiceCorrectionOffer, buildVoiceAssistantResponse } from "./src/telegram/voice-assistant.js";
+import { enrichVoiceDocumentIntent } from "./src/telegram/voice-document-intent.js";
+import { enrichVoiceExpenseIntent } from "./src/telegram/voice-expense-intent.js";
 import { listVoiceCorrectionRules } from "./src/data/voice-correction-dictionary.js";
 import { claimProcessedUpdate, getProcessedUpdateResponse, saveProcessedUpdateResponse, releaseProcessedUpdateClaim } from "./src/telegram/update-deduplication.js";
 import { getUserLanguage, setUserLanguage, getUserProfileData, countVehicleOwners, getPinnedStatsMessage, savePinnedStatsMessage } from "./src/application/user-service.js";
@@ -48,6 +50,7 @@ var worker_default = {
     let updateHandled = false;
     let voiceLockUserId = null;
     let voiceLockToken = null;
+    let diagnosticStage = "parse_update";
     try {
       const update = await request.json();
       const message = update.message;
@@ -56,6 +59,7 @@ var worker_default = {
       );
       if (Number.isInteger(update.update_id)) {
         updateId = update.update_id;
+        diagnosticStage = "claim_processed_update";
         const dedupeResult = await claimProcessedUpdate(env.DB, updateId);
         if (dedupeResult.meta && dedupeResult.meta.changes === 0) {
           if (!isPrivateMessage) {
@@ -97,8 +101,10 @@ var worker_default = {
       }
       const chatId = message.chat.id;
       const userId = String(message.from.id);
+      diagnosticStage = "get_user_language";
       let language = await getUserLanguage(env.DB, userId);
       let locale = ["kk", "ru", "en"].includes(language) ? language : "ru";
+      diagnosticStage = "prepare_voice_message";
       const voiceContext = await prepareVoiceMessage({
         db: env.DB,
         telegramId: userId,
@@ -247,8 +253,20 @@ var worker_default = {
       ]);
       const normalizedAnswer = answerAliases.get(rawText.toLowerCase());
       if (normalizedAnswer && !actionByLabel.has(rawText)) text = normalizedAnswer;
+      if (!message.voice) {
+        voiceConversationState = await getUserState(env.DB, userId);
+      }
+      const commandTranscript = voiceTranscript || (
+        rawText && !actionByLabel.has(rawText) && !voiceConversationState ? rawText : null
+      );
       const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
-      const voiceCommand = parseVoiceAssistantCommand(voiceTranscript, locale, Boolean(voiceConversationState), getKazakhstanToday(), voiceCorrectionRules);
+      let voiceCommand = parseVoiceAssistantCommand(commandTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
+      voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
+      voiceCommand = await enrichVoiceExpenseIntent({ ai: env.AI, transcript: commandTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
+      if (commandTranscript && voiceCommand?.status === "needs_confirmation" && !voiceOperationKey) {
+        voiceOperationKey = "telegram-update-" + updateId;
+      }
+      voiceContext.voiceOperationKey = voiceOperationKey;
       if (voiceCommand?.status === "ready" && voiceCommand.intent === "set_language") {
         const targetLanguage = voiceCommand.data?.language;
         if (["kk", "ru", "en"].includes(targetLanguage)) {
@@ -265,14 +283,23 @@ var worker_default = {
         expense_totals: "expense_totals",
         expense_history: "expense_history",
         document_list: "document_list",
+        add_document: "add_document",
         reminder_list: "reminder_list",
         service_history: "service_history",
         switch_vehicle: "switch_vehicle",
         change_language: "language"
       };
-      if (voiceCommand?.status === "ready" && voiceActionByIntent[voiceCommand.intent]) {
+      if (voiceCommand?.status === "ready" && voiceCommand.intent === "oil_change_status") {
+        text = "__voice_oil_change_status__";
+      } else if (voiceCommand?.status === "ready" && voiceCommand.intent === "document_expiry") {
+        text = "__voice_document_expiry__";
+      } else if (voiceCommand?.status === "ready" && voiceCommand.intent === "add_document" &&
+        voiceCommand.data?.document_type && voiceCommand.data?.expiry_date) {
+        text = "__voice_add_document__";
+      } else if (voiceCommand?.status === "ready" && voiceActionByIntent[voiceCommand.intent]) {
         text = canonicalByAction[voiceActionByIntent[voiceCommand.intent]];
       }
+      diagnosticStage = "get_active_vehicle";
       const activeVehicle = await getActiveVehicle(env.DB, userId);
       const activeVehicleId = activeVehicle ? Number(activeVehicle.id) : null;
       const mainKeyboard = {
@@ -505,7 +532,8 @@ var worker_default = {
             keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]],
             resize_keyboard: true
           },
-          correctionOffer: voiceCorrectionOfferKeyboard
+          correctionOffer: voiceCorrectionOfferKeyboard,
+          expenseCategories: expenseCategoryKeyboard
         },
         saveState,
         db: env.DB,
@@ -1127,6 +1155,113 @@ var worker_default = {
         await saveState("document_type", {});
         reply = "\u0412\u044B\u0431\u0435\u0440\u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0448\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.";
         keyboard = documentTypeKeyboard;
+      } else if (text === "__voice_add_document__") {
+        if (!activeVehicleId) {
+          reply = locale === "kk" ? "Алдымен белсенді көлікті таңдаңыз." : locale === "en" ? "Please select an active vehicle first." : "Сначала выбери активный автомобиль.";
+          keyboard = vehiclesKeyboard;
+        } else {
+          const documentType = voiceCommand.data.document_type === "insurance"
+            ? canonicalByAction.insurance
+            : voiceCommand.data.document_type === "inspection"
+              ? canonicalByAction.inspection
+              : canonicalByAction.license;
+          const expiryDate = voiceCommand.data.expiry_date;
+          const displayDate = expiryDate.split("-").reverse().join(".");
+          await saveState("voice_document_confirm", { document_type: documentType, expiry_date: expiryDate });
+          reply = locale === "kk"
+            ? "📄 Құжатты сақтауды растайсыз ба?\n\nҚұжат: " + documentType + "\nАяқталу күні: " + displayDate + "\n\nСақтау үшін «Иә», бас тарту үшін «Жоқ» деп жауап беріңіз."
+            : locale === "en"
+              ? "📄 Confirm saving this document?\n\nDocument: " + documentType + "\nExpiry date: " + displayDate + "\n\nReply “Yes” to save or “No” to cancel."
+              : "📄 Подтверди сохранение документа.\n\nДокумент: " + documentType + "\nДата окончания: " + displayDate + "\n\nОтветь «Да», чтобы сохранить, или «Нет», чтобы отменить.";
+          keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
+        }
+      } else if (text === "__voice_oil_change_status__") {
+        await clearUserState(env.DB, userId);
+        const car = activeVehicleId ? await getVehicleMileageDetailsForUser(env.DB, activeVehicleId, userId) : null;
+        if (!car) {
+          reply = locale === "kk" ? "Белсенді көлік табылмады." : locale === "en" ? "The active vehicle was not found." : "Активный автомобиль не найден.";
+        } else {
+          const toKm = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+          const currentKm = toKm(car.mileage);
+          const lastChangeKm = toKm(car.oil_change_mileage);
+          const intervalKm = toKm(car.oil_change_interval_km);
+          const formatKm = (value) => value === null
+            ? (locale === "kk" ? "Көрсетілмеген" : locale === "en" ? "Not set" : "Не указано")
+            : Number(value).toLocaleString(locale === "en" ? "en-US" : "ru-RU") + (locale === "en" ? " km" : " км");
+          const lines = [locale === "kk" ? "🛢️ МАЙ АУЫСТЫРУ" : locale === "en" ? "🛢️ OIL CHANGE STATUS" : "🛢️ ЗАМЕНА МАСЛА"];
+          if (currentKm === null) {
+            lines.push(locale === "kk" ? "Ағымдағы жүріс көрсетілмеген." : locale === "en" ? "Current mileage is not set." : "Текущий пробег не указан.");
+          }
+          if (lastChangeKm === null) {
+            lines.push(locale === "kk" ? "Соңғы май ауыстырылғандағы жүрісті көрсетіңіз." : locale === "en" ? "Set the mileage recorded at the last oil change." : "Укажи пробег на момент последней замены масла.");
+          }
+          if (intervalKm === null || intervalKm <= 0) {
+            lines.push(locale === "kk" ? "Май ауыстыру аралығын орнатыңыз." : locale === "en" ? "Set the oil change interval." : "Укажи интервал замены масла.");
+          }
+          if (currentKm !== null && lastChangeKm !== null && intervalKm !== null && intervalKm > 0) {
+            const nextChangeKm = lastChangeKm + intervalKm;
+            const remainingKm = nextChangeKm - currentKm;
+            lines.push(
+              (locale === "kk" ? "Ағымдағы жүріс: " : locale === "en" ? "Current mileage: " : "Текущий пробег: ") + formatKm(currentKm),
+              (locale === "kk" ? "Соңғы ауыстыру: " : locale === "en" ? "Last oil change: " : "Последняя замена масла: ") + formatKm(lastChangeKm),
+              (locale === "kk" ? "Ауыстыру аралығы: " : locale === "en" ? "Change interval: " : "Интервал замены: ") + formatKm(intervalKm),
+              (locale === "kk" ? "Келесі ауыстыру: " : locale === "en" ? "Next oil change: " : "Следующая замена: ") + formatKm(nextChangeKm)
+            );
+            lines.push(remainingKm > 0
+              ? (locale === "kk" ? "✅ Ауыстыруға дейін " + formatKm(remainingKm) + " қалды." : locale === "en" ? "✅ " + formatKm(remainingKm) + " remaining until the next oil change." : "✅ До следующей замены осталось " + formatKm(remainingKm) + ".")
+              : remainingKm === 0
+                ? (locale === "kk" ? "🟡 Майды қазір ауыстыру керек." : locale === "en" ? "🟡 The oil change is due now." : "🟡 Пора менять масло.")
+                : (locale === "kk" ? "🔴 Май ауыстыру " + formatKm(Math.abs(remainingKm)) + " кешікті." : locale === "en" ? "🔴 The oil change is overdue by " + formatKm(Math.abs(remainingKm)) + "." : "🔴 Замена масла просрочена на " + formatKm(Math.abs(remainingKm)) + "."));
+          } else {
+            lines.push(locale === "kk" ? "Деректерді «Жүріс» бөлімінде толтырыңыз." : locale === "en" ? "Complete these values in the Mileage section." : "Заполни эти данные в разделе «Пробег».");
+          }
+          reply = lines.join("\n");
+        }
+        keyboard = mainKeyboard;
+      } else if (text === "__voice_document_expiry__") {
+        await clearUserState(env.DB, userId);
+        const requestedType = voiceCommand?.data?.document_type;
+        const records = await listDocumentsForVehicle(env.DB, userId, activeVehicleId);
+        const matches = records.filter((item) => {
+          const type = String(item.document_type || "").toLocaleLowerCase();
+          return requestedType === "insurance"
+            ? /страх|осаго|insurance|policy|сақтандыру/u.test(type)
+            : requestedType === "license"
+              ? /водительск|водительские права|водительское удостоверение|права|license|driver|жүргізуші|куәлік/u.test(type)
+              : /техосмотр|техническ|inspection|байқау|тексеру/u.test(type);
+        });
+        const typeLabel = requestedType === "insurance"
+          ? (locale === "kk" ? "Сақтандыру" : locale === "en" ? "Insurance" : "Страховка")
+          : requestedType === "license"
+            ? (locale === "kk" ? "Жүргізуші куәлігі" : locale === "en" ? "Driver's license" : "Водительские права")
+            : (locale === "kk" ? "Техникалық байқау" : locale === "en" ? "Vehicle inspection" : "Техосмотр");
+        if (!matches.length) {
+          reply = locale === "kk"
+            ? "📭 " + typeLabel + " құжаты әлі қосылмаған. Құжатты алдымен «Құжат қосу» арқылы сақтаңыз."
+            : locale === "en"
+              ? "📭 No " + typeLabel.toLocaleLowerCase() + " document has been added yet. Save it first using “Add document”."
+              : "📭 Документ «" + typeLabel + "» ещё не добавлен. Сначала сохрани его через «Добавить документ».";
+        } else {
+          const item = matches[0];
+          if (!item.expiry_date) {
+            reply = locale === "kk"
+              ? "📅 " + typeLabel + ": аяқталу күні көрсетілмеген."
+              : locale === "en"
+                ? "📅 " + typeLabel + ": no expiry date is saved."
+                : "📅 " + typeLabel + ": дата окончания не указана.";
+          } else {
+            const parts = item.expiry_date.split("-");
+            const displayDate = parts[2] + "." + parts[1] + "." + parts[0];
+            const daysLeft = daysUntilISODate(item.expiry_date, getKazakhstanToday());
+            const status = daysLeft < 0
+              ? (locale === "kk" ? "🔴 Мерзімі өткен" : locale === "en" ? "🔴 Expired" : "🔴 Срок истёк")
+              : daysLeft <= 30
+                ? (locale === "kk" ? "🟡 Жақында аяқталады" : locale === "en" ? "🟡 Expiring soon" : "🟡 Скоро закончится")
+                : (locale === "kk" ? "🟢 Жарамды" : locale === "en" ? "🟢 Valid" : "🟢 Действует");
+            reply = "📄 " + typeLabel + "\\n📅 " + (locale === "kk" ? "Жарамды:" : locale === "en" ? "Valid until:" : "Действует до:") + " " + displayDate + "\\n" + status;
+          }
+        }
+        keyboard = documentsKeyboard;
       } else if (text === "\u{1F4D6} \u0421\u043F\u0438\u0441\u043E\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432") {
         await clearUserState(env.DB, userId);
         const records = await listDocumentsForVehicle(env.DB, userId, activeVehicleId);
@@ -1168,10 +1303,39 @@ var worker_default = {
         replyPhoto = "https://www.motorproz.co.uk/assets/blog/v62-form-explained-hero.jpg";
         keyboard = documentsKeyboard;
       } else {
-        const state = message.voice ? voiceConversationState : await getUserState(env.DB, userId);
+        const state = voiceConversationState;
         if (state) {
           const data = JSON.parse(state.data || "{}");
-          if (state.step === "voice_correction_offer") {
+          if (state.step === "voice_document_confirm") {
+            const answer = text.trim().toLocaleLowerCase();
+            if (["да", "yes", "иә", "ия"].includes(answer)) {
+              await createDocumentForUser(env.DB, userId, activeVehicleId, {
+                document_type: data.document_type,
+                expiry_date: data.expiry_date,
+                notes: ""
+              }, updateId);
+              await clearUserState(env.DB, userId);
+              const displayDate = data.expiry_date.split("-").reverse().join(".");
+              reply = locale === "kk"
+                ? "✅ Құжат сақталды!\n\nҚұжат: " + data.document_type + "\nЖарамдылық мерзімі: " + displayDate
+                : locale === "en"
+                  ? "✅ Document saved!\n\nDocument: " + data.document_type + "\nExpiry date: " + displayDate
+                  : "✅ Документ сохранён!\n\nДокумент: " + data.document_type + "\nСрок действия: " + displayDate;
+              keyboard = documentsKeyboard;
+            } else if (["нет", "no", "жоқ", "отмена", "cancel", "/cancel"].includes(answer)) {
+              await clearUserState(env.DB, userId);
+              reply = locale === "kk" ? "Әрекет тоқтатылды. Құжат сақталған жоқ." : locale === "en" ? "Cancelled. The document was not saved." : "Отменил. Документ не сохранён.";
+              keyboard = documentsKeyboard;
+            } else {
+              const displayDate = data.expiry_date.split("-").reverse().join(".");
+              reply = locale === "kk"
+                ? "Құжат: " + data.document_type + "\nАяқталу күні: " + displayDate + "\nСақтау үшін «Иә», бас тарту үшін «Жоқ» деп жауап беріңіз."
+                : locale === "en"
+                  ? "Document: " + data.document_type + "\nExpiry date: " + displayDate + "\nReply “Yes” to save or “No” to cancel."
+                  : "Документ: " + data.document_type + "\nДата окончания: " + displayDate + "\nОтветь «Да» для сохранения или «Нет» для отмены.";
+              keyboard = { keyboard: [[{ text: locale === "kk" ? "Иә" : locale === "en" ? "Yes" : "Да" }], [{ text: locale === "kk" ? "Жоқ" : locale === "en" ? "No" : "Нет" }]], resize_keyboard: true };
+            }
+          } else if (state.step === "voice_correction_offer") {
             const correctionOffer = await handleVoiceCorrectionOffer({
               db: env.DB,
               telegramId: userId,
@@ -1202,7 +1366,8 @@ var worker_default = {
               keyboards: {
                 main: mainKeyboard,
                 vehicles: vehiclesKeyboard,
-                expenses: expensesKeyboard
+                expenses: expensesKeyboard,
+                expenseCategories: expenseCategoryKeyboard
               }
             });
             reply = confirmation.reply;
@@ -2346,15 +2511,18 @@ var worker_default = {
         }
       }
       if (updateId !== null) {
+        diagnosticStage = "save_processed_update_response";
         await saveProcessedUpdateResponse(env.DB, chatId, (replyPhoto ? "__TG_PHOTO__" + replyPhoto + "\n" : "") + (replyParseMode === "HTML" ? "__TG_HTML__\n" : "") + reply, JSON.stringify(keyboard), updateId);
       }
       updateHandled = true;
+      diagnosticStage = "send_telegram_reply";
       await sendReply(reply, keyboard, replyParseMode, replyPhoto);
       if (voiceLockUserId && voiceLockToken) {
         await releaseVoiceAssistantLock(env.DB, voiceLockUserId, voiceLockToken);
         voiceLockUserId = null;
         voiceLockToken = null;
       }
+      diagnosticStage = "update_pinned_user_stats";
       await updatePinnedUserStats();
       return new Response("OK");
     } catch (error) {
@@ -2367,6 +2535,7 @@ var worker_default = {
         voiceLockUserId = null;
         voiceLockToken = null;
       }
+      console.error("[AUTO_HELPER_DIAGNOSTIC]", diagnosticStage, error?.name || "Error", String(error?.message || error).slice(0, 500));
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430:", error);
       if (updateClaimed && !updateHandled && updateId !== null) {
         try {

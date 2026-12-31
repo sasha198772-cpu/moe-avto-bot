@@ -10,6 +10,30 @@ export class VoiceInputError extends Error {
   }
 }
 
+/**
+ * Transcribe an audio blob supplied by an authenticated Mini App request.
+ * Audio is processed in memory and is never persisted.
+ */
+export async function transcribeVoiceAudio({ audio, durationSeconds, ai }) {
+  if (!ai?.run) throw new VoiceInputError("NOT_CONFIGURED", "Голосовой ввод пока недоступен.");
+  if (Number(durationSeconds) > MAX_VOICE_SECONDS) {
+    throw new VoiceInputError("TOO_LONG", "Голосовая запись слишком длинная. Максимум — около 10 секунд.");
+  }
+  if (!(audio instanceof ArrayBuffer) || !audio.byteLength || audio.byteLength > MAX_VOICE_BYTES) {
+    throw new VoiceInputError("INVALID_AUDIO_SIZE", "Не удалось обработать аудиофайл. Попробуйте записать короче.");
+  }
+  let result;
+  try {
+    result = await ai.run(MODEL_ID, { audio: toBase64(audio), task: "transcribe" });
+  } catch (error) {
+    console.error("Workers AI voice transcription failed:", error instanceof Error ? error.name : "unknown error");
+    throw new VoiceInputError("TRANSCRIPTION_FAILED", "Не получилось распознать речь. Попробуйте ещё раз или напишите текстом.");
+  }
+  const transcript = typeof result?.text === "string" ? result.text.trim() : "";
+  if (!transcript) throw new VoiceInputError("EMPTY_TRANSCRIPT", "Не удалось разобрать речь. Попробуйте записать сообщение ещё раз.");
+  return transcript;
+}
+
 function toBase64(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
   let binary = "";
@@ -66,7 +90,7 @@ export async function transcribeTelegramVoice({
 
   let audioResponse;
   try {
-    audioResponse = await fetchImplementation(telegramApi + "/file/" + filePath);
+    audioResponse = await fetchImplementation("https://api.telegram.org/file/bot" + botToken + "/" + filePath);
   } catch {
     throw new VoiceInputError("TELEGRAM_DOWNLOAD", "Не удалось скачать голосовое сообщение.");
   }
@@ -84,6 +108,7 @@ export async function transcribeTelegramVoice({
     throw new VoiceInputError("INVALID_AUDIO_SIZE", "Не удалось обработать аудиофайл. Попробуйте записать короче.");
   }
 
+  if (!ai?.run) throw new VoiceInputError("NOT_CONFIGURED", "Голосовой ввод пока недоступен.");
   let result;
   try {
     result = await ai.run(MODEL_ID, {
@@ -95,11 +120,7 @@ export async function transcribeTelegramVoice({
     console.error("Workers AI voice transcription failed:", error instanceof Error ? error.name : "unknown error");
     throw new VoiceInputError("TRANSCRIPTION_FAILED", "Не получилось распознать речь. Попробуйте ещё раз или напишите текстом.");
   }
-
   const transcript = typeof result?.text === "string" ? result.text.trim() : "";
-  if (!transcript) {
-    throw new VoiceInputError("EMPTY_TRANSCRIPT", "Не удалось разобрать речь. Попробуйте записать сообщение ещё раз.");
-  }
-
+  if (!transcript) throw new VoiceInputError("EMPTY_TRANSCRIPT", "Не удалось разобрать речь. Попробуйте записать сообщение ещё раз.");
   return transcript;
 }

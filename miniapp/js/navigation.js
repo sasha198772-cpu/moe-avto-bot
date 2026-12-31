@@ -1,0 +1,623 @@
+import { renderGarage } from "./screens/garage.js";
+import {
+  getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, getVehiclePhoto,
+  createExpense, createMaintenance, createReminder, updateMileage, submitVoiceCommand
+} from "./api.js";
+import { renderFinance } from "./screens/finance.js";
+import { renderService, initServiceFilters } from "./screens/service.js";
+import { renderReminders, initReminderCalendar } from "./screens/reminders.js";
+import { renderProfile, initProfileSettings, applySavedAppearance } from "./screens/profile.js";
+import { renderPlaceholder } from "./screens/placeholder.js";
+
+const titles = {
+  garage: "Мой гараж",
+  finance: "Финансы",
+  service: "Сервисная история",
+  reminders: "Напоминания",
+  profile: "Профиль"
+};
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function todayISO() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function toDotDate(value) {
+  const [year, month, day] = String(value || "").split("-");
+  return day && month && year ? `${day}.${month}.${year}` : "";
+}
+
+function actionFormMarkup(action, vehicle) {
+  const mileage = Number(vehicle?.mileage) || 0;
+  const today = todayISO();
+  const fields = {
+    expense: {
+      title: "Добавить расход",
+      fields: `
+        <label>Категория
+          <select name="category" required>
+            <option value="" selected disabled>Выбери категорию</option>
+            <option value="⛽ Топливо">⛽ Топливо</option>
+            <option value="🔧 Ремонт">🔧 Ремонт</option>
+            <option value="🔩 Запчасти">🔩 Запчасти</option>
+            <option value="📦 Другое">📦 Другое</option>
+            <option value="__custom__">✏️ Своя категория</option>
+          </select>
+        </label>
+        <div data-custom-expense-category hidden>
+          <label>Название своей категории<input name="custom_category" maxlength="60" placeholder="Введи название категории"></label>
+        </div>
+        <label>Дата<input name="date" type="date" required value="${today}"></label>
+        <label>Сумма, ₸<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="15000"></label>
+        <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно"></textarea></label>`
+    },
+    service: {
+      title: "Запись обслуживания",
+      fields: `
+        <label>Что сделано<input name="service_name" required maxlength="120" placeholder="Например, замена масла"></label>
+        <label>Дата работ<input name="date" type="date" required value="${today}"></label>
+        <label>Пробег, км<input name="mileage" type="number" min="0" step="1" required value="${mileage}" inputmode="numeric"></label>
+        <label>Стоимость, ₸<input name="cost" type="number" min="0" step="1" required value="0" inputmode="numeric"></label>
+        <label>Интервал до следующей замены масла, км<input name="interval_km" type="number" min="1000" max="50000" step="500" inputmode="numeric" placeholder="Например, 8000"></label>
+        <p class="form-hint">Заполняй интервал, если записываешь замену масла. Тогда помощник рассчитает следующую замену.</p>
+        <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно"></textarea></label>`
+    },
+    reminder: {
+      title: "Новое напоминание",
+      fields: `
+        <label>Что нужно сделать<input name="title" required maxlength="120" placeholder="Например, заменить масло"></label>
+        <label>Дата напоминания<input name="date" type="date" required min="${today}" value="${today}"></label>`
+    },
+    mileage: {
+      title: "Обновить пробег",
+      fields: `
+        <label>Текущий пробег, км<input name="mileage" type="number" min="0" step="1" required value="${mileage}" inputmode="numeric"></label>
+        <p class="form-hint">Укажи показание одометра. Изменение сохранится в карточке автомобиля.</p>`
+    },
+    "add-vehicle": {
+      title: "Добавить автомобиль",
+      fields: `
+        <div class="form-grid-two">
+          <label>Марка<input name="brand" required maxlength="60" placeholder="Mitsubishi"></label>
+          <label>Модель<input name="model" required maxlength="60" placeholder="Pajero"></label>
+        </div>
+        <label>Год выпуска<input name="year" type="number" min="1900" max="2100" step="1" required value="${new Date().getFullYear()}"></label>
+        <label>Тип двигателя<select name="engine" required><option value="Дизель">Дизель</option><option value="Бензин">Бензин</option><option value="Гибрид">Гибрид</option><option value="Электро">Электро</option></select></label>
+        <label>Объём двигателя, л<input name="engine_volume" type="number" min="0" max="20" step="0.1" placeholder="2.8"></label>
+        <label>Пробег, км<input name="mileage" type="number" min="0" step="1" required value="0" inputmode="numeric"></label>
+        <label>VIN или номер рамы<input name="vin" maxlength="32" placeholder="Необязательно"></label>`
+    }
+  };
+  const config = fields[action];
+  if (!config) return "";
+  return `
+    <div class="action-modal-backdrop" data-action-modal>
+      <form class="action-modal" data-action-form="${action}">
+        <div class="action-modal-heading"><div><p class="eyebrow">АВТОМОБИЛЬНЫЙ ПОМОЩНИК</p><h2>${config.title}</h2></div><button type="button" class="action-modal-close" data-close-action-form aria-label="Закрыть">×</button></div>
+        <div class="action-modal-fields">${config.fields}</div>
+        <p class="form-status" data-form-status role="status"></p>
+        <div class="action-modal-buttons"><button type="button" class="action-modal-cancel" data-close-action-form>Отмена</button><button type="submit" class="action-modal-submit">Сохранить</button></div>
+      </form>
+    </div>
+  `;
+}
+
+export function initNavigation({ bootstrap = null, connectionError = "" } = {}) {
+  const title = document.querySelector("#screen-title");
+  const screen = document.querySelector("#screen");
+  const navItems = document.querySelectorAll(".nav-item");
+  let dashboard = null;
+  let dashboardError = "";
+  let activeTab = "garage";
+  let switchingVehicle = false;
+  let touchStart = null;
+  let photoRequestVersion = 0;
+  let vehiclePhotoUrl = null;
+
+  async function loadGaragePhoto() {
+    const requestVersion = ++photoRequestVersion;
+    const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+    const image = screen.querySelector(".vehicle-photo-image");
+    if (!vehicleId || !image) return;
+    const status = screen.querySelector(".vehicle-photo-status");
+    if (status) status.textContent = "Загружаем фотографию…";
+    try {
+      const photo = await getVehiclePhoto(vehicleId);
+      if (requestVersion !== photoRequestVersion) return;
+      if (!photo) {
+        if (status) status.textContent = `Для автомобиля №${vehicleId} фотография не найдена в базе.`;
+        return;
+      }
+      const currentImage = screen.querySelector(".vehicle-photo-image");
+      if (!currentImage) return;
+      if (vehiclePhotoUrl) URL.revokeObjectURL(vehiclePhotoUrl);
+      vehiclePhotoUrl = URL.createObjectURL(photo);
+      currentImage.src = vehiclePhotoUrl;
+      currentImage.hidden = false;
+      const placeholder = screen.querySelector(".vehicle-placeholder");
+      if (placeholder) placeholder.hidden = true;
+      if (status) status.hidden = true;
+      currentImage.onerror = () => {
+        if (status) {
+          status.hidden = false;
+          status.textContent = "Сервер передал файл, но браузер не смог показать изображение.";
+        }
+      };
+    } catch (error) {
+      console.warn("Vehicle photo could not be loaded:", error?.message || error);
+      if (requestVersion === photoRequestVersion && status) {
+        status.textContent = error?.message || "Не удалось загрузить фотографию.";
+      }
+    }
+  }
+
+  function showTab(tab) {
+    activeTab = tab;
+    title.textContent = titles[tab] ?? "Автомобильный помощник";
+
+    if (tab === "garage") {
+      screen.innerHTML = renderGarage(bootstrap, connectionError);
+      if (!connectionError) void loadGaragePhoto();
+    } else if (["finance", "service", "reminders"].includes(tab)) {
+      if (dashboardError) {
+        screen.innerHTML = `<section class="empty-screen" role="status"><div class="empty-screen-icon">↗</div><h2>Не удалось загрузить данные</h2><p class="muted">${escapeHtml(dashboardError)}</p><button class="action-chip" type="button" data-retry-dashboard>Повторить</button></section>`;
+      } else if (!bootstrap?.activeVehicle && !bootstrap?.vehicles?.length) {
+        screen.innerHTML = '<section class="empty-screen" role="status"><div class="empty-screen-icon">🚙</div><h2>Сначала добавьте автомобиль</h2><p class="muted">После регистрации автомобиля здесь появятся его расходы, обслуживание и напоминания.</p></section>';
+      } else if (!dashboard) {
+        screen.innerHTML = '<section class="empty-screen" role="status"><div class="empty-screen-icon">◷</div><h2>Загружаем данные</h2><p class="muted">Получаем информацию из вашего гаража…</p></section>';
+      } else if (tab === "finance") {
+        screen.innerHTML = renderFinance(dashboard);
+      } else if (tab === "service") {
+        screen.innerHTML = renderService(dashboard);
+        initServiceFilters(screen);
+      } else {
+        screen.innerHTML = renderReminders(dashboard);
+        initReminderCalendar(screen, dashboard);
+      }
+    } else if (tab === "profile") {
+      screen.innerHTML = renderProfile(bootstrap);
+      initProfileSettings(screen, bootstrap);
+    } else {
+      screen.innerHTML = renderPlaceholder(tab);
+    }
+
+    navItems.forEach((item) => {
+      const selected = item.dataset.tab === tab;
+      item.classList.toggle("active", selected);
+      if (selected) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
+  }
+
+  async function loadDashboard() {
+    const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+    if (!vehicleId) {
+      dashboard = null;
+      dashboardError = "";
+      showTab(activeTab);
+      return;
+    }
+    dashboard = null;
+    dashboardError = "";
+    showTab(activeTab);
+    try {
+      dashboard = await getVehicleDashboard(vehicleId);
+    } catch (error) {
+      dashboardError = error?.message || "Не удалось загрузить данные автомобиля.";
+    }
+    showTab(activeTab);
+  }
+
+  async function refreshData() {
+    bootstrap = await getBootstrap();
+    await loadDashboard();
+  }
+
+  function openActionForm(action) {
+    const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
+    if (action !== "add-vehicle" && !vehicle) {
+      showTab("garage");
+      return;
+    }
+    screen.querySelector("[data-action-modal]")?.remove();
+    screen.insertAdjacentHTML("beforeend", actionFormMarkup(action, vehicle));
+    screen.querySelector("[data-action-form] input, [data-action-form] textarea")?.focus();
+  }
+
+  function showFeedback(message, isError = false) {
+    let feedback = screen.querySelector(".action-feedback");
+    if (!feedback) {
+      feedback = document.createElement("p");
+      feedback.className = "action-feedback";
+      feedback.setAttribute("role", "status");
+      screen.prepend(feedback);
+    }
+    feedback.textContent = message;
+    feedback.classList.toggle("error", isError);
+  }
+
+  const voiceButton = document.querySelector("#voice-assistant-button");
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let voiceStartedAt = 0;
+  let voiceStopTimer = null;
+  let voiceProcessing = false;
+
+  function setVoiceButton(label, symbol = "🎙", disabled = false) {
+    if (!voiceButton) return;
+    voiceButton.disabled = disabled;
+    voiceButton.innerHTML = `<span aria-hidden="true">${symbol}</span><small>${label}</small>`;
+    voiceButton.setAttribute("aria-pressed", String(Boolean(voiceRecorder && voiceRecorder.state === "recording")));
+    voiceButton.classList.toggle("is-listening", Boolean(voiceRecorder && voiceRecorder.state === "recording"));
+  }
+
+  function setVoiceFormField(form, name, value) {
+    if (value === undefined || value === null || value === "") return;
+    const field = form?.elements?.namedItem(name);
+    if (field) field.value = String(value);
+  }
+
+  function voiceDateToInput(value) {
+    const raw = String(value || "");
+    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;
+    const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(raw);
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : "";
+  }
+
+  async function showOilChangeStatus(transcript) {
+    await loadDashboard();
+    const mileageValue = dashboard?.mileage?.mileage ?? bootstrap?.activeVehicle?.mileage ?? bootstrap?.vehicles?.[0]?.mileage;
+    const lastChangeValue = dashboard?.oil?.oil_change_mileage;
+    const intervalValue = dashboard?.oil?.oil_change_interval_km;
+    const mileage = Number(mileageValue);
+    const lastChange = Number(lastChangeValue);
+    const interval = Number(intervalValue);
+    if (mileageValue == null || lastChangeValue == null || intervalValue == null ||
+        !Number.isFinite(mileage) || !Number.isFinite(lastChange) || !Number.isFinite(interval) || interval <= 0) {
+      showFeedback(`Распознано: «${transcript}». Для расчёта следующей замены масла не хватает данных о пробеге последней замены или интервале.`, true);
+      return;
+    }
+    const nextChange = lastChange + interval;
+    const remaining = nextChange - mileage;
+    const result = [
+      "🛢️ ЗАМЕНА МАСЛА",
+      `Текущий пробег: ${mileage.toLocaleString("ru-RU")} км`,
+      `Последняя замена: ${lastChange.toLocaleString("ru-RU")} км`,
+      `Интервал замены: ${interval.toLocaleString("ru-RU")} км`,
+      `Следующая замена: ${nextChange.toLocaleString("ru-RU")} км`,
+      remaining > 0
+        ? `✅ До следующей замены осталось ${remaining.toLocaleString("ru-RU")} км.`
+        : remaining === 0
+          ? "🟡 Пора менять масло."
+          : `🔴 Замена масла просрочена на ${Math.abs(remaining).toLocaleString("ru-RU")} км.`
+    ].join("\\n");
+    showTab("service");
+    showFeedback(result);
+  }
+
+  async function routeVoiceCommand(result) {
+    const transcript = String(result?.transcript || "").trim();
+    const command = result?.command;
+    if (!transcript || !command) {
+      showFeedback("Не удалось получить распознанную команду. Попробуй ещё раз.", true);
+      return;
+    }
+    const data = command.data || {};
+    const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
+    if (!window.confirm(`🎙️ Распознано:\\n«${transcript}»\\n\\nПродолжить обработку этой команды? Если распознано неверно, нажми «Отмена» — данные не изменятся.`)) {
+      showFeedback("Голосовая команда отменена. Ничего не изменено.");
+      return;
+    }
+    if (command.status === "unrecognized" || command.status === "unsupported_voice" || command.status === "requires_manual_flow") {
+      showFeedback(`Распознано: «${transcript}». Не удалось определить действие. Попробуй сформулировать команду иначе.`, true);
+      return;
+    }
+    if (command.status === "needs_clarification") {
+      const missing = Array.isArray(command.missing) && command.missing.length ? ` Нужно уточнить: ${command.missing.join(", ")}.` : "";
+      showFeedback(`Распознано: «${transcript}».${missing} Ничего не сохранено.`, true);
+      return;
+    }
+
+    if (command.intent === "oil_change_status") {
+      await showOilChangeStatus(transcript);
+      return;
+    }
+
+    const readOnlyTabs = {
+      expense_totals: ["finance", "Показываю итоги расходов."],
+      expense_history: ["finance", "Открываю историю расходов."],
+      document_list: ["profile", "Открываю документы автомобиля."],
+      document_expiry: ["profile", "Открываю документы, чтобы проверить срок действия."],
+      reminder_list: ["reminders", "Показываю ваши напоминания."],
+      service_history: ["service", "Открываю историю обслуживания."],
+      switch_vehicle: ["garage", "Открываю гараж для переключения автомобиля."],
+      change_language: ["profile", "Открываю настройки языка."]
+    };
+    if (readOnlyTabs[command.intent]) {
+      await loadDashboard();
+      const [tab, message] = readOnlyTabs[command.intent];
+      showTab(tab);
+      showFeedback(message);
+      return;
+    }
+
+    if (command.intent === "increment_mileage") {
+      const distance = Number(data.distance_km);
+      const currentMileage = Number(vehicle?.mileage);
+      if (!Number.isSafeInteger(distance) || distance <= 0 || !Number.isSafeInteger(currentMileage) || currentMileage < 0) {
+        showFeedback(`Распознано: «${transcript}». Не хватает данных, чтобы рассчитать новый пробег. Ничего не сохранено.`, true);
+        return;
+      }
+      openActionForm("mileage");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "mileage", currentMileage + distance);
+      showFeedback(`Распознано: «${transcript}». Прибавляем ${distance.toLocaleString("ru-RU")} км к текущему пробегу. Проверь новый показатель и нажми «Сохранить».`);
+      return;
+    }
+
+    if (command.intent === "update_mileage") {
+      openActionForm("mileage");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "mileage", data.mileage);
+      showFeedback(`Распознано: «${transcript}». Проверь показание одометра и нажми «Сохранить».`);
+      return;
+    }
+
+    if (command.intent === "add_expense") {
+      openActionForm("expense");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "amount", data.amount);
+      setVoiceFormField(form, "date", voiceDateToInput(data.expense_date));
+      setVoiceFormField(form, "category", data.category || "");
+      showFeedback(`Распознано: «${transcript}». Проверь категорию и сумму. Запись появится только после нажатия «Сохранить».`);
+      return;
+    }
+
+    if (command.intent === "add_maintenance") {
+      openActionForm("service");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "service_name", data.service_name || transcript);
+      setVoiceFormField(form, "date", voiceDateToInput(data.service_date));
+      setVoiceFormField(form, "cost", data.cost);
+      setVoiceFormField(form, "mileage", vehicle?.mileage);
+      setVoiceFormField(form, "interval_km", data.interval_km);
+      showFeedback(`Распознано: «${transcript}». Проверь запись обслуживания и нажми «Сохранить».${data.interval_km ? " Интервал замены масла тоже будет сохранён." : ""}`);
+      return;
+    }
+
+    showFeedback(`Распознано: «${transcript}». Команда «${command.intent}» пока не подключена к действиям Mini App. Ничего не сохранено.`, true);
+  }
+
+  async function finishVoiceRecording() {
+    if (!voiceRecorder || voiceRecorder.state === "inactive") return;
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    voiceRecorder.stop();
+  }
+
+  if (voiceButton) {
+    voiceButton.addEventListener("click", async () => {
+      if (voiceProcessing) return;
+      if (voiceRecorder?.state === "recording") {
+        await finishVoiceRecording();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        showFeedback("Запись аудио не поддерживается этим браузером. Открой Mini App в Telegram на поддерживаемом устройстве.", true);
+        return;
+      }
+      try {
+        voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+        const mimeType = mimeCandidates.find((type) => MediaRecorder.isTypeSupported?.(type));
+        voiceRecorder = mimeType ? new MediaRecorder(voiceStream, { mimeType }) : new MediaRecorder(voiceStream);
+        voiceChunks = [];
+        voiceStartedAt = Date.now();
+        voiceRecorder.ondataavailable = (event) => {
+          if (event.data?.size) voiceChunks.push(event.data);
+        };
+        voiceRecorder.onerror = () => {
+          showFeedback("Не удалось записать голос. Попробуй ещё раз.", true);
+        };
+        voiceRecorder.onstop = async () => {
+          const elapsedSeconds = Math.max(1, Math.min(12, Math.ceil((Date.now() - voiceStartedAt) / 1000)));
+          const blob = new Blob(voiceChunks, { type: voiceRecorder?.mimeType || "audio/webm" });
+          voiceStream?.getTracks().forEach((track) => track.stop());
+          voiceStream = null;
+          voiceRecorder = null;
+          voiceChunks = [];
+          voiceProcessing = true;
+          setVoiceButton("Распознаю…", "◌", true);
+          try {
+            if (!blob.size) throw new Error("Аудиозапись пустая. Попробуй ещё раз.");
+            const result = await submitVoiceCommand(blob, elapsedSeconds);
+            await routeVoiceCommand(result);
+          } catch (error) {
+            showFeedback(error?.message || "Не удалось распознать голосовую команду.", true);
+          } finally {
+            voiceProcessing = false;
+            setVoiceButton("Голос");
+          }
+        };
+        voiceRecorder.start();
+        setVoiceButton("Говори…", "■");
+        voiceStopTimer = setTimeout(() => {
+          if (voiceRecorder?.state === "recording") void finishVoiceRecording();
+        }, 12000);
+      } catch (error) {
+        voiceStream?.getTracks().forEach((track) => track.stop());
+        voiceStream = null;
+        voiceRecorder = null;
+        setVoiceButton("Голос");
+        showFeedback(error?.name === "NotAllowedError"
+          ? "Нет доступа к микрофону. Разреши использование микрофона для Telegram."
+          : error?.message || "Не удалось включить микрофон.", true);
+      }
+    });
+  }
+
+  navItems.forEach((item) => {
+    item.addEventListener("click", () => showTab(item.dataset.tab));
+  });
+
+  screen.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-close-action-form]") || event.target.matches("[data-action-modal]")) {
+      screen.querySelector("[data-action-modal]")?.remove();
+      return;
+    }
+    if (event.target.closest("[data-retry-dashboard]")) {
+      await loadDashboard();
+      return;
+    }
+    const vehicleStep = event.target.closest("[data-vehicle-step]");
+    if (vehicleStep && !switchingVehicle) {
+      const vehicles = bootstrap?.vehicles ?? [];
+      const activeId = String(bootstrap?.activeVehicle?.id ?? vehicles[0]?.id ?? "");
+      const currentIndex = vehicles.findIndex((vehicle) => String(vehicle.id) === activeId);
+      if (vehicles.length > 1 && currentIndex >= 0) {
+        const step = Number(vehicleStep.dataset.vehicleStep);
+        const nextIndex = (currentIndex + step + vehicles.length) % vehicles.length;
+        switchingVehicle = true;
+        showFeedback("Переключаем автомобиль…");
+        try {
+          await switchActiveVehicle(vehicles[nextIndex].id);
+          await refreshData();
+          showTab("garage");
+        } catch (error) {
+          showFeedback(error?.message || "Не удалось переключить автомобиль.", true);
+        } finally {
+          switchingVehicle = false;
+        }
+      }
+      return;
+    }
+    const action = event.target.closest("[data-action]");
+    if (action) openActionForm(action.dataset.action);
+  });
+
+  screen.addEventListener("change", (event) => {
+    const categorySelect = event.target.closest('[data-action-form="expense"] select[name="category"]');
+    if (!categorySelect) return;
+    const customField = screen.querySelector("[data-custom-expense-category]");
+    const customInput = customField?.querySelector('input[name="custom_category"]');
+    const showCustom = categorySelect.value === "__custom__";
+    if (customField) customField.hidden = !showCustom;
+    if (customInput) {
+      customInput.required = showCustom;
+      if (showCustom) customInput.focus();
+      else customInput.value = "";
+    }
+  });
+
+  screen.addEventListener("submit", async (event) => {
+    const form = event.target.closest("[data-action-form]");
+    if (!form) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const action = form.dataset.actionForm;
+    const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+    const status = form.querySelector("[data-form-status]");
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    if (status) status.textContent = "Сохраняем…";
+
+    try {
+      if (action === "expense") {
+        await createExpense(vehicleId, {
+          category: String(data.get("category") === "__custom__" ? data.get("custom_category") || "" : data.get("category") || "").trim(),
+          expense_date: toDotDate(data.get("date")),
+          amount: Number(data.get("amount")),
+          notes: String(data.get("notes") || "").trim()
+        });
+      } else if (action === "service") {
+        await createMaintenance(vehicleId, {
+          service_name: String(data.get("service_name") || "").trim(),
+          service_date: toDotDate(data.get("date")),
+          mileage: Number(data.get("mileage")),
+          cost: Number(data.get("cost")),
+          interval_km: data.get("interval_km") ? Number(data.get("interval_km")) : null,
+          notes: String(data.get("notes") || "").trim()
+        });
+      } else if (action === "reminder") {
+        await createReminder(vehicleId, {
+          title: String(data.get("title") || "").trim(),
+          reminder_date: String(data.get("date") || "")
+        });
+      } else if (action === "mileage") {
+        await updateMileage(vehicleId, Number(data.get("mileage")));
+      } else if (action === "add-vehicle") {
+        const volume = String(data.get("engine_volume") || "").trim();
+        await createVehicle({
+          brand: String(data.get("brand") || "").trim(),
+          model: String(data.get("model") || "").trim(),
+          year: Number(data.get("year")),
+          engine: String(data.get("engine") || ""),
+          engine_volume: volume ? Number(volume) : null,
+          mileage: Number(data.get("mileage")),
+          vin: String(data.get("vin") || "").trim() || null
+        });
+        activeTab = "garage";
+      }
+
+      screen.querySelector("[data-action-modal]")?.remove();
+      try {
+        await refreshData();
+        showFeedback("Сохранено. Данные обновлены.");
+      } catch (refreshError) {
+        showFeedback("Запись сохранена, но экран не обновился. Нажмите «Повторить» в разделе.", true);
+      }
+    } catch (error) {
+      if (status) status.textContent = error?.message || "Не удалось сохранить запись.";
+      submit.disabled = false;
+    }
+  });
+
+  screen.addEventListener("touchstart", (event) => {
+    const card = event.target.closest(".vehicle-card");
+    if (!card || !event.touches?.length) return;
+    touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  }, { passive: true });
+
+  screen.addEventListener("touchend", async (event) => {
+    if (!touchStart || switchingVehicle || !bootstrap?.vehicles?.length) {
+      touchStart = null;
+      return;
+    }
+    const touch = event.changedTouches?.[0];
+    const start = touchStart;
+    touchStart = null;
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+
+    const vehicles = bootstrap.vehicles;
+    const activeId = String(bootstrap.activeVehicle?.id ?? vehicles[0]?.id ?? "");
+    const currentIndex = vehicles.findIndex((vehicle) => String(vehicle.id) === activeId);
+    if (currentIndex < 0 || vehicles.length < 2) return;
+    const nextIndex = (currentIndex + (dx < 0 ? 1 : -1) + vehicles.length) % vehicles.length;
+    const nextVehicle = vehicles[nextIndex];
+    switchingVehicle = true;
+    showFeedback("Переключаем автомобиль…");
+    try {
+      await switchActiveVehicle(nextVehicle.id);
+      await refreshData();
+      showTab("garage");
+    } catch (error) {
+      showFeedback(error?.message || "Не удалось переключить автомобиль.", true);
+    } finally {
+      switchingVehicle = false;
+    }
+  }, { passive: true });
+
+  applySavedAppearance();
+  showTab("garage");
+  loadDashboard();
+}
