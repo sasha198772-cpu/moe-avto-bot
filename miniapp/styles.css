@@ -1124,3 +1124,84 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   vertical-align:baseline;
   text-shadow:0 0 9px rgba(241,214,154,.35);
 }
+
+/* Rugged dashboard heading for expense categories */
+.finance-panel .finance-categories-title {
+  position:relative;
+  width:fit-content;
+  margin:0;
+  padding:2px 0 7px 12px;
+  color:#e8edf1;
+  font-family:"Arial Narrow","Roboto Condensed",Impact,system-ui,sans-serif;
+  font-size:17px;
+  font-weight:950;
+  line-height:1.15;
+  letter-spacing:.055em;
+  text-transform:uppercase;
+  text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 12px rgba(175,196,210,.12);
+}
+.finance-panel .finance-categories-title::before {
+  content:"";
+  position:absolute;
+  left:0;
+  top:1px;
+  bottom:7px;
+  width:4px;
+  background:linear-gradient(180deg,#f5c16b,#a86b32);
+  transform:skewY(-18deg);
+  box-shadow:0 0 9px rgba(235,164,76,.3);
+}
+.finance-panel .finance-categories-title::after {
+  content:"";
+  position:absolute;
+  left:12px;
+  bottom:0;
+  width:54px;
+  height:1px;
+  background:linear-gradient(90deg,rgba(239,177,94,.85),transparent);
+}
+
+/* Modern glass-metal labels for the five expense categories */
+.finance-category-row .finance-category-name {
+  display:inline-flex;
+  align-items:center;
+  width:fit-content;
+  max-width:100%;
+  min-height:29px;
+  padding:5px 10px;
+  border:1px solid rgba(158,190,205,.2);
+  border-radius:8px 3px 8px 3px;
+  background:linear-gradient(110deg,rgba(150,185,205,.13),rgba(150,185,205,.035));
+  color:#e2edf4;
+  font-family:system-ui,"Segoe UI",sans-serif;
+  font-size:12px;
+  font-weight:750;
+  letter-spacing:.015em;
+  line-height:1.2;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 2px 7px rgba(0,0,0,.12);
+}
+.finance-category-row:nth-child(2) .finance-category-name {
+  border-color:rgba(244,177,100,.3);
+  background:linear-gradient(110deg,rgba(244,177,100,.14),rgba(244,177,100,.035));
+  color:#ffdbad;
+}
+.finance-category-row:nth-child(3) .finance-category-name {
+  border-color:rgba(117,194,255,.28);
+  background:linear-gradient(110deg,rgba(117,194,255,.13),rgba(117,194,255,.035));
+  color:#c5e6ff;
+}
+.finance-category-row:nth-child(4) .finance-category-name {
+  border-color:rgba(150,224,190,.27);
+  background:linear-gradient(110deg,rgba(150,224,190,.12),rgba(150,224,190,.03));
+  color:#c9f2dc;
+}
+.finance-category-row:nth-child(5) .finance-category-name {
+  border-color:rgba(231,198,119,.3);
+  background:linear-gradient(110deg,rgba(231,198,119,.13),rgba(231,198,119,.035));
+  color:#f4dfaa;
+}
+.finance-category-row:nth-child(6) .finance-category-name {
+  border-color:rgba(186,159,255,.3);
+  background:linear-gradient(110deg,rgba(186,159,255,.13),rgba(186,159,255,.035));
+  color:#dfd2ff;
+}
