@@ -1,7 +1,7 @@
 import { renderGarage } from "./screens/garage.js";
 import {
   getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, getVehiclePhoto,
-  createExpense, createMaintenance, createReminder, updateMileage, submitVoiceCommand,
+  createExpense, updateExpense, deleteExpense, createMaintenance, createReminder, updateMileage, submitVoiceCommand,
   createDocument, updateDocument, deleteDocument, getDocumentHistory
 } from "./api.js";
 import { renderDocuments } from "./screens/documents.js";
@@ -36,29 +36,47 @@ function toDotDate(value) {
   return day && month && year ? `${day}.${month}.${year}` : "";
 }
 
-function actionFormMarkup(action, vehicle) {
+function fromDotDate(value) {
+  const match = String(value || "").match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : todayISO();
+}
+
+function expenseCategoryKey(value) {
+  const name = String(value || "").toLocaleLowerCase("ru");
+  if (/топлив|бензин|дизел|fuel|gasoline/.test(name)) return "fuel";
+  if (/ходов|подвес|амортиз|шаров|рычаг|сайлент|стойк|suspension/.test(name)) return "suspension";
+  if (/запчаст|детал|parts|spare/.test(name)) return "parts";
+  if (/ремонт|repair/.test(name)) return "repair";
+  return "other";
+}
+
+function actionFormMarkup(action, vehicle, record = null) {
   const mileage = Number(vehicle?.mileage) || 0;
   const today = todayISO();
+  const expenseRecord = action === "expense-edit" ? (record || {}) : {};
+  const selectedCategory = expenseCategoryKey(expenseRecord.category);
+  const expenseDate = expenseRecord.expense_date ? fromDotDate(expenseRecord.expense_date) : today;
+  const expenseFields = `
+    <label>Категория
+      <select name="category" required>
+        <option value="🔧 Ремонт" ${selectedCategory === "repair" ? "selected" : ""}>🔧 Ремонт</option>
+        <option value="🔩 Запчасти" ${selectedCategory === "parts" ? "selected" : ""}>🔩 Запчасти</option>
+        <option value="🛞 Ходовка" ${selectedCategory === "suspension" ? "selected" : ""}>🛞 Ходовка</option>
+        <option value="📦 Другое" ${selectedCategory === "other" ? "selected" : ""}>📦 Другое</option>
+        <option value="⛽ Топливо" ${selectedCategory === "fuel" ? "selected" : ""}>⛽ Топливо</option>
+      </select>
+    </label>
+    <label>Дата<input name="date" type="date" required value="${expenseDate}"></label>
+    <label>Сумма, ₸<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="15000" value="${expenseRecord.amount ? Number(expenseRecord.amount) : ""}"></label>
+    <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно">${escapeHtml(expenseRecord.notes || "")}</textarea></label>`;
   const fields = {
     expense: {
       title: "Добавить расход",
-      fields: `
-        <label>Категория
-          <select name="category" required>
-            <option value="" selected disabled>Выбери категорию</option>
-            <option value="⛽ Топливо">⛽ Топливо</option>
-            <option value="🔧 Ремонт">🔧 Ремонт</option>
-            <option value="🔩 Запчасти">🔩 Запчасти</option>
-            <option value="📦 Другое">📦 Другое</option>
-            <option value="__custom__">✏️ Своя категория</option>
-          </select>
-        </label>
-        <div data-custom-expense-category hidden>
-          <label>Название своей категории<input name="custom_category" maxlength="60" placeholder="Введи название категории"></label>
-        </div>
-        <label>Дата<input name="date" type="date" required value="${today}"></label>
-        <label>Сумма, ₸<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="15000"></label>
-        <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно"></textarea></label>`
+      fields: expenseFields
+    },
+    "expense-edit": {
+      title: "Редактировать расход",
+      fields: expenseFields
     },
     service: {
       title: "Запись обслуживания",
@@ -126,6 +144,7 @@ function actionFormMarkup(action, vehicle) {
   return `
     <div class="action-modal-backdrop" data-action-modal>
       <form class="action-modal" data-action-form="${action}">
+        ${action === "expense-edit" ? `<input type="hidden" name="expense_id" value="${Number(record?.id) || 0}">` : ""}
         <div class="action-modal-heading"><div><p class="eyebrow">АВТОМОБИЛЬНЫЙ ПОМОЩНИК</p><h2>${config.title}</h2></div><button type="button" class="action-modal-close" data-close-action-form aria-label="Закрыть">×</button></div>
         <div class="action-modal-fields">${config.fields}</div>
         <p class="form-status" data-form-status role="status"></p>
@@ -248,14 +267,14 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     await loadDashboard();
   }
 
-  function openActionForm(action) {
+  function openActionForm(action, record = null) {
     const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
     if (action !== "add-vehicle" && !vehicle) {
       showTab("garage");
       return;
     }
     screen.querySelector("[data-action-modal]")?.remove();
-    screen.insertAdjacentHTML("beforeend", actionFormMarkup(action, vehicle));
+    screen.insertAdjacentHTML("beforeend", actionFormMarkup(action, vehicle, record));
     screen.querySelector("[data-action-form] input, [data-action-form] textarea")?.focus();
   }
 
@@ -629,6 +648,25 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       }
       return;
     }
+    const expenseAction = event.target.closest("[data-expense-action]");
+    if (expenseAction) {
+      const expenseId = Number(expenseAction.dataset.expenseId);
+      const current = (dashboard?.expenses || []).find((item) => Number(item.id) === expenseId);
+      if (!current) return;
+      if (expenseAction.dataset.expenseAction === "edit") {
+        openActionForm("expense-edit", current);
+      } else if (expenseAction.dataset.expenseAction === "delete" && window.confirm("Удалить эту запись о расходе?")) {
+        try {
+          await deleteExpense(bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id, expenseId);
+          await refreshData();
+          showTab("finance");
+          showFeedback("Расход удалён.");
+        } catch (error) {
+          showFeedback(error?.message || "Не удалось удалить расход.", true);
+        }
+      }
+      return;
+    }
     const action = event.target.closest("[data-action]");
     if (action) openActionForm(action.dataset.action);
     const documentAction = event.target.closest("[data-document-action]");
@@ -692,13 +730,18 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     if (status) status.textContent = "Сохраняем…";
 
     try {
-      if (action === "expense") {
-        await createExpense(vehicleId, {
-          category: String(data.get("category") === "__custom__" ? data.get("custom_category") || "" : data.get("category") || "").trim(),
+      if (action === "expense" || action === "expense-edit") {
+        const expense = {
+          category: String(data.get("category") || "").trim(),
           expense_date: toDotDate(data.get("date")),
           amount: Number(data.get("amount")),
           notes: String(data.get("notes") || "").trim()
-        });
+        };
+        if (action === "expense-edit") {
+          await updateExpense(vehicleId, Number(data.get("expense_id")), expense);
+        } else {
+          await createExpense(vehicleId, expense);
+        }
       } else if (action === "service") {
         await createMaintenance(vehicleId, {
           service_name: String(data.get("service_name") || "").trim(),
