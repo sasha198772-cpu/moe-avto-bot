@@ -294,10 +294,26 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   }
 
   function voiceDateToInput(value) {
-    const raw = String(value || "").trim();
+    const raw = String(value || "").trim().toLocaleLowerCase().replace(/[ё]/g, "е");
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-    const match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(raw);
-    if (match) return `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+    const numeric = /^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/.exec(raw);
+    if (numeric) return `${numeric[3]}-${numeric[2].padStart(2, "0")}-${numeric[1].padStart(2, "0")}`;
+    const months = {
+      января: "01", январь: "01", январе: "01",
+      февраля: "02", февраль: "02", феврале: "02",
+      марта: "03", март: "03", марте: "03",
+      апреля: "04", апрель: "04", апреле: "04",
+      мая: "05", май: "05", мае: "05",
+      июня: "06", июнь: "06", июне: "06",
+      июля: "07", июль: "07", июле: "07",
+      августа: "08", август: "08", августе: "08",
+      сентября: "09", сентябрь: "09", сентябре: "09",
+      октября: "10", октябрь: "10", октябре: "10",
+      ноября: "11", ноябрь: "11", ноябре: "11",
+      декабря: "12", декабрь: "12", декабре: "12"
+    };
+    const spoken = /(?:^|\\s)(\\d{1,2})\\s+(января|январь|январе|февраля|февраль|феврале|марта|март|марте|апреля|апрель|апреле|мая|май|мае|июня|июнь|июне|июля|июль|июле|августа|август|августе|сентября|сентябрь|сентябре|октября|октябрь|октябре|ноября|ноябрь|ноябре|декабря|декабрь|декабре)\\s+(\\d{4})(?=\\s|$)/u.exec(raw);
+    if (spoken) return `${spoken[3]}-${months[spoken[2]]}-${spoken[1].padStart(2, "0")}`;
     return "";
   }
 
@@ -395,7 +411,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       const form = screen.querySelector('[data-action-form="document-add"]');
       const types = { insurance: "🛡️ Страховка", inspection: "🔍 Техосмотр", license: "🪪 Водительское удостоверение" };
       setVoiceFormField(form, "document_type", types[data.document_type] || "");
-      setVoiceFormField(form, "expiry_date", voiceDateToInput(data.expiry_date));
+      setVoiceFormField(form, "expiry_date", voiceDateToInput(data.expiry_date || transcript));
       showFeedback(`Распознано: «${transcript}». Проверь тип документа и срок. Запись сохранится только после нажатия «Сохранить».`);
       return;
     }
