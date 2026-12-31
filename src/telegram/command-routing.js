@@ -7,6 +7,13 @@ export function isTelegramSlashCommand(rawText) {
   return token.startsWith("/") && /^\/[a-z0-9_]+(?:@[a-z0-9_]+)?$/i.test(token);
 }
 
+export function normalizeTelegramSlashCommand(rawText) {
+  const value = String(rawText || "").trim();
+  if (!isTelegramSlashCommand(value)) return rawText;
+  const [token, ...rest] = value.split(/\s+/u);
+  return [token.replace(/@[a-z0-9_]+$/i, ""), ...rest].join(" ");
+}
+
 export function getVoiceAssistantTranscript({
   voiceTranscript,
   rawText,
