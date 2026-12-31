@@ -320,7 +320,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .document-history-list { display:grid; gap:9px; }
 .document-history-entry { display:grid; gap:4px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); font-size:11px; }
 .document-history-entry small { color:var(--muted); }
-.bottom-nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.bottom-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
 .nav-item small { font-size:9px; }
 @media (max-width:390px) { .nav-item span { font-size:17px; } .nav-item small { font-size:8px; } }
 
