@@ -1577,3 +1577,48 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .reminders-list-section .reminder-today .reminder-item-content small { border-left-color:#ff9a4d; }
 .reminders-list-section .reminder-soon .reminder-item-content small { border-left-color:#ffd166; }
 .reminders-list-section .reminder-upcoming .reminder-item-content small { border-left-color:#8bd8a6; }
+
+
+/* Engraved instrument-label treatment for the reminders list heading */
+.reminders-list-section > .section-heading h2 {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  width:fit-content;
+  max-width:100%;
+  margin:0;
+  padding:2px 0 7px 12px;
+  border-left:3px double rgba(205,157,111,.8);
+  color:#e8d4b8;
+  background:linear-gradient(100deg,rgba(178,126,91,.12),transparent 82%);
+  font-family:"Impact","Arial Narrow",sans-serif;
+  font-size:clamp(16px,4.4vw,19px);
+  font-weight:800;
+  font-style:normal;
+  letter-spacing:.075em;
+  line-height:1.15;
+  text-transform:uppercase;
+  text-shadow:1px 2px 0 rgba(0,0,0,.75),0 0 11px rgba(204,151,105,.16);
+}
+.reminders-list-section > .section-heading h2::before {
+  content:"≋";
+  display:inline-block;
+  color:#d8a878;
+  font-family:Georgia,serif;
+  font-size:19px;
+  font-weight:400;
+  line-height:1;
+  transform:rotate(-90deg);
+  text-shadow:0 0 8px rgba(216,168,120,.35);
+}
+.reminders-list-section > .section-heading h2::after {
+  content:"";
+  position:absolute;
+  left:12px;
+  bottom:1px;
+  width:calc(100% - 12px);
+  height:1px;
+  background:linear-gradient(90deg,rgba(216,168,120,.8),rgba(216,168,120,.12) 72%,transparent);
+  box-shadow:0 0 5px rgba(216,168,120,.22);
+}
