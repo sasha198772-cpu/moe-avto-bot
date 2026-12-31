@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getVoiceAssistantTranscript } from "../../src/telegram/command-routing.js";
+import { getVoiceAssistantTranscript, isTelegramSlashCommand } from "../../src/telegram/command-routing.js";
 
 const labels = new Map([["🚗 Мой автомобиль", "my_vehicle"]]);
 
@@ -46,4 +46,12 @@ test("menu button labels and active conversation replies are not parsed as new i
     actionByLabel: labels,
     voiceConversationState: { step: "voice_review" }
   }), null);
+});
+
+test("Telegram command matcher accepts optional bot usernames and rejects ordinary text", () => {
+  assert.equal(isTelegramSlashCommand("/start"), true);
+  assert.equal(isTelegramSlashCommand("/start@moe_avto_bot"), true);
+  assert.equal(isTelegramSlashCommand("/cancel extra"), true);
+  assert.equal(isTelegramSlashCommand("start"), false);
+  assert.equal(isTelegramSlashCommand("расход 5000 бензин"), false);
 });
