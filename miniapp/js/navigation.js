@@ -55,8 +55,8 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
         initReminderCalendar(screen, dashboard);
       }
     } else if (tab === "profile") {
-      screen.innerHTML = renderProfile();
-      initProfileSettings(screen);
+      screen.innerHTML = renderProfile(bootstrap);
+      initProfileSettings(screen, bootstrap);
     } else {
       screen.innerHTML = renderPlaceholder(tab);
     }
