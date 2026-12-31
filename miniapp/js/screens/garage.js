@@ -31,8 +31,8 @@ export function renderGarage(bootstrap = null, connectionError = "") {
         <p class="muted">Добавьте автомобиль — и здесь появятся его пробег, расходы и история обслуживания.</p>
       </section>
       <button class="add-vehicle-card" type="button" data-action="add-vehicle">
-        <span class="add-vehicle-icon">＋</span>
-        <span><strong>Добавить первый автомобиль</strong><small>Заполните основные данные машины</small></span>
+        <svg class="add-vehicle-art" viewBox="0 0 120 72" aria-hidden="true"><path d="M12 45 18 29q2-6 9-8l12-3 11-12q3-3 8-3h22q6 0 10 5l11 14 8 4q5 2 6 8l1 11q0 5-5 6h-7a13 13 0 0 0-26 0H44a13 13 0 0 0-26 0h-3q-5 0-5-5v-6q0-4 2-5Z" fill="#263b45" stroke="#8de5ef" stroke-width="2.5" stroke-linejoin="round"/><path d="m43 19 10-11q2-2 5-2h20q4 0 7 4l8 10Z" fill="#10232e" stroke="#8de5ef" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 37h89" stroke="#b7f7fa" stroke-width="1.4" opacity=".65"/><circle cx="31" cy="53" r="10" fill="#0b141b" stroke="#d1e4e8" stroke-width="3"/><circle cx="31" cy="53" r="4" fill="#58cbd8"/><circle cx="91" cy="53" r="10" fill="#0b141b" stroke="#d1e4e8" stroke-width="3"/><circle cx="91" cy="53" r="4" fill="#58cbd8"/><path d="M103 4v18M94 13h18" stroke="#ffbf62" stroke-width="4" stroke-linecap="round"/><path d="m8 15 5-5 5 5-5 5Z" fill="#ffbf62"/><path d="m107 31 4-4 4 4-4 4Z" fill="#ffbf62"/></svg>
+        <span class="add-vehicle-copy"><strong>Добавить первый автомобиль</strong><small>Заполните основные данные машины</small></span>
       </button>
     `;
   }
@@ -95,8 +95,8 @@ export function renderGarage(bootstrap = null, connectionError = "") {
         </div>
       </article>
       <button class="add-vehicle-card" type="button" data-action="add-vehicle">
-        <span class="add-vehicle-icon">＋</span>
-        <span><strong>Добавить автомобиль</strong><small>Новый автомобиль в ваш гараж</small></span>
+        <svg class="add-vehicle-art" viewBox="0 0 120 72" aria-hidden="true"><path d="M12 45 18 29q2-6 9-8l12-3 11-12q3-3 8-3h22q6 0 10 5l11 14 8 4q5 2 6 8l1 11q0 5-5 6h-7a13 13 0 0 0-26 0H44a13 13 0 0 0-26 0h-3q-5 0-5-5v-6q0-4 2-5Z" fill="#263b45" stroke="#8de5ef" stroke-width="2.5" stroke-linejoin="round"/><path d="m43 19 10-11q2-2 5-2h20q4 0 7 4l8 10Z" fill="#10232e" stroke="#8de5ef" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 37h89" stroke="#b7f7fa" stroke-width="1.4" opacity=".65"/><circle cx="31" cy="53" r="10" fill="#0b141b" stroke="#d1e4e8" stroke-width="3"/><circle cx="31" cy="53" r="4" fill="#58cbd8"/><circle cx="91" cy="53" r="10" fill="#0b141b" stroke="#d1e4e8" stroke-width="3"/><circle cx="91" cy="53" r="4" fill="#58cbd8"/><path d="M103 4v18M94 13h18" stroke="#ffbf62" stroke-width="4" stroke-linecap="round"/><path d="m8 15 5-5 5 5-5 5Z" fill="#ffbf62"/><path d="m107 31 4-4 4 4-4 4Z" fill="#ffbf62"/></svg>
+        <span class="add-vehicle-copy"><strong>Добавить автомобиль</strong><small>Новый автомобиль в ваш гараж</small></span>
       </button>
     </section>
 
