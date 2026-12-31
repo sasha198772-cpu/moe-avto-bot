@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getVoiceAssistantTranscript, isTelegramSlashCommand } from "../../src/telegram/command-routing.js";
+import { getVoiceAssistantTranscript, isTelegramSlashCommand, normalizeTelegramSlashCommand } from "../../src/telegram/command-routing.js";
 
 const labels = new Map([["🚗 Мой автомобиль", "my_vehicle"]]);
 
@@ -54,4 +54,11 @@ test("Telegram command matcher accepts optional bot usernames and rejects ordina
   assert.equal(isTelegramSlashCommand("/cancel extra"), true);
   assert.equal(isTelegramSlashCommand("start"), false);
   assert.equal(isTelegramSlashCommand("расход 5000 бензин"), false);
+});
+
+test("slash commands with bot usernames are normalized for the command router", () => {
+  assert.equal(normalizeTelegramSlashCommand("/start@moe_avto_bot"), "/start");
+  assert.equal(normalizeTelegramSlashCommand("/cancel@moe_avto_bot"), "/cancel");
+  assert.equal(normalizeTelegramSlashCommand("/start"), "/start");
+  assert.equal(normalizeTelegramSlashCommand("Итоги расходов"), "Итоги расходов");
 });
