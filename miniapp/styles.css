@@ -248,7 +248,27 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .profile-color-row span { display:grid; gap:3px; }
 .profile-color-row strong { font-size:12px; }
 .profile-color-row small { color:var(--muted); font-size:10px; }
-.profile-color-row input { width:48px; height:42px; padding:3px; border:1px solid var(--line); border-radius:11px; background:var(--panel-soft); cursor:pointer; }
+.profile-color-row input {
+  width:48px;
+  height:42px;
+  padding:4px;
+  border:2px solid transparent;
+  border-radius:12px;
+  background:
+    linear-gradient(rgba(10,17,27,.96),rgba(10,17,27,.96)) padding-box,
+    conic-gradient(from 35deg,#ff786f,#ffc76b,#a8e77c,#62dce1,#779dff,#bd8cff,#f28bc7,#ff786f) border-box;
+  box-shadow:0 0 8px rgba(119,157,255,.18),0 0 13px rgba(242,139,199,.12),inset 0 0 5px rgba(255,255,255,.08);
+  cursor:pointer;
+}
+.profile-color-row input::-webkit-color-swatch-wrapper { padding:0; }
+.profile-color-row input::-webkit-color-swatch {
+  border:1px solid rgba(255,255,255,.35);
+  border-radius:6px;
+}
+.profile-color-row input::-moz-color-swatch {
+  border:1px solid rgba(255,255,255,.35);
+  border-radius:6px;
+}
 .profile-reset { justify-self:start; padding:8px 0; border:0; background:transparent; color:var(--accent); font-size:11px; cursor:pointer; }
 .profile-footer { margin:0; color:var(--muted); font-size:9px; letter-spacing:.12em; text-align:center; }
 
