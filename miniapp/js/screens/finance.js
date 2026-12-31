@@ -12,20 +12,52 @@ function dateLabel(value) {
   return escapeHtml(value || "Дата не указана");
 }
 
+const CATEGORY_DEFINITIONS = [
+  { key: "repair", label: "🔧 Ремонт" },
+  { key: "parts", label: "🔩 Запчасти" },
+  { key: "suspension", label: "🛞 Ходовка" },
+  { key: "other", label: "📦 Другое" },
+  { key: "fuel", label: "⛽ Топливо" }
+];
+
+function categoryKey(value) {
+  const name = String(value || "").toLocaleLowerCase("ru");
+  if (/топлив|бензин|дизел|fuel|gasoline/.test(name)) return "fuel";
+  if (/ходов|подвес|амортиз|шаров|рычаг|сайлент|стойк|suspension/.test(name)) return "suspension";
+  if (/запчаст|детал|parts|spare/.test(name)) return "parts";
+  if (/ремонт|repair/.test(name)) return "repair";
+  return "other";
+}
+
 export function renderFinance(dashboard = {}) {
   const expenses = Array.isArray(dashboard.expenses) ? dashboard.expenses : [];
-  const categories = Array.isArray(dashboard.expenseTotals) ? dashboard.expenseTotals : [];
-  const total = categories.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
-  const categoryMarkup = categories.length
-    ? categories.map((item) => {
-        const amount = Number(item.total) || 0;
-        const percent = total > 0 ? Math.max(2, Math.round(amount / total * 100)) : 0;
-        return `<div class="finance-category-row"><div><strong>${escapeHtml(item.category)}</strong><span>${money(amount)}</span></div><div class="finance-category-track"><i style="width:${percent}%"></i></div></div>`;
-      }).join("")
-    : '<div class="finance-no-data"><span class="finance-no-data-icon">₸</span><strong>Пока нет расходов</strong><p class="muted">Добавьте расход — он появится в истории и статистике.</p></div>';
+  const rawTotals = Array.isArray(dashboard.expenseTotals) ? dashboard.expenseTotals : [];
+  const totals = Object.fromEntries(CATEGORY_DEFINITIONS.map((item) => [item.key, 0]));
+
+  for (const item of rawTotals) {
+    totals[categoryKey(item.category)] += Number(item.total) || 0;
+  }
+  const total = Object.values(totals).reduce((sum, amount) => sum + amount, 0);
+  const categoryMarkup = CATEGORY_DEFINITIONS.map((item) => {
+    const amount = totals[item.key];
+    const percent = total > 0 ? Math.round(amount / total * 100) : 0;
+    return `<div class="finance-category-row">
+      <div><strong>${item.label}</strong><span>${money(amount)} <small>${percent}%</small></span></div>
+      <div class="finance-category-track"><i style="width:${percent}%"></i></div>
+    </div>`;
+  }).join("");
 
   const historyMarkup = expenses.length
-    ? expenses.map((item) => `<article class="finance-expense-row"><div><strong>${escapeHtml(item.category || "Расход")}</strong><small>${dateLabel(item.expense_date)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ""}</small></div><b>${money(item.amount)}</b></article>`).join("")
+    ? expenses.map((item) => {
+        const label = CATEGORY_DEFINITIONS.find((category) => category.key === categoryKey(item.category))?.label || "📦 Другое";
+        return `<article class="finance-expense-row">
+          <div class="finance-expense-main"><strong>${label}</strong><small>${dateLabel(item.expense_date)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ""}</small><b>${money(item.amount)}</b></div>
+          <div class="finance-expense-actions">
+            <button type="button" data-expense-action="edit" data-expense-id="${Number(item.id)}">Изменить</button>
+            <button type="button" data-expense-action="delete" data-expense-id="${Number(item.id)}">Удалить</button>
+          </div>
+        </article>`;
+      }).join("")
     : '<p class="muted finance-history-empty">Записей пока нет.</p>';
 
   return `
@@ -40,15 +72,15 @@ export function renderFinance(dashboard = {}) {
       </div>
 
       <article class="finance-total-card">
-        <p class="finance-label">ЗАПИСАННЫЕ РАСХОДЫ</p>
+        <p class="finance-label">ОБЩАЯ СУММА РАСХОДОВ</p>
         <strong class="finance-total">${money(total)}</strong>
-        <span class="finance-empty-note">Сумма по всем категориям за всё время</span>
+        <span class="finance-empty-note">Сумма по всем пяти категориям за всё время</span>
       </article>
 
       <section class="finance-panel">
         <div class="section-heading">
           <h2>Расходы по категориям</h2>
-          <span class="muted">За всё время</span>
+          <span class="muted">Доля от общей суммы</span>
         </div>
         ${categoryMarkup}
       </section>
@@ -62,7 +94,7 @@ export function renderFinance(dashboard = {}) {
       </section>
 
       <button class="finance-add-button" data-action="expense">＋ Добавить расход</button>
-      <p class="notice">Данные загружены из гаража. Итоги показаны за всё время, без приблизительных месячных расчётов.</p>
+      <p class="notice">Новые и старые записи учитываются в общей сумме. Неизвестные старые категории входят в «Другое».</p>
     </section>
   `;
 }
