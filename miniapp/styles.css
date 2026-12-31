@@ -2431,3 +2431,37 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   box-shadow:0 0 8px rgba(93,224,184,.45);
   pointer-events:none;
 }
+
+
+/* Individual theme tiles — jewel-tone faceted frames */
+.theme-grid .theme-option {
+  position:relative;
+  isolation:isolate;
+  border:1.5px solid transparent;
+  border-radius:14px;
+  background:
+    linear-gradient(145deg,rgba(8,17,26,.96),rgba(18,20,32,.96)) padding-box,
+    linear-gradient(135deg,#f0c66e 0%,#ee8ebc 24%,#a88df4 49%,#66c9ed 73%,#75dfa9 100%) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 3px 12px rgba(103,151,211,.07);
+  transition:box-shadow .2s ease,transform .2s ease;
+}
+.theme-grid .theme-option::before {
+  content:"";
+  position:absolute;
+  top:5px;
+  right:7px;
+  width:24px;
+  height:3px;
+  border-radius:4px;
+  background:linear-gradient(90deg,#f2c66e,#ee8ebc,#a88df4);
+  box-shadow:0 0 7px rgba(202,151,238,.4);
+  pointer-events:none;
+}
+.theme-grid .theme-option.active {
+  border-color:transparent;
+  background:
+    linear-gradient(145deg,rgba(13,25,34,.98),rgba(25,21,39,.98)) padding-box,
+    linear-gradient(135deg,#fff0a8 0%,#ff9ccf 24%,#c1a2ff 49%,#79e2ff 73%,#a5f5bd 100%) border-box;
+  box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 13px rgba(153,133,238,.2),inset 0 0 13px rgba(255,255,255,.045);
+}
+.theme-grid .theme-option:active { transform:scale(.985); }
