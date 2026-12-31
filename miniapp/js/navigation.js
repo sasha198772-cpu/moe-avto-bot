@@ -50,7 +50,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
         initServiceFilters(screen);
       } else {
         screen.innerHTML = renderReminders(dashboard);
-        initReminderCalendar(screen);
+        initReminderCalendar(screen, dashboard);
       }
     } else if (tab === "profile") {
       screen.innerHTML = renderProfile();
