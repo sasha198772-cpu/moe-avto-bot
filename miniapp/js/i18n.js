@@ -140,3 +140,5 @@ export function initLocalization(language = "ru") {
       }
     }
   });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
