@@ -9,22 +9,10 @@ export class MiniAppApiError extends Error {
 }
 
 export async function apiRequest(path, options = {}) {
-  const telegram = window.Telegram;
-  const webApp = telegram?.WebApp;
-
-  // Safe diagnostics only: never log or display the raw Telegram initData.
-  console.info("Mini App Telegram diagnostics:", {
-    telegramSdkLoaded: Boolean(telegram),
-    webAppAvailable: Boolean(webApp),
-    initDataPresent: Boolean(webApp?.initData),
-    initDataLength: webApp?.initData?.length || 0,
-    platform: webApp?.platform || "unknown",
-    version: webApp?.version || "unknown"
-  });
-
+  const webApp = window.Telegram?.WebApp;
   if (!webApp) {
     throw new MiniAppApiError(
-      "Диагностика: Telegram WebApp SDK не обнаружен. Откройте приложение кнопкой меню внутри Telegram.",
+      "Telegram WebApp SDK не обнаружен. Откройте приложение кнопкой внутри Telegram.",
       401
     );
   }
@@ -32,7 +20,7 @@ export async function apiRequest(path, options = {}) {
   const initData = webApp.initData || "";
   if (!initData) {
     throw new MiniAppApiError(
-      "Диагностика: Telegram WebApp загружен, но не передал initData. Значит, Telegram открыл страницу без данных авторизации.",
+      "Telegram не передал данные авторизации. Откройте приложение из тестового бота.",
       401
     );
   }
@@ -64,6 +52,14 @@ export function getBootstrap() {
   return apiRequest("/bootstrap");
 }
 
+export function getVehicleDashboard(vehicleId) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/dashboard`);
+}
+
 export function switchActiveVehicle(vehicleId) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/active`, { method: "PUT" });
+}
+
+export function setLanguage(language) {
+  return apiRequest("/me/language", { method: "PATCH", body: { language } });
 }
