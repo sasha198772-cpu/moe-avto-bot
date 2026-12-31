@@ -1205,3 +1205,44 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   background:linear-gradient(110deg,rgba(186,159,255,.13),rgba(186,159,255,.035));
   color:#dfd2ff;
 }
+
+/* Editorial ticker style for the recent-expenses heading */
+.finance-panel .finance-history-title {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0;
+  color:#d9d5ff;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:15px;
+  font-weight:850;
+  letter-spacing:-.045em;
+  line-height:1.2;
+  text-shadow:0 0 13px rgba(164,143,255,.18);
+}
+.finance-panel .finance-history-title::before {
+  content:"";
+  display:block;
+  flex:0 0 3px;
+  width:3px;
+  height:19px;
+  border-radius:3px;
+  background:linear-gradient(180deg,#d2b8ff,#7868d9);
+  box-shadow:0 0 10px rgba(167,143,255,.5);
+}
+.finance-panel .finance-history-title .finance-history-currency {
+  display:inline-grid;
+  place-items:center;
+  width:25px;
+  height:25px;
+  border:1px solid rgba(187,168,255,.42);
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 25%,rgba(190,173,255,.2),rgba(100,83,170,.08) 70%);
+  color:#d8caff;
+  font-family:Georgia,serif;
+  font-size:16px;
+  font-weight:800;
+  line-height:1;
+  text-shadow:0 0 8px rgba(181,157,255,.55);
+  box-shadow:inset 0 0 8px rgba(185,166,255,.1),0 0 9px rgba(161,137,255,.12);
+}
