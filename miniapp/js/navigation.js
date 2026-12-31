@@ -270,7 +270,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
   }
 
-  function showTab(tab) {
+  function showTab(tab, { animate = true } = {}) {
     activeTab = tab;
     title.textContent = titles[tab] ?? "Автомобильный помощник";
 
@@ -308,6 +308,12 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       if (selected) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
     });
+
+    screen.classList.remove("screen-section-enter");
+    if (animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void screen.offsetWidth;
+      screen.classList.add("screen-section-enter");
+    }
   }
 
   async function loadDashboard() {
@@ -315,7 +321,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     if (!vehicleId) {
       dashboard = null;
       dashboardError = "";
-      showTab(activeTab);
+      showTab(activeTab, { animate: false });
       return;
     }
     dashboard = null;
