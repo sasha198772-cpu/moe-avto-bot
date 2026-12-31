@@ -613,6 +613,83 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     item.addEventListener("click", () => showTab(item.dataset.tab));
   });
 
+  // Handle finance row actions in the document capture phase. This bypasses
+  // any bubbling handlers in Telegram's embedded WebView.
+  document.addEventListener("click", async (event) => {
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    if (!target) return;
+
+    const expenseAction = target.closest("[data-expense-action]");
+    const deleteConfirm = target.closest("[data-expense-delete-confirm]");
+    const deleteCancel = target.closest("[data-expense-delete-cancel]");
+    const deleteBackdrop = target.matches("[data-expense-delete-modal]");
+
+    if (!expenseAction && !deleteConfirm && !deleteCancel && !deleteBackdrop) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    if (deleteCancel || deleteBackdrop) {
+      screen.querySelector("[data-expense-delete-modal]")?.remove();
+      return;
+    }
+
+    if (deleteConfirm) {
+      const expenseId = Number(deleteConfirm.dataset.expenseId);
+      const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+      if (!Number.isSafeInteger(expenseId) || expenseId <= 0 || !vehicleId) {
+        showFeedback("Не удалось определить автомобиль или запись расхода.", true);
+        return;
+      }
+      deleteConfirm.disabled = true;
+      try {
+        await deleteExpense(vehicleId, expenseId);
+        screen.querySelector("[data-expense-delete-modal]")?.remove();
+        await refreshData();
+        showTab("finance");
+        showFeedback("Расход удалён.");
+      } catch (error) {
+        deleteConfirm.disabled = false;
+        showFeedback(error?.message || "Не удалось удалить расход.", true);
+      }
+      return;
+    }
+
+    const expenseId = Number(expenseAction.dataset.expenseId);
+    if (!Number.isSafeInteger(expenseId) || expenseId <= 0) {
+      showFeedback("Не удалось определить запись расхода. Обнови экран и попробуй снова.", true);
+      return;
+    }
+
+    if (expenseAction.dataset.expenseAction === "edit") {
+      try {
+        const current = {
+          id: expenseId,
+          category: expenseAction.dataset.expenseCategory || "Другое",
+          expense_date: expenseAction.dataset.expenseDate || "",
+          amount: Number(expenseAction.dataset.expenseAmount) || 0,
+          notes: expenseAction.dataset.expenseNotes || ""
+        };
+        openActionForm("expense-edit", current);
+      } catch (error) {
+        showFeedback(error?.message || "Не удалось открыть редактирование расхода.", true);
+      }
+    } else if (expenseAction.dataset.expenseAction === "delete") {
+      screen.querySelector("[data-expense-delete-modal]")?.remove();
+      screen.insertAdjacentHTML("beforeend", `
+        <div class="action-modal-backdrop" data-expense-delete-modal>
+          <section class="action-modal" role="dialog" aria-modal="true" aria-labelledby="expense-delete-title">
+            <div class="action-modal-heading"><div><p class="eyebrow">ПОДТВЕРЖДЕНИЕ</p><h2 id="expense-delete-title">Удалить расход?</h2></div></div>
+            <p class="form-hint">Эта запись будет удалена из истории расходов. Отменить действие будет нельзя.</p>
+            <div class="action-modal-buttons">
+              <button type="button" class="action-modal-cancel" data-expense-delete-cancel>Отмена</button>
+              <button type="button" class="action-modal-submit" data-expense-delete-confirm data-expense-id="${expenseId}">Удалить</button>
+            </div>
+          </section>
+        </div>`);
+    }
+  }, true);
+
   screen.addEventListener("click", async (event) => {
     if (event.target.closest("[data-close-document-history]") || event.target.matches("[data-document-history-modal]")) {
       screen.querySelector("[data-document-history-modal]")?.remove();
