@@ -728,7 +728,14 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   }
 
   navItems.forEach((item) => {
-    item.addEventListener("click", () => showTab(item.dataset.tab));
+    item.addEventListener("click", () => {
+      // Return to the top on section changes so the fixed bottom navigation
+      // stays immediately accessible in Telegram's mobile WebView.
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      showTab(item.dataset.tab);
+    });
   });
 
   // Handle finance row actions in the document capture phase. This bypasses
