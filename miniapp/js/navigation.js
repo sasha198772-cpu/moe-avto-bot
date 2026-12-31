@@ -311,6 +311,10 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
     const data = command.data || {};
     const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
+    if (!window.confirm(`🎙️ Распознано:\\n«${transcript}»\\n\\nПродолжить обработку этой команды? Если распознано неверно, нажми «Отмена» — данные не изменятся.`)) {
+      showFeedback("Голосовая команда отменена. Ничего не изменено.");
+      return;
+    }
     if (command.status === "unrecognized" || command.status === "unsupported_voice" || command.status === "requires_manual_flow") {
       showFeedback(`Распознано: «${transcript}». Не удалось определить действие. Попробуй сформулировать команду иначе.`, true);
       return;
@@ -323,6 +327,24 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
 
     if (command.intent === "oil_change_status") {
       await showOilChangeStatus(transcript);
+      return;
+    }
+
+    const readOnlyTabs = {
+      expense_totals: ["finance", "Показываю итоги расходов."],
+      expense_history: ["finance", "Открываю историю расходов."],
+      document_list: ["profile", "Открываю документы автомобиля."],
+      document_expiry: ["profile", "Открываю документы, чтобы проверить срок действия."],
+      reminder_list: ["reminders", "Показываю ваши напоминания."],
+      service_history: ["service", "Открываю историю обслуживания."],
+      switch_vehicle: ["garage", "Открываю гараж для переключения автомобиля."],
+      change_language: ["profile", "Открываю настройки языка."]
+    };
+    if (readOnlyTabs[command.intent]) {
+      await loadDashboard();
+      const [tab, message] = readOnlyTabs[command.intent];
+      showTab(tab);
+      showFeedback(message);
       return;
     }
 
