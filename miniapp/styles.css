@@ -828,3 +828,27 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   width:72px;
   background:linear-gradient(90deg,rgba(119,226,236,.95),rgba(119,226,236,0));
 }
+
+
+/* Distinct expedition-style frame around the vehicle photograph */
+.vehicle-photo {
+  border:4px solid transparent;
+  border-radius:18px;
+  background:
+    radial-gradient(ellipse at 50% 75%,rgba(85,217,232,.2),transparent 48%),
+    linear-gradient(125deg,#1b3542,#101b25 72%) padding-box,
+    linear-gradient(135deg,#d7b16c 0%,#547f8d 22%,#1b303b 48%,#9bc6cf 72%,#8a6840 100%) border-box;
+  box-shadow:
+    inset 0 0 0 1px rgba(224,244,247,.42),
+    inset 0 0 0 5px rgba(7,17,24,.72),
+    inset 0 0 26px rgba(49,174,205,.16),
+    0 0 0 1px rgba(209,176,111,.48),
+    0 8px 22px rgba(0,0,0,.3);
+}
+.vehicle-photo::before {
+  border:1px solid rgba(163,213,222,.26);
+  box-shadow:0 0 0 1px rgba(5,15,22,.55);
+}
+.vehicle-photo::after {
+  border:1px solid rgba(209,176,111,.2);
+}
