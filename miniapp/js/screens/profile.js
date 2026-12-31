@@ -1,3 +1,5 @@
+import { setLanguage } from "../api.js";
+
 const themes = {
   graphite: { label: "Графит", colors: ["#0b1219", "#55d9e8"] },
   ocean: { label: "Океан", colors: ["#091923", "#4da8ff"] },
@@ -15,7 +17,10 @@ export function applySavedAppearance() {
   document.documentElement.style.setProperty("--accent-soft", `color-mix(in srgb, ${accent} 14%, transparent)`);
 }
 
-export function renderProfile() {
+export function renderProfile(bootstrap = {}) {
+  const currentLanguage = ["kk", "ru", "en"].includes(bootstrap?.user?.language)
+    ? bootstrap.user.language
+    : (localStorage.getItem("auto-helper-language") || "ru");
   return `
     <section class="profile-screen">
       <section class="profile-identity">
@@ -30,11 +35,11 @@ export function renderProfile() {
       <section class="profile-panel">
         <div class="section-heading"><h2>Язык приложения</h2><span class="muted">3 языка</span></div>
         <div class="profile-language-list" role="group" aria-label="Выбор языка">
-          <button type="button" class="profile-language active" data-language="ru"><span>🇷🇺</span><span><strong>Русский</strong><small>Текущий язык</small></span><b>✓</b></button>
-          <button type="button" class="profile-language" data-language="kk"><span>🇰🇿</span><span><strong>Қазақша</strong><small>Казахский</small></span><b></b></button>
-          <button type="button" class="profile-language" data-language="en"><span>🇬🇧</span><span><strong>English</strong><small>Английский</small></span><b></b></button>
+          <button type="button" class="profile-language${currentLanguage === "ru" ? " active" : ""}" data-language="ru"><span>🇷🇺</span><span><strong>Русский</strong><small>Текущий язык</small></span><b>✓</b></button>
+          <button type="button" class="profile-language${currentLanguage === "kk" ? " active" : ""}" data-language="kk"><span>🇰🇿</span><span><strong>Қазақша</strong><small>Казахский</small></span><b></b></button>
+          <button type="button" class="profile-language${currentLanguage === "en" ? " active" : ""}" data-language="en"><span>🇬🇧</span><span><strong>English</strong><small>Английский</small></span><b></b></button>
         </div>
-        <p class="profile-note">Выбор языка сохранится в этом браузере. Полный перевод экранов подключим вместе с локализацией приложения.</p>
+        <p class="profile-note" data-language-status>Выбор языка сохраняется в профиле. Перевод всех экранов подключается отдельно.</p>
       </section>
 
       <section class="profile-panel">
@@ -61,10 +66,10 @@ export function renderProfile() {
   `;
 }
 
-export function initProfileSettings(root) {
+export function initProfileSettings(root, bootstrap = {}) {
   const savedTheme = localStorage.getItem("auto-helper-theme") || "graphite";
   const savedAccent = localStorage.getItem("auto-helper-accent");
-  const savedLanguage = localStorage.getItem("auto-helper-language") || "ru";
+  const savedLanguage = ["kk", "ru", "en"].includes(bootstrap?.user?.language) ? bootstrap.user.language : (localStorage.getItem("auto-helper-language") || "ru");
 
   function applyTheme(themeName, accent = null) {
     const theme = themes[themeName] || themes.graphite;
@@ -100,7 +105,14 @@ export function initProfileSettings(root) {
     const languageButton = event.target.closest("[data-language]");
     if (languageButton) {
       const language = languageButton.dataset.language;
-      localStorage.setItem("auto-helper-language", language);
+      const status = root.querySelector("[data-language-status]");
+      if (status) status.textContent = "Сохраняем язык…";
+      setLanguage(language).then(() => {
+        localStorage.setItem("auto-helper-language", language);
+        if (status) status.textContent = "Языковая настройка сохранена. Полный перевод экранов подключается отдельно.";
+      }).catch((error) => {
+        if (status) status.textContent = error?.message || "Не удалось сохранить язык.";
+      });
       root.querySelectorAll("[data-language]").forEach((button) => {
         const selected = button.dataset.language === language;
         button.classList.toggle("active", selected);
@@ -113,6 +125,7 @@ export function initProfileSettings(root) {
       localStorage.removeItem("auto-helper-theme");
       localStorage.removeItem("auto-helper-accent");
       localStorage.removeItem("auto-helper-language");
+      setLanguage("ru").catch(() => {});
       if (colorInput) colorInput.value = themes.graphite.colors[1];
       applyTheme("graphite");
       root.querySelectorAll("[data-language]").forEach((button) => {
