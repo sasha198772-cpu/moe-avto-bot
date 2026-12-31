@@ -125,7 +125,7 @@ export function initProfileSettings(root, bootstrap = {}) {
       setLanguage(language).then(() => {
         localStorage.setItem("auto-helper-language", language);
         setAppLanguage(language);
-        if (status) status.textContent = "Настройка языка сохранена. Полный перевод экранов подключается отдельно.";
+        if (status) status.textContent = "Язык сохранён.";
       }).catch((error) => {
         root.querySelectorAll("[data-language]").forEach((button) => {
           const selected = button.dataset.language === savedLanguage;
