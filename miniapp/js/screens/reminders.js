@@ -14,6 +14,26 @@ function isoDate(year, month, day) {
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+function todayISO() {
+  const now = new Date();
+  return isoDate(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function reminderStatus(date) {
+  const today = todayISO();
+  const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+  if (days < 0) return { className: "overdue", label: "Просрочено" };
+  if (days === 0) return { className: "today", label: "Сегодня" };
+  if (days <= 3) return { className: "soon", label: days === 1 ? "Завтра" : `Через ${days} дн.` };
+  if (days <= 7) return { className: "upcoming", label: `Через ${days} дн.` };
+  return { className: "later", label: `Через ${days} дн.` };
+}
+
+function formatDate(value) {
+  const [year, month, day] = String(value || "").split("-");
+  return day && month && year ? `${day}.${month}.${year}` : String(value || "");
+}
+
 function calendarMarkup(year, month, selectedDay, reminders) {
   const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -34,22 +54,32 @@ function calendarMarkup(year, month, selectedDay, reminders) {
   `;
 }
 
+function listMarkup(reminders) {
+  if (!reminders.length) {
+    return '<div class="reminders-empty"><div class="reminders-empty-icon">◷</div><strong>Напоминаний пока нет</strong><p class="muted">Создайте первое напоминание — оно появится здесь.</p></div>';
+  }
+  return [...reminders]
+    .sort((a, b) => String(a.reminder_date).localeCompare(String(b.reminder_date)))
+    .map((item) => {
+      const status = reminderStatus(item.reminder_date);
+      return `<article class="reminder-item reminder-${status.className}" data-reminder-id="${Number(item.id)}">
+        <span class="reminder-item-icon" title="${status.label}" aria-label="${status.label}">◷</span>
+        <div class="reminder-item-content"><strong>${escapeHtml(item.title)}</strong><small>${formatDate(item.reminder_date)} · ${status.label}</small></div>
+        <div class="reminder-item-actions">
+          <button type="button" data-reminder-action="edit" data-reminder-id="${Number(item.id)}" aria-label="Изменить напоминание">Изменить</button>
+          <button type="button" data-reminder-action="delete" data-reminder-id="${Number(item.id)}" aria-label="Удалить напоминание">Удалить</button>
+        </div>
+      </article>`;
+    }).join("");
+}
+
 export function renderReminders(dashboard = {}) {
   const reminders = Array.isArray(dashboard.reminders) ? dashboard.reminders : [];
   const today = new Date();
-  const initial = reminders[0]?.reminder_date;
-  const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(initial || "") ? new Date(`${initial}T12:00:00`) : today;
+  const initialDate = today;
   const year = initialDate.getFullYear();
   const month = initialDate.getMonth();
   const selectedDay = initialDate.getDate();
-  const selectedDate = isoDate(year, month, selectedDay);
-
-  function listMarkup(date) {
-    const matches = reminders.filter((item) => item.reminder_date === date);
-    return matches.length
-      ? matches.map((item) => `<article class="reminder-item"><span class="reminder-item-icon">◷</span><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.reminder_date)}</small></div></article>`).join("")
-      : '<div class="reminders-empty"><div class="reminders-empty-icon">◷</div><strong>На этот день ничего не запланировано</strong><p class="muted">Выберите дату с отметкой или создайте новое напоминание.</p></div>';
-  }
 
   return `
     <section class="reminders-screen" data-calendar-year="${year}" data-calendar-month="${month}" data-selected-day="${selectedDay}">
@@ -61,7 +91,6 @@ export function renderReminders(dashboard = {}) {
         </div>
         <span class="reminders-counter">${reminders.length} <small>активных</small></span>
       </div>
-
       <section class="calendar-panel">
         <div class="calendar-header">
           <button class="calendar-nav" data-calendar-shift="-1" aria-label="Предыдущий месяц">‹</button>
@@ -71,15 +100,13 @@ export function renderReminders(dashboard = {}) {
         <div data-calendar-content>${calendarMarkup(year, month, selectedDay, reminders)}</div>
         <div class="calendar-legend"><span><i></i> Сегодня</span><span><b></b> Выбранный день</span><span><em></em> Есть напоминание</span></div>
       </section>
-
       <section class="reminders-list-section">
         <div class="section-heading">
           <h2>Список напоминаний</h2>
-          <span class="muted" data-reminder-date>${selectedDay} ${monthNames[month]}</span>
+          <span class="muted" data-reminder-date>Все активные</span>
         </div>
-        <div data-reminder-list>${listMarkup(selectedDate)}</div>
+        <div data-reminder-list>${listMarkup(reminders)}</div>
       </section>
-
       <button class="reminder-add-button" data-action="reminder">＋ Создать напоминание</button>
       <p class="notice">Напоминания привязаны к выбранному автомобилю.</p>
     </section>
@@ -100,15 +127,10 @@ export function initReminderCalendar(root, dashboard = {}) {
 
   function render() {
     const state = root._reminderCalendarState;
-    const reminders = state.reminders;
     root.querySelector("[data-calendar-title]").textContent = `${monthNames[state.month]} ${state.year}`;
-    root.querySelector("[data-calendar-content]").innerHTML = calendarMarkup(state.year, state.month, state.selectedDay, reminders);
-    root.querySelector("[data-reminder-date]").textContent = `${state.selectedDay} ${monthNames[state.month]}`;
-    const date = isoDate(state.year, state.month, state.selectedDay);
-    const matches = reminders.filter((item) => item.reminder_date === date);
-    root.querySelector("[data-reminder-list]").innerHTML = matches.length
-      ? matches.map((item) => `<article class="reminder-item"><span class="reminder-item-icon">◷</span><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.reminder_date)}</small></div></article>`).join("")
-      : '<div class="reminders-empty"><div class="reminders-empty-icon">◷</div><strong>На этот день ничего не запланировано</strong><p class="muted">Выберите дату с отметкой или создайте новое напоминание.</p></div>';
+    root.querySelector("[data-calendar-content]").innerHTML = calendarMarkup(state.year, state.month, state.selectedDay, state.reminders);
+    root.querySelector("[data-reminder-date]").textContent = "Все активные";
+    root.querySelector("[data-reminder-list]").innerHTML = listMarkup(state.reminders);
   }
 
   root.addEventListener("click", (event) => {
