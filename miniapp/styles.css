@@ -35,6 +35,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .vehicle-card { overflow:hidden; border:1px solid var(--line); border-radius:var(--radius); background:linear-gradient(145deg, #172a36, #101b24); box-shadow:0 14px 34px rgba(0,0,0,.18); }
 .vehicle-card-active { border-color:rgba(85,217,232,.55); box-shadow:0 0 0 1px rgba(85,217,232,.08), 0 16px 36px rgba(0,0,0,.22); }
 .vehicle-photo-image { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:cover; }
+.vehicle-photo-status { position:relative; z-index:2; max-width:85%; padding:7px 10px; border-radius:9px; background:rgba(8,18,25,.78); color:#fff; font-size:11px; line-height:1.4; text-align:center; }
 .vehicle-photo { position:relative; display:grid; place-items:center; min-height:174px; overflow:hidden; background:radial-gradient(ellipse at 50% 75%, rgba(85,217,232,.2), transparent 48%), linear-gradient(125deg,#1b3542,#101b25 72%); }
 .vehicle-photo::before,.vehicle-photo::after { content:""; position:absolute; border:1px solid rgba(85,217,232,.12); border-radius:50%; transform:rotate(-18deg); }
 .vehicle-photo::before { width:260px; height:110px; }
