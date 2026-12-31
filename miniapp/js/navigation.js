@@ -1,6 +1,6 @@
 import { renderGarage } from "./screens/garage.js";
 import {
-  getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, getVehiclePhoto,
+  getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, updateVehicle, getVehiclePhoto, uploadVehiclePhoto,
   createExpense, updateExpense, deleteExpense, createMaintenance, createReminder, updateReminder, deleteReminder, updateMileage, submitVoiceCommand,
   createDocument, updateDocument, deleteDocument, getDocumentHistory
 } from "./api.js";
@@ -131,6 +131,25 @@ function actionFormMarkup(action, vehicle, record = null) {
         <label>Дата окончания действия<input name="expiry_date" type="date" min="${today}"></label>
         <p class="form-hint">Оставь дату пустой, если документ бессрочный.</p>
         <label>Примечание / номер документа<textarea name="notes" rows="2" maxlength="500" placeholder="Номер полиса, серия документа и т. п."></textarea></label>`
+    },
+    "vehicle-edit": {
+      title: "Настроить автомобиль",
+      fields: `
+        <input type="hidden" name="vehicle_id" value="${Number(record?.id) || 0}">
+        <div class="form-grid-two">
+          <label>Марка<input name="brand" required maxlength="60" value="${escapeHtml(record?.brand || "")}"></label>
+          <label>Модель<input name="model" required maxlength="60" value="${escapeHtml(record?.model || "")}"></label>
+        </div>
+        <label>Год выпуска<input name="year" type="number" min="1900" max="2100" step="1" required value="${Number(record?.year) || new Date().getFullYear()}"></label>
+        <label>Тип двигателя<select name="engine" required>
+          <option value="Дизель" ${record?.engine === "Дизель" ? "selected" : ""}>Дизель</option>
+          <option value="Бензин" ${record?.engine === "Бензин" ? "selected" : ""}>Бензин</option>
+          <option value="Гибрид" ${record?.engine === "Гибрид" ? "selected" : ""}>Гибрид</option>
+          <option value="Электро" ${record?.engine === "Электро" ? "selected" : ""}>Электро</option>
+        </select></label>
+        <label>Объём двигателя, л<input name="engine_volume" type="number" min="0" max="20" step="0.1" value="${record?.engine_volume ?? ""}"></label>
+        <label>Пробег, км<input name="mileage" type="number" min="0" step="1" required value="${Number(record?.mileage) || 0}" inputmode="numeric"></label>
+        <label>VIN или номер рамы<input name="vin" maxlength="32" value="${escapeHtml(record?.vin || "")}"></label>`
     },
     "add-vehicle": {
       title: "Добавить автомобиль",
@@ -808,8 +827,20 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       }
       return;
     }
+    const photoPicker = event.target.closest("[data-vehicle-photo-pick]");
+    if (photoPicker) {
+      screen.querySelector(".vehicle-photo-input")?.click();
+      return;
+    }
     const action = event.target.closest("[data-action]");
-    if (action) openActionForm(action.dataset.action);
+    if (action) {
+      if (action.dataset.action === "vehicle-edit") {
+        const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0];
+        if (vehicle) openActionForm("vehicle-edit", vehicle);
+      } else {
+        openActionForm(action.dataset.action);
+      }
+    }
     const documentAction = event.target.closest("[data-document-action]");
     if (documentAction) {
       const kind = documentAction.dataset.documentAction;
@@ -844,7 +875,40 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
   });
 
-  screen.addEventListener("change", (event) => {
+  screen.addEventListener("change", async (event) => {
+    const photoInput = event.target.closest(".vehicle-photo-input");
+    if (photoInput) {
+      const file = photoInput.files?.[0];
+      photoInput.value = "";
+      if (!file) return;
+      const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+      if (!vehicleId) return;
+      try {
+        if (!file.type.startsWith("image/")) throw new Error("Выбери файл изображения.");
+        if (file.size > 20 * 1024 * 1024) throw new Error("Исходная фотография должна быть меньше 20 МБ.");
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close?.();
+        const jpeg = await new Promise((resolve, reject) => canvas.toBlob(
+          (blob) => blob ? resolve(blob) : reject(new Error("Не удалось подготовить фотографию.")),
+          "image/jpeg",
+          0.86
+        ));
+        if (jpeg.size > 9 * 1024 * 1024) throw new Error("Фотография слишком большая даже после сжатия.");
+        showFeedback("Загружаем фотографию автомобиля…");
+        await uploadVehiclePhoto(vehicleId, jpeg);
+        await refreshData();
+        showTab("garage");
+        showFeedback("Фотография автомобиля сохранена.");
+      } catch (error) {
+        showFeedback(error?.message || "Не удалось загрузить фотографию.", true);
+      }
+      return;
+    }
     const categorySelect = event.target.closest('[data-action-form="expense"] select[name="category"]');
     if (!categorySelect) return;
     const customField = screen.querySelector("[data-custom-expense-category]");
@@ -911,9 +975,9 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
           notes: String(data.get("notes") || "").trim()
         });
         activeTab = "documents";
-      } else if (action === "add-vehicle") {
+      } else if (action === "add-vehicle" || action === "vehicle-edit") {
         const volume = String(data.get("engine_volume") || "").trim();
-        await createVehicle({
+        const vehicle = {
           brand: String(data.get("brand") || "").trim(),
           model: String(data.get("model") || "").trim(),
           year: Number(data.get("year")),
@@ -921,7 +985,12 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
           engine_volume: volume ? Number(volume) : null,
           mileage: Number(data.get("mileage")),
           vin: String(data.get("vin") || "").trim() || null
-        });
+        };
+        if (action === "vehicle-edit") {
+          await updateVehicle(Number(data.get("vehicle_id")), vehicle);
+        } else {
+          await createVehicle(vehicle);
+        }
         activeTab = "garage";
       }
 
