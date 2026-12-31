@@ -60,6 +60,13 @@ Object.assign(translations.en, {
   "Аудиозапись пустая. Попробуй ещё раз.":"The audio recording is empty. Please try again.","Запись сохранена, но экран не обновился. Нажмите «Повторить» в разделе.":"The entry was saved, but the screen did not refresh. Tap Retry in the section."
 });
 
+Object.assign(translations.kk, {
+  "Автомобильный помощник":"Автокөлік көмекшісі","Гараж":"Гараж","После регистрации автомобиля здесь появятся его расходы, обслуживание и напоминания.":"Көлікті тіркегеннен кейін оның шығындары, қызмет көрсетуі және еске салғыштары осында көрсетіледі.","СИСТЕМА РАСПОЗНАВАНИЯ":"ТАНУ ЖҮЙЕСІ"
+});
+Object.assign(translations.en, {
+  "Автомобильный помощник":"Car Assistant","Гараж":"Garage","После регистрации автомобиля здесь появятся его расходы, обслуживание и напоминания.":"After registering a vehicle, its expenses, service records and reminders will appear here.","СИСТЕМА РАСПОЗНАВАНИЯ":"RECOGNITION SYSTEM"
+});
+
 let activeLanguage = "ru";
 let observer = null;
 const originalText = new WeakMap();
