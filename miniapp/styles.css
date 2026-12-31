@@ -350,3 +350,15 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 @keyframes voice-review-rise { from { opacity:0; transform:translateY(12px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
 @media (max-width:420px) { .voice-review-inner { padding:18px; } .voice-review-inner h2 { font-size:21px; } }
 @media (prefers-reduced-motion:reduce) { .voice-review-backdrop,.voice-review-panel { animation:none; } }
+
+
+/* Finance expense row actions */
+.finance-expense-row { align-items:flex-start; flex-wrap:wrap; }
+.finance-expense-main { display:grid; flex:1 1 180px; min-width:0; gap:4px; }
+.finance-expense-main b { color:var(--accent); font-size:12px; font-variant-numeric:tabular-nums; }
+.finance-expense-main small { overflow-wrap:anywhere; }
+.finance-expense-actions { display:flex; flex:0 0 auto; gap:6px; }
+.finance-expense-actions button { min-height:32px; padding:6px 9px; border:1px solid var(--line); border-radius:9px; background:var(--panel-soft); color:var(--text); font-size:10px; cursor:pointer; }
+.finance-expense-actions button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.finance-expense-actions button:last-child { color:#ffaaaa; }
+.finance-category-row span small { margin-left:4px; color:var(--accent); font-size:10px; }
