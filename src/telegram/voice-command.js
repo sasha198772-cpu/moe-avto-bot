@@ -56,7 +56,10 @@ function parseSpokenNumber(value) {
   let found = false;
 
   for (const token of tokens) {
-    if (Object.hasOwn(NUMBER_WORDS, token)) {
+    if (/^\d+$/.test(token)) {
+      current += Number(token);
+      found = true;
+    } else if (Object.hasOwn(NUMBER_WORDS, token)) {
       const number = NUMBER_WORDS[token];
       current = number === 100 ? (current || 1) * 100 : current + number;
       found = true;
@@ -415,8 +418,13 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     "maintenance", "service", "oil change", "changed the oil", "change the oil", "replaced the oil", "oil replacement", "май ауыстыру", "май ауыстыр", "майды ауыстыр", "май алмастыр"
   ]);
   if (maintenanceRequested) {
-    const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(?:на\s+)?(\d{1,3}(?:[\s.-]\d{3})+|\d+)\s*(?:км|километр(?:а|ов)?|km)?/u);
-    const intervalKm = intervalMatch ? parseMileage(intervalMatch[1]) : null;
+    const intervalMatch = normalized.match(/(?:через|каждые|интервал(?:ом)?|every|in)\s+(?:на\s+)?(.+?)(?=\s*(?:км|километр(?:а|ов)?|шақырым|km|$))/u);
+    const intervalText = intervalMatch?.[1]?.trim() || "";
+    const numericInterval = intervalText.match(/(?:^|\s)(\d{1,3}(?:[\s.-]\d{3})+|\d+)(?:\s|$)/u);
+    const intervalMultiplier = /(?:тыс(?:яч[аи]?)?|мың|thousand)/u.test(intervalText) ? 1000 : 1;
+    const intervalKm = intervalMatch
+      ? (numericInterval ? parseMileage(numericInterval[1]) * intervalMultiplier : parseSpokenNumber(intervalText))
+      : null;
     const costMatch = normalized.match(/(?:^|\s)(?:цена|стоимость|обошлось|заплатил|за|cost|price)(?=\s|$)\s*(?:в\s+|:\s*)?(.+)$/u);
     const cost = costMatch
       ? (findAmount(costMatch[1]) || parseSpokenNumber(costMatch[1]))
