@@ -1534,3 +1534,46 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   margin:0 0 2px -3px;
   background:linear-gradient(90deg,rgba(220,190,133,.65),transparent);
 }
+
+
+/* Instrument-panel typography for reminder entries */
+.reminders-list-section [data-reminder-list] .reminder-item-content {
+  gap:5px;
+}
+.reminders-list-section .reminder-item-content strong {
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  color:transparent;
+  background:linear-gradient(112deg,#f4f0df 0%,#b8d9df 34%,#8ce1dc 62%,#e9c58e 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  font-family:"Arial Narrow","Roboto Condensed","Trebuchet MS",sans-serif;
+  font-size:clamp(14px,3.8vw,16px);
+  font-weight:900;
+  font-style:italic;
+  letter-spacing:.015em;
+  line-height:1.18;
+  text-shadow:0 2px 8px rgba(83,190,198,.12);
+  overflow-wrap:anywhere;
+}
+.reminders-list-section .reminder-item-content small {
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  padding:3px 7px;
+  border-left:2px solid var(--accent);
+  border-radius:0 5px 5px 0;
+  background:linear-gradient(90deg,var(--accent-soft),transparent);
+  color:var(--muted);
+  font-family:"Courier New",monospace;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.045em;
+  line-height:1.35;
+  font-variant-numeric:tabular-nums;
+}
+.reminders-list-section .reminder-overdue .reminder-item-content small { border-left-color:#ff6464; }
+.reminders-list-section .reminder-today .reminder-item-content small { border-left-color:#ff9a4d; }
+.reminders-list-section .reminder-soon .reminder-item-content small { border-left-color:#ffd166; }
+.reminders-list-section .reminder-upcoming .reminder-item-content small { border-left-color:#8bd8a6; }
