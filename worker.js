@@ -93,6 +93,16 @@ var worker_default = {
         }
         updateClaimed = true;
       }
+      const channelPost = update.channel_post || update.edited_channel_post;
+      if (channelPost && channelPost.chat && channelPost.chat.type === "channel") {
+        console.log("VEHICLE_PHOTO_CHANNEL_DETECTED", JSON.stringify({
+          update_id: updateId,
+          chat_id: channelPost.chat.id,
+          title: channelPost.chat.title || null,
+          username: channelPost.chat.username || null
+        }));
+        return new Response("OK");
+      }
       if (!message || !message.chat) {
         return new Response("OK");
       }
