@@ -2256,3 +2256,25 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   background:linear-gradient(90deg,transparent,#d7c28f 18%,#83c6b9 72%,transparent);
   box-shadow:0 1px 4px rgba(111,207,191,.4);
 }
+
+
+/* Language heading — raised titanium control lettering */
+.profile-panel:first-of-type .section-heading h2 {
+  display:inline-block;
+  position:relative;
+  font-family:"Trebuchet MS",Arial,sans-serif;
+  font-size:17px;
+  font-weight:900;
+  letter-spacing:.045em;
+  color:#c7e7f4;
+  background:linear-gradient(180deg,#ffffff 0%,#b7d8e8 28%,#6c9bb2 49%,#e1f1f4 63%,#557b91 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:0 1px 0 rgba(255,255,255,.22);
+  filter:drop-shadow(0 1px 0 #d8edf2)
+         drop-shadow(0 2px 0 #466879)
+         drop-shadow(0 3px 0 #263d4c)
+         drop-shadow(0 5px 3px rgba(0,0,0,.72));
+  transform:perspective(140px) rotateX(-5deg);
+}
