@@ -87,8 +87,8 @@ export function renderGarage(bootstrap = null, connectionError = "") {
             <input class="vehicle-photo-input" type="file" accept="image/*" hidden>
           </div>
           <div class="vehicle-actions">
-            <button class="action-chip" type="button" data-action="expense">＋ Расход</button>
-            <button class="action-chip" type="button" data-action="service">＋ Сервис</button>
+            <button class="action-chip action-chip-expense" type="button" data-action="expense"><svg class="action-chip-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 42 14v20L24 44 6 34V14L24 4Z" fill="#3a2b17" stroke="#ffc15a" stroke-width="2"/><path d="M24 11v26M16 18h13a5 5 0 0 1 0 10H19a5 5 0 0 0 0 10h13" fill="none" stroke="#ffe0a0" stroke-width="2.6" stroke-linecap="round"/><path d="M10 14 24 6l14 8" fill="none" stroke="#fff0c9" stroke-width="1.2" opacity=".7"/></svg><span>Расход</span><i aria-hidden="true">＋</i></button>
+            <button class="action-chip action-chip-service" type="button" data-action="service"><svg class="action-chip-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M29 7a12 12 0 0 0-14 15L5 32a5 5 0 0 0 7 7l10-10A12 12 0 0 0 37 15l-8 8-8-8 8-8Z" fill="#173543" stroke="#73d9f4" stroke-width="2.2" stroke-linejoin="round"/><circle cx="10.5" cy="34.5" r="2.2" fill="#d5f7ff"/><path d="m25 6 5 5" stroke="#e1fbff" stroke-width="1.4" stroke-linecap="round"/></svg><span>Сервис</span><i aria-hidden="true">↗</i></button>
             <button class="action-chip" type="button" data-action="reminder">＋ Напоминание</button>
             <button class="action-chip" type="button" data-action="mileage">＋ Пробег</button>
           </div>
