@@ -77,7 +77,8 @@ function translateValue(value) {
       if (translated) return value.replace(prefix, translated);
     }
   }
-  const activeCount = trimmed.match(/^(\\d+) активных$/);\n  if (activeCount) return value.replace(trimmed, activeLanguage === "en" ? `${activeCount[1]} active` : `${activeCount[1]} белсенді`);\n  if (trimmed.startsWith("Через ") && trimmed.endsWith(" дн.")) {
+  const activeCount = trimmed.match(/^(\d+) активных$/);
+  if (activeCount) return value.replace(trimmed, activeLanguage === "en" ? `${activeCount[1]} active` : `${activeCount[1]} белсенді`);\n  if (trimmed.startsWith("Через ") && trimmed.endsWith(" дн.")) {
     const count = trimmed.slice(6, -4);
     const phrase = activeLanguage === "en" ? `In ${count} days` : `${count} күннен кейін`;
     return value.replace(trimmed, phrase);
