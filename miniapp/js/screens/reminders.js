@@ -87,6 +87,8 @@ export function renderReminders(dashboard = {}) {
 }
 
 export function initReminderCalendar(root, dashboard = {}) {
+  if (root.dataset.reminderCalendarBound === "true") return;
+  root.dataset.reminderCalendarBound = "true";
   const state = root.querySelector(".reminders-screen");
   if (!state) return;
   let year = Number(state.dataset.calendarYear);
