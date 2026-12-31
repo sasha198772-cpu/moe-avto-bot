@@ -84,6 +84,19 @@ export function updateMileage(vehicleId, mileage) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/mileage`, { method: "PATCH", body: { mileage } });
 }
 
+export function createDocument(vehicleId, document) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/documents`, { method: "POST", body: document });
+}
+export function updateDocument(vehicleId, documentId, document) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/documents/${encodeURIComponent(documentId)}`, { method: "PATCH", body: document });
+}
+export function deleteDocument(vehicleId, documentId) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/documents/${encodeURIComponent(documentId)}`, { method: "DELETE" });
+}
+export function getDocumentHistory(vehicleId, documentId) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/documents/${encodeURIComponent(documentId)}/history`);
+}
+
 
 export async function getVehiclePhoto(vehicleId) {
   const webApp = window.Telegram?.WebApp;
