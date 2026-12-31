@@ -201,6 +201,28 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       await loadDashboard();
       return;
     }
+    const vehicleStep = event.target.closest("[data-vehicle-step]");
+    if (vehicleStep && !switchingVehicle) {
+      const vehicles = bootstrap?.vehicles ?? [];
+      const activeId = String(bootstrap?.activeVehicle?.id ?? vehicles[0]?.id ?? "");
+      const currentIndex = vehicles.findIndex((vehicle) => String(vehicle.id) === activeId);
+      if (vehicles.length > 1 && currentIndex >= 0) {
+        const step = Number(vehicleStep.dataset.vehicleStep);
+        const nextIndex = (currentIndex + step + vehicles.length) % vehicles.length;
+        switchingVehicle = true;
+        showFeedback("Переключаем автомобиль…");
+        try {
+          await switchActiveVehicle(vehicles[nextIndex].id);
+          await refreshData();
+          showTab("garage");
+        } catch (error) {
+          showFeedback(error?.message || "Не удалось переключить автомобиль.", true);
+        } finally {
+          switchingVehicle = false;
+        }
+      }
+      return;
+    }
     const action = event.target.closest("[data-action]");
     if (action) openActionForm(action.dataset.action);
   });
