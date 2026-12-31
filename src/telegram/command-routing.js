@@ -3,7 +3,8 @@
  * Slash commands belong to the Worker's command router, not the intent parser.
  */
 export function isTelegramSlashCommand(rawText) {
-  return /^\\/[a-z0-9_]+(?:@[a-z0-9_]+)?(?:\\s|$)/i.test(String(rawText || "").trim());
+  const token = String(rawText || "").trim().split(/\s+/u, 1)[0];
+  return token.startsWith("/") && /^\/[a-z0-9_]+(?:@[a-z0-9_]+)?$/i.test(token);
 }
 
 export function getVoiceAssistantTranscript({
