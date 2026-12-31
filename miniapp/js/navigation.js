@@ -309,10 +309,13 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       else item.removeAttribute("aria-current");
     });
 
-    screen.classList.remove("screen-section-enter");
-    if (animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void screen.offsetWidth;
-      screen.classList.add("screen-section-enter");
+    const enteringContent = screen.firstElementChild;
+    if (enteringContent) {
+      enteringContent.classList.remove("screen-section-enter");
+      if (animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        void enteringContent.offsetWidth;
+        enteringContent.classList.add("screen-section-enter");
+      }
     }
   }
 
