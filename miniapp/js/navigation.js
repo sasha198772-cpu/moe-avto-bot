@@ -1,5 +1,8 @@
 import { renderGarage } from "./screens/garage.js";
-import { getBootstrap, getVehicleDashboard, switchActiveVehicle } from "./api.js";
+import {
+  getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle,
+  createExpense, createMaintenance, createReminder, updateMileage
+} from "./api.js";
 import { renderFinance } from "./screens/finance.js";
 import { renderService, initServiceFilters } from "./screens/service.js";
 import { renderReminders, initReminderCalendar } from "./screens/reminders.js";
@@ -14,13 +17,82 @@ const titles = {
   profile: "Профиль"
 };
 
-const actionLabels = {
-  expense: "Добавление расхода",
-  service: "Запись обслуживания",
-  reminder: "Создание напоминания",
-  mileage: "Обновление пробега",
-  "add-vehicle": "Добавление автомобиля"
-};
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function todayISO() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function toDotDate(value) {
+  const [year, month, day] = String(value || "").split("-");
+  return day && month && year ? `${day}.${month}.${year}` : "";
+}
+
+function actionFormMarkup(action, vehicle) {
+  const mileage = Number(vehicle?.mileage) || 0;
+  const today = todayISO();
+  const fields = {
+    expense: {
+      title: "Добавить расход",
+      fields: `
+        <label>Категория<input name="category" required maxlength="60" placeholder="Например, топливо"></label>
+        <label>Дата<input name="date" type="date" required value="${today}"></label>
+        <label>Сумма, ₸<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="15000"></label>
+        <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно"></textarea></label>`
+    },
+    service: {
+      title: "Запись обслуживания",
+      fields: `
+        <label>Что сделано<input name="service_name" required maxlength="120" placeholder="Например, замена масла"></label>
+        <label>Дата работ<input name="date" type="date" required value="${today}"></label>
+        <label>Пробег, км<input name="mileage" type="number" min="0" step="1" required value="${mileage}" inputmode="numeric"></label>
+        <label>Стоимость, ₸<input name="cost" type="number" min="0" step="1" required value="0" inputmode="numeric"></label>
+        <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно"></textarea></label>`
+    },
+    reminder: {
+      title: "Новое напоминание",
+      fields: `
+        <label>Что нужно сделать<input name="title" required maxlength="120" placeholder="Например, заменить масло"></label>
+        <label>Дата напоминания<input name="date" type="date" required min="${today}" value="${today}"></label>`
+    },
+    mileage: {
+      title: "Обновить пробег",
+      fields: `
+        <label>Текущий пробег, км<input name="mileage" type="number" min="0" step="1" required value="${mileage}" inputmode="numeric"></label>
+        <p class="form-hint">Укажи показание одометра. Изменение сохранится в карточке автомобиля.</p>`
+    },
+    "add-vehicle": {
+      title: "Добавить автомобиль",
+      fields: `
+        <div class="form-grid-two">
+          <label>Марка<input name="brand" required maxlength="60" placeholder="Mitsubishi"></label>
+          <label>Модель<input name="model" required maxlength="60" placeholder="Pajero"></label>
+        </div>
+        <label>Год выпуска<input name="year" type="number" min="1900" max="2100" step="1" required value="${new Date().getFullYear()}"></label>
+        <label>Тип двигателя<select name="engine" required><option value="Дизель">Дизель</option><option value="Бензин">Бензин</option><option value="Гибрид">Гибрид</option><option value="Электро">Электро</option></select></label>
+        <label>Объём двигателя, л<input name="engine_volume" type="number" min="0" max="20" step="0.1" placeholder="2.8"></label>
+        <label>Пробег, км<input name="mileage" type="number" min="0" step="1" required value="0" inputmode="numeric"></label>
+        <label>VIN или номер рамы<input name="vin" maxlength="32" placeholder="Необязательно"></label>`
+    }
+  };
+  const config = fields[action];
+  if (!config) return "";
+  return `
+    <div class="action-modal-backdrop" data-action-modal>
+      <form class="action-modal" data-action-form="${action}">
+        <div class="action-modal-heading"><div><p class="eyebrow">АВТОМОБИЛЬНЫЙ ПОМОЩНИК</p><h2>${config.title}</h2></div><button type="button" class="action-modal-close" data-close-action-form aria-label="Закрыть">×</button></div>
+        <div class="action-modal-fields">${config.fields}</div>
+        <p class="form-status" data-form-status role="status"></p>
+        <div class="action-modal-buttons"><button type="button" class="action-modal-cancel" data-close-action-form>Отмена</button><button type="submit" class="action-modal-submit">Сохранить</button></div>
+      </form>
+    </div>
+  `;
+}
 
 export function initNavigation({ bootstrap = null, connectionError = "" } = {}) {
   const title = document.querySelector("#screen-title");
@@ -88,29 +160,111 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     showTab(activeTab);
   }
 
-  navItems.forEach((item) => {
-    item.addEventListener("click", () => showTab(item.dataset.tab));
-  });
+  async function refreshData() {
+    bootstrap = await getBootstrap();
+    await loadDashboard();
+  }
 
-  screen.addEventListener("click", async (event) => {
-    if (event.target.closest("[data-retry-dashboard]")) {
-      await loadDashboard();
+  function openActionForm(action) {
+    const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
+    if (action !== "add-vehicle" && !vehicle) {
+      showTab("garage");
       return;
     }
+    screen.querySelector("[data-action-modal]")?.remove();
+    screen.insertAdjacentHTML("beforeend", actionFormMarkup(action, vehicle));
+    screen.querySelector("[data-action-form] input, [data-action-form] textarea")?.focus();
+  }
 
-    const action = event.target.closest("[data-action]");
-    if (!action) return;
-    const label = actionLabels[action.dataset.action];
-    if (!label) return;
-
+  function showFeedback(message, isError = false) {
     let feedback = screen.querySelector(".action-feedback");
     if (!feedback) {
       feedback = document.createElement("p");
       feedback.className = "action-feedback";
       feedback.setAttribute("role", "status");
-      screen.append(feedback);
+      screen.prepend(feedback);
     }
-    feedback.textContent = `${label}: форма будет подключена следующим этапом.`;
+    feedback.textContent = message;
+    feedback.classList.toggle("error", isError);
+  }
+
+  navItems.forEach((item) => {
+    item.addEventListener("click", () => showTab(item.dataset.tab));
+  });
+
+  screen.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-close-action-form]") || event.target.matches("[data-action-modal]")) {
+      screen.querySelector("[data-action-modal]")?.remove();
+      return;
+    }
+    if (event.target.closest("[data-retry-dashboard]")) {
+      await loadDashboard();
+      return;
+    }
+    const action = event.target.closest("[data-action]");
+    if (action) openActionForm(action.dataset.action);
+  });
+
+  screen.addEventListener("submit", async (event) => {
+    const form = event.target.closest("[data-action-form]");
+    if (!form) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const action = form.dataset.actionForm;
+    const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+    const status = form.querySelector("[data-form-status]");
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    if (status) status.textContent = "Сохраняем…";
+
+    try {
+      if (action === "expense") {
+        await createExpense(vehicleId, {
+          category: String(data.get("category") || "").trim(),
+          expense_date: toDotDate(data.get("date")),
+          amount: Number(data.get("amount")),
+          notes: String(data.get("notes") || "").trim()
+        });
+      } else if (action === "service") {
+        await createMaintenance(vehicleId, {
+          service_name: String(data.get("service_name") || "").trim(),
+          service_date: toDotDate(data.get("date")),
+          mileage: Number(data.get("mileage")),
+          cost: Number(data.get("cost")),
+          notes: String(data.get("notes") || "").trim()
+        });
+      } else if (action === "reminder") {
+        await createReminder(vehicleId, {
+          title: String(data.get("title") || "").trim(),
+          reminder_date: String(data.get("date") || "")
+        });
+      } else if (action === "mileage") {
+        await updateMileage(vehicleId, Number(data.get("mileage")));
+      } else if (action === "add-vehicle") {
+        const volume = String(data.get("engine_volume") || "").trim();
+        await createVehicle({
+          brand: String(data.get("brand") || "").trim(),
+          model: String(data.get("model") || "").trim(),
+          year: Number(data.get("year")),
+          engine: String(data.get("engine") || ""),
+          engine_volume: volume ? Number(volume) : null,
+          mileage: Number(data.get("mileage")),
+          vin: String(data.get("vin") || "").trim() || null
+        });
+        activeTab = "garage";
+      }
+
+      screen.querySelector("[data-action-modal]")?.remove();
+      try {
+        await refreshData();
+        showFeedback("Сохранено. Данные обновлены.");
+      } catch (refreshError) {
+        showFeedback("Запись сохранена, но экран не обновился. Нажмите «Повторить» в разделе.", true);
+      }
+    } catch (error) {
+      if (status) status.textContent = error?.message || "Не удалось сохранить запись.";
+      submit.disabled = false;
+    }
   });
 
   screen.addEventListener("touchstart", (event) => {
@@ -139,21 +293,13 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     const nextIndex = (currentIndex + (dx < 0 ? 1 : -1) + vehicles.length) % vehicles.length;
     const nextVehicle = vehicles[nextIndex];
     switchingVehicle = true;
-    let feedback = screen.querySelector(".action-feedback");
-    if (!feedback) {
-      feedback = document.createElement("p");
-      feedback.className = "action-feedback";
-      feedback.setAttribute("role", "status");
-      screen.append(feedback);
-    }
-    feedback.textContent = "Переключаем автомобиль…";
+    showFeedback("Переключаем автомобиль…");
     try {
       await switchActiveVehicle(nextVehicle.id);
-      bootstrap = await getBootstrap();
-      await loadDashboard();
+      await refreshData();
       showTab("garage");
     } catch (error) {
-      feedback.textContent = error?.message || "Не удалось переключить автомобиль.";
+      showFeedback(error?.message || "Не удалось переключить автомобиль.", true);
     } finally {
       switchingVehicle = false;
     }
@@ -162,10 +308,4 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   applySavedAppearance();
   showTab("garage");
   loadDashboard();
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[char]);
 }
