@@ -49,10 +49,17 @@ export function renderGarage(bootstrap = null, connectionError = "") {
       <p class="eyebrow">ВАШ ГАРАЖ · ${vehicles.length} ${vehicles.length === 1 ? "АВТОМОБИЛЬ" : "АВТОМОБИЛЯ"}</p>
       <h2>Автомобиль под контролем</h2>
       <p class="muted">Данные загружены из вашего гаража.</p>
-      ${vehicles.length > 1 ? '<p class="muted">Проведите по карточке влево или вправо, чтобы переключить автомобиль.</p>' : ""}
+      ${vehicles.length > 1 ? '<p class="muted">Переключайте автомобили стрелками или свайпом.</p>' : ""}
     </section>
 
     <section class="vehicle-list" aria-label="Выбранный автомобиль">
+      ${vehicles.length > 1 ? `
+        <div class="vehicle-switcher" aria-label="Переключение автомобиля">
+          <button type="button" data-vehicle-step="-1" aria-label="Предыдущий автомобиль">‹</button>
+          <span>${vehicles.findIndex((vehicle) => String(vehicle.id) === String(active.id)) + 1} из ${vehicles.length}</span>
+          <button type="button" data-vehicle-step="1" aria-label="Следующий автомобиль">›</button>
+        </div>
+      ` : ""}
       <article class="vehicle-card vehicle-card-active">
         <div class="vehicle-photo" role="img" aria-label="Фотография автомобиля пока не добавлена">
           <span class="vehicle-photo-glow"></span>
