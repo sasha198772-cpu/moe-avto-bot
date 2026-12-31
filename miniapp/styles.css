@@ -1743,3 +1743,21 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   position:relative;
   z-index:1;
 }
+
+
+/* Chronometer-style confirmation dialog for removing a reminder */
+.reminder-delete-backdrop { position:fixed; z-index:45; inset:0; display:grid; place-items:center; padding:20px 14px max(20px,env(safe-area-inset-bottom)); background:rgba(3,9,13,.82); backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px); }
+.reminder-delete-dialog { position:relative; display:grid; justify-items:center; gap:10px; width:min(100%,390px); padding:25px 20px 19px; overflow:hidden; border:1px solid rgba(202,157,105,.78); border-radius:25px 12px 25px 12px; background:radial-gradient(ellipse at 50% 0%,rgba(153,104,65,.2),transparent 54%),linear-gradient(155deg,#26343a 0%,#17242c 48%,#101920 100%); box-shadow:inset 0 0 0 4px rgba(8,15,19,.8),inset 0 0 0 5px rgba(198,157,108,.25),0 22px 65px rgba(0,0,0,.65),0 0 24px rgba(190,133,79,.13); text-align:center; }
+.reminder-delete-dialog::before,.reminder-delete-dialog::after { content:""; position:absolute; left:18px; right:18px; height:1px; background:linear-gradient(90deg,transparent,rgba(214,175,127,.75),transparent); pointer-events:none; }
+.reminder-delete-dialog::before { top:10px; } .reminder-delete-dialog::after { bottom:10px; }
+.reminder-delete-emblem { display:grid; place-items:center; width:66px; height:66px; border:1px solid rgba(219,173,117,.8); border-radius:21px 21px 21px 6px; background:radial-gradient(circle at 35% 25%,#554332,#202d33 70%); color:#e5bd86; box-shadow:inset 0 0 0 4px rgba(8,15,19,.55),0 0 19px rgba(212,157,95,.17); }
+.reminder-delete-emblem svg { width:48px; height:48px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.reminder-delete-kicker { margin:1px 0 0; color:#c9a477; font-family:"Courier New",monospace; font-size:9px; font-weight:700; letter-spacing:.14em; }
+.reminder-delete-dialog h2 { margin:0; color:#f0dfc4; font-family:"Arial Narrow","Trebuchet MS",sans-serif; font-size:22px; font-weight:900; font-style:italic; letter-spacing:.025em; text-shadow:0 2px 8px rgba(0,0,0,.55); }
+.reminder-delete-name { width:100%; margin:0; padding:10px 12px; border:1px solid rgba(208,166,115,.28); border-left:3px solid #c99b67; border-radius:5px 12px 12px 5px; background:linear-gradient(90deg,rgba(190,139,86,.13),rgba(190,139,86,.025)); color:#e8d7bd; font-size:13px; font-weight:800; overflow-wrap:anywhere; }
+.reminder-delete-description { max-width:290px; margin:0; color:#aebbc0; font-size:11px; line-height:1.5; }
+.reminder-delete-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; margin-top:7px; }
+.reminder-delete-actions button { min-height:44px; border-radius:11px; font-size:12px; font-weight:800; cursor:pointer; }
+.reminder-delete-actions [data-reminder-delete-cancel] { border:1px solid rgba(176,194,197,.3); background:linear-gradient(180deg,#35454c,#202e35); color:#d8e0df; }
+.reminder-delete-actions [data-reminder-delete-confirm] { border:1px solid rgba(218,116,94,.7); background:linear-gradient(145deg,#a94e43,#71332f); color:#fff0e8; box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 3px 9px rgba(0,0,0,.25); }
+.reminder-delete-actions button:disabled { opacity:.55; cursor:wait; }
