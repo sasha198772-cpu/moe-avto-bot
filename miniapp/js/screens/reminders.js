@@ -61,7 +61,7 @@ export function renderReminders(dashboard = {}) {
   const now = new Date();
   const year = now.getFullYear(), month = now.getMonth(), selectedDay = now.getDate();
   return `<section class="reminders-screen" data-calendar-year="${year}" data-calendar-month="${month}" data-selected-day="${selectedDay}">
-    <div class="reminders-heading"><div><p class="eyebrow">ПЛАНЫ И СРОКИ</p><h2>Напоминания</h2><p class="muted">Важные даты и обслуживание автомобиля</p></div><span class="reminders-counter">${reminders.length} <small>активных</small></span></div>
+    <div class="reminders-heading"><div><p class="eyebrow">ПЛАНЫ И СРОКИ</p><p class="muted">Важные даты и обслуживание автомобиля</p></div><span class="reminders-counter">${reminders.length} <small>активных</small></span></div>
     <section class="calendar-panel">
       <h3 class="calendar-events-title">Календарь событий</h3>
       <div class="calendar-header"><button class="calendar-nav" data-calendar-shift="-1" aria-label="Предыдущий месяц">‹</button><strong data-calendar-title>${monthNames[month]} ${year}</strong><button class="calendar-nav" data-calendar-shift="1" aria-label="Следующий месяц">›</button></div>
