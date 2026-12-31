@@ -40,7 +40,19 @@ function actionFormMarkup(action, vehicle) {
     expense: {
       title: "Добавить расход",
       fields: `
-        <label>Категория<input name="category" required maxlength="60" placeholder="Например, топливо"></label>
+        <label>Категория
+          <select name="category" required>
+            <option value="" selected disabled>Выбери категорию</option>
+            <option value="⛽ Топливо">⛽ Топливо</option>
+            <option value="🔧 Ремонт">🔧 Ремонт</option>
+            <option value="🔩 Запчасти">🔩 Запчасти</option>
+            <option value="📦 Другое">📦 Другое</option>
+            <option value="__custom__">✏️ Своя категория</option>
+          </select>
+        </label>
+        <div data-custom-expense-category hidden>
+          <label>Название своей категории<input name="custom_category" maxlength="60" placeholder="Введи название категории"></label>
+        </div>
         <label>Дата<input name="date" type="date" required value="${today}"></label>
         <label>Сумма, ₸<input name="amount" type="number" min="1" step="1" required inputmode="numeric" placeholder="15000"></label>
         <label>Комментарий<textarea name="notes" rows="2" maxlength="500" placeholder="Необязательно"></textarea></label>`
@@ -456,6 +468,20 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     if (action) openActionForm(action.dataset.action);
   });
 
+  screen.addEventListener("change", (event) => {
+    const categorySelect = event.target.closest('[data-action-form="expense"] select[name="category"]');
+    if (!categorySelect) return;
+    const customField = screen.querySelector("[data-custom-expense-category]");
+    const customInput = customField?.querySelector('input[name="custom_category"]');
+    const showCustom = categorySelect.value === "__custom__";
+    if (customField) customField.hidden = !showCustom;
+    if (customInput) {
+      customInput.required = showCustom;
+      if (showCustom) customInput.focus();
+      else customInput.value = "";
+    }
+  });
+
   screen.addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-action-form]");
     if (!form) return;
@@ -471,7 +497,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     try {
       if (action === "expense") {
         await createExpense(vehicleId, {
-          category: String(data.get("category") || "").trim(),
+          category: String(data.get("category") === "__custom__" ? data.get("custom_category") || "" : data.get("category") || "").trim(),
           expense_date: toDotDate(data.get("date")),
           amount: Number(data.get("amount")),
           notes: String(data.get("notes") || "").trim()
