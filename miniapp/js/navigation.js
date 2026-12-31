@@ -343,7 +343,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
         : remaining === 0
           ? "🟡 Пора менять масло."
           : `🔴 Замена масла просрочена на ${Math.abs(remaining).toLocaleString("ru-RU")} км.`
-    ].join("\\n");
+    ].join("\n");
     showTab("service");
     showFeedback(result);
   }
@@ -357,7 +357,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
     const data = command.data || {};
     const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
-    if (!window.confirm(`🎙️ Распознано:\\n«${transcript}»\\n\\nПродолжить обработку этой команды? Если распознано неверно, нажми «Отмена» — данные не изменятся.`)) {
+    if (!window.confirm(`🎙️ Распознано:\n«${transcript}»\n\nПродолжить обработку этой команды? Если распознано неверно, нажми «Отмена» — данные не изменятся.`)) {
       showFeedback("Голосовая команда отменена. Ничего не изменено.");
       return;
     }
@@ -402,7 +402,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
         const days = Math.round((expiry - today) / 86400000);
         const date = item.expiry_date.split("-").reverse().join(".");
         const status = days < 0 ? "🔴 Срок истёк" : days <= 30 ? "🟡 Скоро закончится" : "🟢 Действует";
-        showFeedback(`📄 ${item.document_type}\\nДействует до: ${date}\\n${status}`);
+        showFeedback(`📄 ${item.document_type}\nДействует до: ${date}\n${status}`);
       }
       return;
     }
