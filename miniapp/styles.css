@@ -285,3 +285,12 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .vehicle-switcher button { display:grid; place-items:center; width:42px; height:38px; border:1px solid rgba(85,217,232,.35); border-radius:12px; background:var(--accent-soft); color:var(--accent); font-size:25px; line-height:1; cursor:pointer; }
 .vehicle-switcher button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .vehicle-switcher span { min-width:54px; color:var(--muted); font-size:11px; text-align:center; }
+
+
+/* Global voice assistant */
+.voice-assistant-button { position:fixed; z-index:8; right:max(18px,calc((100vw - 760px)/2 + 18px)); bottom:calc(82px + env(safe-area-inset-bottom)); display:grid; place-items:center; gap:1px; width:58px; height:58px; border:1px solid rgba(85,217,232,.55); border-radius:50%; background:linear-gradient(145deg,#1b5964,#12313d); color:#eafcff; box-shadow:0 8px 26px rgba(0,0,0,.38),0 0 0 5px rgba(85,217,232,.08); cursor:pointer; }
+.voice-assistant-button span { font-size:23px; line-height:1; }
+.voice-assistant-button small { font-size:9px; font-weight:800; }
+.voice-assistant-button:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+.voice-assistant-button.is-listening { border-color:#ff7777; background:linear-gradient(145deg,#9b3030,#4c1c24); animation:voice-pulse 1.2s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow:0 8px 26px rgba(0,0,0,.38),0 0 0 9px rgba(255,100,100,.13); } }
