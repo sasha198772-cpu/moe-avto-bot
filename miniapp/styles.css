@@ -1761,3 +1761,51 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .reminder-delete-actions [data-reminder-delete-cancel] { border:1px solid rgba(176,194,197,.3); background:linear-gradient(180deg,#35454c,#202e35); color:#d8e0df; }
 .reminder-delete-actions [data-reminder-delete-confirm] { border:1px solid rgba(218,116,94,.7); background:linear-gradient(145deg,#a94e43,#71332f); color:#fff0e8; box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 3px 9px rgba(0,0,0,.25); }
 .reminder-delete-actions button:disabled { opacity:.55; cursor:wait; }
+
+
+/* Antique carved-frame treatment for the reminders list */
+.reminders-list-section {
+  position:relative;
+  isolation:isolate;
+  gap:13px;
+  padding:17px 13px 14px;
+  border:9px solid transparent;
+  border-radius:7px 17px 7px 17px;
+  background:
+    linear-gradient(155deg,rgba(35,29,23,.97),rgba(20,25,27,.98)) padding-box,
+    repeating-linear-gradient(135deg,#4a3020 0 4px,#b18a55 4px 6px,#5c4028 6px 9px,#d0ad73 9px 10px,#3d2b20 10px 14px) border-box;
+  box-shadow:
+    inset 0 0 0 1px rgba(235,204,148,.22),
+    inset 0 0 22px rgba(0,0,0,.48),
+    0 0 0 1px rgba(8,11,12,.9),
+    0 9px 22px rgba(0,0,0,.3);
+}
+.reminders-list-section::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:2px;
+  border:2px ridge rgba(193,151,91,.72);
+  border-radius:3px 12px 3px 12px;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 0 0,rgba(224,190,128,.38) 0 3px,transparent 4px),
+    radial-gradient(ellipse at 100% 0,rgba(224,190,128,.38) 0 3px,transparent 4px),
+    radial-gradient(ellipse at 0 100%,rgba(224,190,128,.38) 0 3px,transparent 4px),
+    radial-gradient(ellipse at 100% 100%,rgba(224,190,128,.38) 0 3px,transparent 4px),
+    repeating-linear-gradient(45deg,transparent 0 8px,rgba(208,171,113,.055) 8px 9px,transparent 9px 16px);
+}
+.reminders-list-section::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:7px;
+  border:1px solid rgba(213,177,119,.28);
+  border-radius:2px 9px 2px 9px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.45);
+  pointer-events:none;
+}
+.reminders-list-section > * {
+  position:relative;
+  z-index:1;
+}
