@@ -8,6 +8,16 @@ function vehicleTitle(vehicle) {
   return [vehicle.brand, vehicle.model].filter(Boolean).join(" ") || "Автомобиль";
 }
 
+function vehiclePeek(vehicle, step, side) {
+  if (!vehicle) return "";
+  const name = escapeHtml(vehicleTitle(vehicle));
+  const year = escapeHtml(vehicle.year || "Автомобиль");
+  return `<button class="vehicle-carousel-peek vehicle-carousel-peek-${side}" type="button" data-vehicle-step="${step}" aria-label="Выбрать автомобиль: ${name}">
+    <span class="vehicle-peek-glow"></span><span class="vehicle-peek-icon" aria-hidden="true">🚙</span>
+    <strong>${name}</strong><small>${year}</small>
+  </button>`;
+}
+
 export function renderGarage(bootstrap = null, connectionError = "") {
   if (connectionError) {
     return `
@@ -37,6 +47,9 @@ export function renderGarage(bootstrap = null, connectionError = "") {
     `;
   }
 
+  const activeIndex = Math.max(0, vehicles.findIndex((vehicle) => String(vehicle.id) === String(active.id)));
+  const previousVehicle = vehicles.length > 1 ? vehicles[(activeIndex - 1 + vehicles.length) % vehicles.length] : null;
+  const nextVehicle = vehicles.length > 1 ? vehicles[(activeIndex + 1) % vehicles.length] : null;
   const title = escapeHtml(vehicleTitle(active));
   const details = [active.year, active.engine, active.engine_volume ? `${active.engine_volume} л` : ""]
     .filter(Boolean).map(escapeHtml).join(" · ");
@@ -60,6 +73,9 @@ export function renderGarage(bootstrap = null, connectionError = "") {
           <button type="button" data-vehicle-step="1" aria-label="Следующий автомобиль">›</button>
         </div>
       ` : ""}
+      <div class="vehicle-carousel-stage" data-vehicle-carousel>
+        ${vehiclePeek(previousVehicle, -1, "left")}
+        ${vehiclePeek(nextVehicle, 1, "right")}
       <article class="vehicle-card vehicle-card-active">
         <div class="vehicle-photo" role="img" aria-label="Фотография выбранного автомобиля">
           <span class="vehicle-photo-glow"></span>
@@ -94,6 +110,7 @@ export function renderGarage(bootstrap = null, connectionError = "") {
           </div>
         </div>
       </article>
+      </div>
       <button class="add-vehicle-card" type="button" data-action="add-vehicle">
         <svg class="add-vehicle-art" viewBox="0 0 120 72" aria-hidden="true"><defs><linearGradient id="addCarMetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#effbff"/><stop offset=".38" stop-color="#8caab7"/><stop offset="1" stop-color="#34505e"/></linearGradient><linearGradient id="addCarGlass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8fe5f1" stop-opacity=".8"/><stop offset="1" stop-color="#193847"/></linearGradient></defs><path d="M10 48 16 42l5-15q2-6 9-8l13-3 11-11q3-3 8-3h17q6 0 10 5l11 14 7 3q5 2 6 8l1 12-6 5h-8a12 12 0 0 0-23 0H43a12 12 0 0 0-23 0h-7Z" fill="#101b23" stroke="url(#addCarMetal)" stroke-width="2.4" stroke-linejoin="round"/><path d="m43 17 12-12q2-2 6-2h17q4 0 7 4l9 12Z" fill="url(#addCarGlass)" stroke="#b9dce5" stroke-width="1.5" stroke-linejoin="round"/><path d="M17 34h88M23 42h79" stroke="#d9f6fa" stroke-width="1.2" opacity=".55"/><path d="M47 18h38" stroke="#f5ffff" stroke-width="1" opacity=".65"/><circle cx="31" cy="49" r="9" fill="#081016" stroke="#c8d8de" stroke-width="2.5"/><circle cx="31" cy="49" r="4.5" fill="#344b56" stroke="#8ce5ef" stroke-width="1.3"/><circle cx="88" cy="49" r="9" fill="#081016" stroke="#c8d8de" stroke-width="2.5"/><circle cx="88" cy="49" r="4.5" fill="#344b56" stroke="#8ce5ef" stroke-width="1.3"/><path d="M104 7h11v11" fill="none" stroke="#ffc66e" stroke-width="2.5" stroke-linecap="round"/><path d="M109.5 8v12M103.5 14h12" stroke="#ffc66e" stroke-width="2.8" stroke-linecap="round"/></svg>
         <span class="add-vehicle-copy"><strong>Добавить автомобиль</strong><small>Новый автомобиль в ваш гараж</small></span>
