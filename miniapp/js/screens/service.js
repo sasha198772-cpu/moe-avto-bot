@@ -71,6 +71,8 @@ export function renderService(dashboard = {}) {
 }
 
 export function initServiceFilters(root) {
+  if (root.dataset.serviceFiltersBound === "true") return;
+  root.dataset.serviceFiltersBound = "true";
   root.addEventListener("click", (event) => {
     const button = event.target.closest("[data-service-filter]");
     if (!button) return;
