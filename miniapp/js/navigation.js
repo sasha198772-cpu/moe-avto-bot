@@ -190,37 +190,78 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   let switchingVehicle = false;
   let touchStart = null;
   let photoRequestVersion = 0;
-  let vehiclePhotoUrl = null;
+  const vehiclePhotoCache = new Map();
+  const vehiclePhotoPending = new Map();
+
+  async function getCachedVehiclePhotoUrl(vehicleId) {
+    const key = String(vehicleId);
+    if (vehiclePhotoCache.has(key)) return vehiclePhotoCache.get(key);
+    if (vehiclePhotoPending.has(key)) return vehiclePhotoPending.get(key);
+    const request = (async () => {
+      const photo = await getVehiclePhoto(vehicleId);
+      const url = photo ? URL.createObjectURL(photo) : null;
+      vehiclePhotoCache.set(key, url);
+      return url;
+    })().finally(() => vehiclePhotoPending.delete(key));
+    vehiclePhotoPending.set(key, request);
+    return request;
+  }
+
+  function applyGaragePhoto(url, vehicleId, requestVersion) {
+    if (requestVersion !== photoRequestVersion) return;
+    const image = screen.querySelector(".vehicle-photo-image");
+    if (!image) return;
+    const status = screen.querySelector(".vehicle-photo-status");
+    const placeholder = screen.querySelector(".vehicle-placeholder");
+    if (!url) {
+      if (status) {
+        status.hidden = false;
+        status.textContent = `Для автомобиля №${vehicleId} фотография не найдена в базе.`;
+      }
+      return;
+    }
+    image.onload = null;
+    image.onerror = () => {
+      if (status) {
+        status.hidden = false;
+        status.textContent = "Не удалось показать фотографию автомобиля.";
+      }
+    };
+    image.src = url;
+    image.hidden = false;
+    if (placeholder) placeholder.hidden = true;
+    if (status) status.hidden = true;
+  }
+
+  async function preloadNeighborVehiclePhotos() {
+    const vehicles = bootstrap?.vehicles ?? [];
+    if (vehicles.length < 2) return;
+    const activeId = String(bootstrap?.activeVehicle?.id ?? vehicles[0]?.id ?? "");
+    const index = vehicles.findIndex((vehicle) => String(vehicle.id) === activeId);
+    if (index < 0) return;
+    const neighbors = [
+      vehicles[(index - 1 + vehicles.length) % vehicles.length],
+      vehicles[(index + 1) % vehicles.length]
+    ];
+    await Promise.all(neighbors.map(async (vehicle) => {
+      try { await getCachedVehiclePhotoUrl(vehicle.id); }
+      catch (error) { console.warn("Vehicle photo preload failed:", error?.message || error); }
+    }));
+  }
 
   async function loadGaragePhoto() {
     const requestVersion = ++photoRequestVersion;
     const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
-    const image = screen.querySelector(".vehicle-photo-image");
-    if (!vehicleId || !image) return;
+    if (!vehicleId) return;
     const status = screen.querySelector(".vehicle-photo-status");
-    if (status) status.textContent = "Загружаем фотографию…";
+    if (status) {
+      status.hidden = false;
+      status.textContent = "Загружаем фотографию…";
+    }
     try {
-      const photo = await getVehiclePhoto(vehicleId);
-      if (requestVersion !== photoRequestVersion) return;
-      if (!photo) {
-        if (status) status.textContent = `Для автомобиля №${vehicleId} фотография не найдена в базе.`;
-        return;
-      }
-      const currentImage = screen.querySelector(".vehicle-photo-image");
-      if (!currentImage) return;
-      if (vehiclePhotoUrl) URL.revokeObjectURL(vehiclePhotoUrl);
-      vehiclePhotoUrl = URL.createObjectURL(photo);
-      currentImage.src = vehiclePhotoUrl;
-      currentImage.hidden = false;
-      const placeholder = screen.querySelector(".vehicle-placeholder");
-      if (placeholder) placeholder.hidden = true;
-      if (status) status.hidden = true;
-      currentImage.onerror = () => {
-        if (status) {
-          status.hidden = false;
-          status.textContent = "Сервер передал файл, но браузер не смог показать изображение.";
-        }
-      };
+      const url = await getCachedVehiclePhotoUrl(vehicleId);
+      applyGaragePhoto(url, vehicleId, requestVersion);
+      void preloadNeighborVehiclePhotos();
     } catch (error) {
       console.warn("Vehicle photo could not be loaded:", error?.message || error);
       if (requestVersion === photoRequestVersion && status) {
