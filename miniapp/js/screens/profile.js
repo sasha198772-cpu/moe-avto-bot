@@ -125,6 +125,11 @@ export function initProfileSettings(root, bootstrap = {}) {
         localStorage.setItem("auto-helper-language", language);
         if (status) status.textContent = "Настройка языка сохранена. Полный перевод экранов подключается отдельно.";
       }).catch((error) => {
+        root.querySelectorAll("[data-language]").forEach((button) => {
+          const selected = button.dataset.language === savedLanguage;
+          button.classList.toggle("active", selected);
+          button.querySelector("b").textContent = selected ? "✓" : "";
+        });
         if (status) status.textContent = error?.message || "Не удалось сохранить язык.";
       });
       return;
@@ -133,7 +138,7 @@ export function initProfileSettings(root, bootstrap = {}) {
     if (event.target.closest("[data-profile-reset]")) {
       localStorage.removeItem("auto-helper-theme");
       localStorage.removeItem("auto-helper-accent");
-      localStorage.removeItem("auto-helper-language");
+      localStorage.setItem("auto-helper-language", "ru");
       const input = root.querySelector("#profile-accent");
       if (input) input.value = themes.graphite.colors[1];
       applyTheme("graphite");
