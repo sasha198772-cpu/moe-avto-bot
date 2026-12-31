@@ -33,7 +33,7 @@ export function renderDocuments(dashboard = {}) {
   return `<section class="documents-screen">
     <div class="documents-heading"><div><p class="eyebrow">ДОКУМЕНТЫ АВТОМОБИЛЯ</p><h2>Мои документы</h2><p class="muted">${escapeHtml(vehicleName)}</p></div><span class="documents-count">${documents.length} <small>док.</small></span></div>
     ${documents.length ? `<div class="documents-list">${cards}</div>` : `<div class="documents-empty"><div class="empty-screen-icon">📋</div><strong>Документы пока не добавлены</strong><p>Добавь страховку, техосмотр, техпаспорт или водительское удостоверение. Мы будем следить за сроками.</p></div>`}
-    <button type="button" class="document-add-button" data-document-action="add">＋ Добавить документ</button>
+    <button type="button" class="document-add-button" data-document-action="add">Добавить документ</button>
     <p class="notice">Напоминания приходят за 14 дней, за 3 дня и в день окончания срока.</p>
   </section>`;
 }
