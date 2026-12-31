@@ -2278,3 +2278,34 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
          drop-shadow(0 5px 3px rgba(0,0,0,.72));
   transform:perspective(140px) rotateX(-5deg);
 }
+
+
+/* Language choices — distinctive readable editorial typography */
+.profile-language > span:nth-child(2) {
+  gap:3px;
+}
+.profile-language strong {
+  color:#e8f2ed;
+  font-family:"Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size:14px;
+  font-weight:800;
+  letter-spacing:.035em;
+  line-height:1.25;
+  text-shadow:0 1px 0 rgba(0,0,0,.55),0 0 8px rgba(124,190,177,.12);
+}
+.profile-language small {
+  color:#9db6b4;
+  font-family:Georgia, "Times New Roman", serif;
+  font-size:11px;
+  font-style:italic;
+  font-weight:500;
+  letter-spacing:.015em;
+  line-height:1.25;
+}
+.profile-language.active strong {
+  color:#f3e7c7;
+  text-shadow:0 1px 0 rgba(0,0,0,.7),0 0 9px rgba(224,190,126,.2);
+}
+.profile-language.active small {
+  color:#c9c5a9;
+}
