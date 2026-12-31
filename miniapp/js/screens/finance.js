@@ -38,12 +38,20 @@ export function renderFinance(dashboard = {}) {
     totals[categoryKey(item.category)] += Number(item.total) || 0;
   }
   const total = Object.values(totals).reduce((sum, amount) => sum + amount, 0);
+  const chartColors = { repair: "#f0b45b", parts: "#58c8e8", suspension: "#9b8cf5", other: "#8b9aa8", fuel: "#68d6a3" };
+  let pieCursor = 0;
+  const pieStops = CATEGORY_DEFINITIONS.map((item) => {
+    const start = pieCursor;
+    pieCursor += total > 0 ? totals[item.key] / total * 100 : 0;
+    return `${chartColors[item.key]} ${start}% ${pieCursor}%`;
+  });
+  const pieGradient = total > 0 ? `conic-gradient(${pieStops.join(",")})` : "conic-gradient(#344653 0% 100%)";
   const categoryMarkup = CATEGORY_DEFINITIONS.map((item) => {
     const amount = totals[item.key];
     const percent = total > 0 ? Math.round(amount / total * 100) : 0;
     return `<div class="finance-category-row">
       <div><strong class="finance-category-name">${item.label}</strong><span>${money(amount)} <small>${percent}%</small></span></div>
-      <div class="finance-category-track"><i style="width:${percent}%"></i></div>
+      <div class="finance-category-track"><i style="--bar-width:${percent}%"></i></div>
     </div>`;
   }).join("");
 
