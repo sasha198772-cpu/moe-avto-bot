@@ -111,9 +111,15 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
     const image = screen.querySelector(".vehicle-photo-image");
     if (!vehicleId || !image) return;
+    const status = screen.querySelector(".vehicle-photo-status");
+    if (status) status.textContent = "Загружаем фотографию…";
     try {
       const photo = await getVehiclePhoto(vehicleId);
-      if (requestVersion !== photoRequestVersion || !photo) return;
+      if (requestVersion !== photoRequestVersion) return;
+      if (!photo) {
+        if (status) status.textContent = `Для автомобиля №${vehicleId} фотография не найдена в базе.`;
+        return;
+      }
       const currentImage = screen.querySelector(".vehicle-photo-image");
       if (!currentImage) return;
       if (vehiclePhotoUrl) URL.revokeObjectURL(vehiclePhotoUrl);
@@ -122,8 +128,18 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       currentImage.hidden = false;
       const placeholder = screen.querySelector(".vehicle-placeholder");
       if (placeholder) placeholder.hidden = true;
+      if (status) status.hidden = true;
+      currentImage.onerror = () => {
+        if (status) {
+          status.hidden = false;
+          status.textContent = "Сервер передал файл, но браузер не смог показать изображение.";
+        }
+      };
     } catch (error) {
       console.warn("Vehicle photo could not be loaded:", error?.message || error);
+      if (requestVersion === photoRequestVersion && status) {
+        status.textContent = error?.message || "Не удалось загрузить фотографию.";
+      }
     }
   }
 
