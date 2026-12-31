@@ -68,6 +68,30 @@ export function createVehicle(vehicle) {
   return apiRequest("/vehicles", { method: "POST", body: vehicle });
 }
 
+export function updateVehicle(vehicleId, vehicle) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}`, { method: "PATCH", body: vehicle });
+}
+
+export async function uploadVehiclePhoto(vehicleId, photoBlob) {
+  const webApp = window.Telegram?.WebApp;
+  const initData = webApp?.initData || "";
+  if (!initData) throw new MiniAppApiError("Telegram не передал данные авторизации.", 401);
+  const form = new FormData();
+  form.append("photo", photoBlob, "vehicle.jpg");
+  const response = await fetch(`${API_BASE}/vehicles/${encodeURIComponent(vehicleId)}/photo`, {
+    method: "POST",
+    headers: { "Authorization": `tma ${initData}` },
+    body: form
+  });
+  let payload;
+  try { payload = await response.json(); }
+  catch { throw new MiniAppApiError("Сервер вернул некорректный ответ.", response.status); }
+  if (!response.ok || payload?.ok !== true) {
+    throw new MiniAppApiError(payload?.error || `Ошибка сервера (${response.status}).`, response.status);
+  }
+  return payload.data;
+}
+
 export function createExpense(vehicleId, expense) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/expenses`, { method: "POST", body: expense });
 }
