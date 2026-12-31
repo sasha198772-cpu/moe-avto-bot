@@ -209,6 +209,16 @@ test("keeps existing oil-change maintenance commands separate from ordinary expe
 
   const paidForOil = parseVoiceCommand("Сегодня потратил 25000 тенге на замену масла", "ru", "2026-12-30");
   assert.equal(paidForOil.intent, "add_maintenance");
+
+  for (const phrase of [
+    "Сегодня поменял масло, интервал 8 тысяч километров",
+    "Сегодня поменял масло, интервал восемь тысяч километров",
+    "Сегодня заменил масло каждые 8 тыс км"
+  ]) {
+    const result = parseVoiceCommand(phrase, "ru", "2026-12-30");
+    assert.equal(result.intent, "add_maintenance", phrase);
+    assert.equal(result.data.interval_km, 8000, phrase);
+  }
 });
 
 test("does not silently treat foreign-currency amounts as tenge", () => {
