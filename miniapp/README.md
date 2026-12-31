@@ -12,11 +12,12 @@ Static Telegram Mini App frontend for «Автомобильный помощн�
 - Service shows up to 20 latest records and all-time maintenance totals.
 - Reminders show upcoming reminders in a calendar.
 - Profile saves the selected language preference to the account and stores appearance settings locally. Full interface translation is still pending.
+- Create forms are connected for expenses, maintenance records, reminders, mileage updates and vehicle registration.
 
 ## Not yet implemented in the frontend
 
-- Create/edit forms for expenses, maintenance, reminders, mileage and vehicles.
-- Expense edit/delete controls.
+- Edit/delete controls for existing expenses and documents.
+- Maintenance/reminder edit and delete operations (not currently exposed by the Worker API).
 - Document management screens and vehicle photo upload.
 - Accurate month/year expense summaries and charts (the API needs period-based aggregation).
 - Complete Russian/Kazakh/English interface localization.
