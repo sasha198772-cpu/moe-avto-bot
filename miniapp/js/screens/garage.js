@@ -82,8 +82,8 @@ export function renderGarage(bootstrap = null, connectionError = "") {
             <div><span>Автомобилей в гараже</span><strong>${vehicles.length}</strong></div>
           </div>
           <div class="vehicle-management-actions">
-            <button class="vehicle-edit-plaque" type="button" data-action="vehicle-edit"><span aria-hidden="true">✎</span><strong>Настроить авто</strong></button>
-            <button class="vehicle-photo-plaque" type="button" data-vehicle-photo-pick><span aria-hidden="true">▧</span><strong>Фото автомобиля</strong></button>
+            <button class="vehicle-edit-plaque" type="button" data-action="vehicle-edit" aria-label="Настроить автомобиль"><span class="offroad-tire" aria-hidden="true"><span></span></span><strong>Настроить автомобиль</strong><span class="plaque-chevron" aria-hidden="true">»</span></button>
+            <button class="vehicle-photo-plaque" type="button" data-vehicle-photo-pick aria-label="Фото автомобиля"><span class="camera-emblem" aria-hidden="true"><i></i></span><strong>Фото автомобиля</strong><span class="plaque-chevron" aria-hidden="true">»</span></button>
             <input class="vehicle-photo-input" type="file" accept="image/*" hidden>
           </div>
           <div class="vehicle-actions">
