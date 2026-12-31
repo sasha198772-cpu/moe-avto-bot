@@ -249,3 +249,30 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .reminder-item > div { display:grid; gap:3px; }
 .reminder-item strong { font-size:12px; }
 .reminder-item small { color:var(--muted); font-size:10px; }
+
+
+/* Action forms */
+.action-modal-backdrop { position:fixed; z-index:20; inset:0; display:grid; align-items:end; justify-items:center; padding:18px 12px max(18px, env(safe-area-inset-bottom)); background:rgba(0,0,0,.72); backdrop-filter:blur(8px); }
+.action-modal { display:grid; gap:16px; width:min(100%,560px); max-height:min(88vh,760px); overflow:auto; padding:20px; border:1px solid var(--line); border-radius:24px; background:#101d27; box-shadow:0 24px 80px rgba(0,0,0,.48); }
+.action-modal-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.action-modal-heading h2 { margin:0; font-size:21px; letter-spacing:-.03em; }
+.action-modal-close { flex:0 0 34px; width:34px; height:34px; border:1px solid var(--line); border-radius:50%; background:var(--panel); color:var(--text); font-size:22px; cursor:pointer; }
+.action-modal-fields { display:grid; gap:12px; }
+.action-modal-fields label { display:grid; gap:6px; color:var(--muted); font-size:11px; font-weight:700; }
+.action-modal-fields input,.action-modal-fields select,.action-modal-fields textarea { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; outline:none; background:#0b151d; color:var(--text); font:inherit; font-size:14px; }
+.action-modal-fields textarea { min-height:70px; resize:vertical; }
+.action-modal-fields input:focus,.action-modal-fields select:focus,.action-modal-fields textarea:focus { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+.form-grid-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.form-hint { margin:0; color:var(--muted); font-size:10px; }
+.form-status { min-height:18px; margin:0; color:var(--muted); font-size:11px; }
+.action-modal-buttons { display:grid; grid-template-columns:1fr 1.3fr; gap:10px; }
+.action-modal-buttons button { min-height:46px; border-radius:13px; font-weight:800; cursor:pointer; }
+.action-modal-cancel { border:1px solid var(--line); background:var(--panel); color:var(--text); }
+.action-modal-submit { border:1px solid var(--accent); background:var(--accent); color:#062027; }
+.action-modal-submit:disabled { opacity:.55; cursor:wait; }
+.action-feedback { padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--accent); font-size:11px; }
+.action-feedback.error { color:#ff9b9b; }
+@media (max-width:420px) {
+  .action-modal { padding:16px; }
+  .form-grid-two { grid-template-columns:1fr; }
+}
