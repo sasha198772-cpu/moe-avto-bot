@@ -63,3 +63,23 @@ export function switchActiveVehicle(vehicleId) {
 export function setLanguage(language) {
   return apiRequest("/me/language", { method: "PATCH", body: { language } });
 }
+
+export function createVehicle(vehicle) {
+  return apiRequest("/vehicles", { method: "POST", body: vehicle });
+}
+
+export function createExpense(vehicleId, expense) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/expenses`, { method: "POST", body: expense });
+}
+
+export function createMaintenance(vehicleId, record) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/maintenance`, { method: "POST", body: record });
+}
+
+export function createReminder(vehicleId, reminder) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/reminders`, { method: "POST", body: reminder });
+}
+
+export function updateMileage(vehicleId, mileage) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/mileage`, { method: "PATCH", body: { mileage } });
+}
