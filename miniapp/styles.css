@@ -563,3 +563,84 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
   .plaque-icon { flex-basis:44px; width:44px; height:44px; }
   .vehicle-edit-plaque strong,.vehicle-photo-plaque strong { font-size:9px; }
 }
+
+
+/* Sculpted expense and service controls */
+.vehicle-actions .action-chip-expense,
+.vehicle-actions .action-chip-service {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:9px;
+  min-width:0;
+  min-height:62px;
+  padding:9px 12px;
+  overflow:hidden;
+  border:1px solid rgba(255,190,91,.78);
+  border-radius:0;
+  clip-path:polygon(0 17%,9% 0,83% 0,100% 25%,100% 83%,91% 100%,17% 100%,0 75%);
+  background:
+    linear-gradient(120deg,rgba(255,174,64,.22),transparent 58%),
+    repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 1px,transparent 1px 6px),
+    linear-gradient(145deg,#35402e,#18251f 78%);
+  color:#fff4df;
+  box-shadow:inset 0 1px rgba(255,255,255,.14),inset 0 -4px 10px rgba(0,0,0,.35),0 4px 12px rgba(0,0,0,.2);
+}
+.vehicle-actions .action-chip-service {
+  border-color:rgba(92,205,239,.8);
+  background:
+    linear-gradient(120deg,rgba(48,178,220,.22),transparent 58%),
+    repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 1px,transparent 1px 6px),
+    linear-gradient(145deg,#293d43,#142329 78%);
+  color:#e4f8ff;
+}
+.vehicle-actions .action-chip-expense::before,
+.vehicle-actions .action-chip-service::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:4px;
+  border:1px solid rgba(255,211,145,.28);
+  clip-path:polygon(0 17%,9% 0,83% 0,100% 25%,100% 83%,91% 100%,17% 100%,0 75%);
+  pointer-events:none;
+}
+.vehicle-actions .action-chip-service::before { border-color:rgba(117,218,247,.3); }
+.action-chip-icon {
+  display:block;
+  flex:0 0 38px;
+  width:38px;
+  height:38px;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));
+}
+.vehicle-actions .action-chip-expense span,
+.vehicle-actions .action-chip-service span {
+  position:relative;
+  z-index:1;
+  font-size:13px;
+  font-weight:800;
+  letter-spacing:.035em;
+  text-transform:uppercase;
+  text-shadow:0 2px 4px #000;
+}
+.vehicle-actions .action-chip-expense i,
+.vehicle-actions .action-chip-service i {
+  position:absolute;
+  right:10px;
+  bottom:5px;
+  color:#ffd17d;
+  font-size:15px;
+  font-style:normal;
+  opacity:.9;
+}
+.vehicle-actions .action-chip-service i { color:#8ee6ff; }
+.vehicle-actions .action-chip-expense:active,
+.vehicle-actions .action-chip-service:active { transform:translateY(1px) scale(.98); filter:brightness(1.18); }
+@media (max-width:360px) {
+  .vehicle-actions .action-chip-expense,
+  .vehicle-actions .action-chip-service { min-height:56px; padding:7px 8px; gap:6px; }
+  .action-chip-icon { flex-basis:32px; width:32px; height:32px; }
+  .vehicle-actions .action-chip-expense span,
+  .vehicle-actions .action-chip-service span { font-size:11px; }
+}
