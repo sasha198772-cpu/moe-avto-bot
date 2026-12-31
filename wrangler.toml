@@ -2,6 +2,9 @@ name = "auto-helper-test-2026-12-23"
 main = "worker.js"
 compatibility_date = "2026-12-21"
 
+[vars]
+MINI_APP_ORIGIN = "https://auto-helper-miniapp-preview.pages.dev"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "auto_helper_db_test_1"
