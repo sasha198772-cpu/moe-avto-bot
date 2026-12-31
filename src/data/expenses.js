@@ -11,7 +11,7 @@ export async function listExpensesForEdit(db, telegramId, vehicleId) {
 
 export async function listExpenseHistory(db, telegramId, vehicleId) {
   const result = await db.prepare(
-    "SELECT category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
+    "SELECT id, category, expense_date, amount, notes FROM expenses WHERE telegram_id = ? AND vehicle_id = ? ORDER BY id DESC LIMIT 20"
   ).bind(telegramId, vehicleId).all();
   return result.results || [];
 }
