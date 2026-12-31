@@ -69,14 +69,17 @@ export function renderProfile(bootstrap = {}) {
 export function initProfileSettings(root, bootstrap = {}) {
   const savedTheme = localStorage.getItem("auto-helper-theme") || "graphite";
   const savedAccent = localStorage.getItem("auto-helper-accent");
-  const savedLanguage = ["kk", "ru", "en"].includes(bootstrap?.user?.language) ? bootstrap.user.language : (localStorage.getItem("auto-helper-language") || "ru");
+  const savedLanguage = ["kk", "ru", "en"].includes(bootstrap?.user?.language)
+    ? bootstrap.user.language
+    : (localStorage.getItem("auto-helper-language") || "ru");
 
   function applyTheme(themeName, accent = null) {
     const theme = themes[themeName] || themes.graphite;
+    const selectedAccent = accent || theme.colors[1];
     document.documentElement.dataset.theme = themeName;
     document.documentElement.style.setProperty("--bg", theme.colors[0]);
-    document.documentElement.style.setProperty("--accent", accent || theme.colors[1]);
-    document.documentElement.style.setProperty("--accent-soft", `color-mix(in srgb, ${accent || theme.colors[1]} 14%, transparent)`);
+    document.documentElement.style.setProperty("--accent", selectedAccent);
+    document.documentElement.style.setProperty("--accent-soft", `color-mix(in srgb, ${selectedAccent} 14%, transparent)`);
     root.querySelectorAll("[data-theme-choice]").forEach((button) => {
       button.classList.toggle("active", button.dataset.themeChoice === themeName);
     });
@@ -85,11 +88,14 @@ export function initProfileSettings(root, bootstrap = {}) {
   applyTheme(savedTheme, savedAccent);
   const colorInput = root.querySelector("#profile-accent");
   if (savedAccent && colorInput) colorInput.value = savedAccent;
-
   root.querySelectorAll("[data-language]").forEach((button) => {
-    button.classList.toggle("active", button.dataset.language === savedLanguage);
-    button.querySelector("b").textContent = button.dataset.language === savedLanguage ? "✓" : "";
+    const selected = button.dataset.language === savedLanguage;
+    button.classList.toggle("active", selected);
+    button.querySelector("b").textContent = selected ? "✓" : "";
   });
+
+  if (root.dataset.profileSettingsBound === "true") return;
+  root.dataset.profileSettingsBound = "true";
 
   root.addEventListener("click", (event) => {
     const themeButton = event.target.closest("[data-theme-choice]");
@@ -97,7 +103,8 @@ export function initProfileSettings(root, bootstrap = {}) {
       const themeName = themeButton.dataset.themeChoice;
       localStorage.setItem("auto-helper-theme", themeName);
       localStorage.removeItem("auto-helper-accent");
-      if (colorInput) colorInput.value = themes[themeName].colors[1];
+      const input = root.querySelector("#profile-accent");
+      if (input) input.value = themes[themeName].colors[1];
       applyTheme(themeName);
       return;
     }
@@ -107,16 +114,16 @@ export function initProfileSettings(root, bootstrap = {}) {
       const language = languageButton.dataset.language;
       const status = root.querySelector("[data-language-status]");
       if (status) status.textContent = "Сохраняем язык…";
-      setLanguage(language).then(() => {
-        localStorage.setItem("auto-helper-language", language);
-        if (status) status.textContent = "Языковая настройка сохранена. Полный перевод экранов подключается отдельно.";
-      }).catch((error) => {
-        if (status) status.textContent = error?.message || "Не удалось сохранить язык.";
-      });
       root.querySelectorAll("[data-language]").forEach((button) => {
         const selected = button.dataset.language === language;
         button.classList.toggle("active", selected);
         button.querySelector("b").textContent = selected ? "✓" : "";
+      });
+      setLanguage(language).then(() => {
+        localStorage.setItem("auto-helper-language", language);
+        if (status) status.textContent = "Настройка языка сохранена. Полный перевод экранов подключается отдельно.";
+      }).catch((error) => {
+        if (status) status.textContent = error?.message || "Не удалось сохранить язык.";
       });
       return;
     }
@@ -125,19 +132,21 @@ export function initProfileSettings(root, bootstrap = {}) {
       localStorage.removeItem("auto-helper-theme");
       localStorage.removeItem("auto-helper-accent");
       localStorage.removeItem("auto-helper-language");
-      setLanguage("ru").catch(() => {});
-      if (colorInput) colorInput.value = themes.graphite.colors[1];
+      const input = root.querySelector("#profile-accent");
+      if (input) input.value = themes.graphite.colors[1];
       applyTheme("graphite");
       root.querySelectorAll("[data-language]").forEach((button) => {
         const selected = button.dataset.language === "ru";
         button.classList.toggle("active", selected);
         button.querySelector("b").textContent = selected ? "✓" : "";
       });
+      setLanguage("ru").catch(() => {});
     }
   });
 
-  colorInput?.addEventListener("input", () => {
-    const accent = colorInput.value;
+  root.addEventListener("input", (event) => {
+    if (event.target.id !== "profile-accent") return;
+    const accent = event.target.value;
     localStorage.setItem("auto-helper-accent", accent);
     applyTheme(document.documentElement.dataset.theme || "graphite", accent);
   });
