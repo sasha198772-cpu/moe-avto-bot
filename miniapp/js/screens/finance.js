@@ -90,6 +90,9 @@ export function renderFinance(dashboard = {}) {
           <h2 class="finance-categories-title">Расходы по категориям</h2>
           <span class="muted">Доля от общей суммы</span>
         </div>
+        <div class="finance-pie-wrap">
+          <div class="finance-pie" role="img" aria-label="Распределение расходов по пяти категориям" style="--pie-gradient:${pieGradient}"><div class="finance-pie-hole"><strong>${total > 0 ? "100%" : "0%"}</strong><small>расходов</small></div></div>
+        </div>
         ${categoryMarkup}
       </section>
 
