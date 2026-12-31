@@ -1,6 +1,6 @@
 import { renderGarage } from "./screens/garage.js";
 import {
-  getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle,
+  getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, getVehiclePhoto,
   createExpense, createMaintenance, createReminder, updateMileage
 } from "./api.js";
 import { renderFinance } from "./screens/finance.js";
@@ -103,6 +103,29 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   let activeTab = "garage";
   let switchingVehicle = false;
   let touchStart = null;
+  let photoRequestVersion = 0;
+  let vehiclePhotoUrl = null;
+
+  async function loadGaragePhoto() {
+    const requestVersion = ++photoRequestVersion;
+    const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+    const image = screen.querySelector(".vehicle-photo-image");
+    if (!vehicleId || !image) return;
+    try {
+      const photo = await getVehiclePhoto(vehicleId);
+      if (requestVersion !== photoRequestVersion || !photo) return;
+      const currentImage = screen.querySelector(".vehicle-photo-image");
+      if (!currentImage) return;
+      if (vehiclePhotoUrl) URL.revokeObjectURL(vehiclePhotoUrl);
+      vehiclePhotoUrl = URL.createObjectURL(photo);
+      currentImage.src = vehiclePhotoUrl;
+      currentImage.hidden = false;
+      const placeholder = screen.querySelector(".vehicle-placeholder");
+      if (placeholder) placeholder.hidden = true;
+    } catch (error) {
+      console.warn("Vehicle photo could not be loaded:", error?.message || error);
+    }
+  }
 
   function showTab(tab) {
     activeTab = tab;
@@ -110,6 +133,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
 
     if (tab === "garage") {
       screen.innerHTML = renderGarage(bootstrap, connectionError);
+      if (!connectionError) void loadGaragePhoto();
     } else if (["finance", "service", "reminders"].includes(tab)) {
       if (dashboardError) {
         screen.innerHTML = `<section class="empty-screen" role="status"><div class="empty-screen-icon">↗</div><h2>Не удалось загрузить данные</h2><p class="muted">${escapeHtml(dashboardError)}</p><button class="action-chip" type="button" data-retry-dashboard>Повторить</button></section>`;
