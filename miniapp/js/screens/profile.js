@@ -1,4 +1,5 @@
 import { setLanguage } from "../api.js";
+import { setAppLanguage } from "../i18n.js";
 
 const themes = {
   graphite: { label: "Графит", colors: ["#0b1219", "#55d9e8"] },
@@ -25,7 +26,7 @@ export function renderProfile(bootstrap = {}) {
   return `
     <section class="profile-screen">
       <section class="profile-identity">
-        <div class="profile-avatar">А</div>
+        <div class="profile-avatar">${(window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || "Пользователь").trim().charAt(0).toLocaleUpperCase()}</div>
         <div>
           <p class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
           <h2>Ваш профиль</h2>
@@ -123,6 +124,7 @@ export function initProfileSettings(root, bootstrap = {}) {
       });
       setLanguage(language).then(() => {
         localStorage.setItem("auto-helper-language", language);
+        setAppLanguage(language);
         if (status) status.textContent = "Настройка языка сохранена. Полный перевод экранов подключается отдельно.";
       }).catch((error) => {
         root.querySelectorAll("[data-language]").forEach((button) => {
@@ -139,6 +141,7 @@ export function initProfileSettings(root, bootstrap = {}) {
       localStorage.removeItem("auto-helper-theme");
       localStorage.removeItem("auto-helper-accent");
       localStorage.setItem("auto-helper-language", "ru");
+      setAppLanguage("ru");
       const input = root.querySelector("#profile-accent");
       if (input) input.value = themes.graphite.colors[1];
       applyTheme("graphite");
