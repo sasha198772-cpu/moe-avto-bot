@@ -142,7 +142,17 @@ export async function deleteMiniAppExpense(db, ownerId, vehicleId, expenseId) {
 export async function createMiniAppMaintenance(db, ownerId, vehicleId, record) {
   const id = assertId(vehicleId, "Vehicle ID");
   await requireOwnedVehicle(db, ownerId, id);
-  return createMaintenanceRecordForUser(db, ownerId, id, { ...record, cost: Number(record?.cost), notes: record?.notes ?? "" }, null);
+  const saved = await createMaintenanceRecordForUser(db, ownerId, id, { ...record, cost: Number(record?.cost), notes: record?.notes ?? "" }, null);
+  const intervalKm = Number(record?.interval_km);
+  if (Number.isSafeInteger(intervalKm) && intervalKm >= 1000 && intervalKm <= 50000) {
+    const mileage = await getVehicleMileageDetailsForUser(db, id, ownerId);
+    const lastOilChangeMileage = Number(record?.mileage);
+    if (mileage && Number.isSafeInteger(lastOilChangeMileage) && lastOilChangeMileage >= 0) {
+      await setLastOilChangeMileageForUser(db, lastOilChangeMileage, id, ownerId, mileage.mileage);
+      await setOilChangeIntervalForUser(db, intervalKm, id, ownerId);
+    }
+  }
+  return saved;
 }
 
 export async function createMiniAppReminder(db, ownerId, vehicleId, title, reminderDate) {
