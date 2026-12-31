@@ -648,22 +648,56 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       }
       return;
     }
+    const deleteConfirm = event.target.closest("[data-expense-delete-confirm]");
+    if (deleteConfirm) {
+      const expenseId = Number(deleteConfirm.dataset.expenseId);
+      const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+      deleteConfirm.disabled = true;
+      try {
+        await deleteExpense(vehicleId, expenseId);
+        screen.querySelector("[data-expense-delete-modal]")?.remove();
+        await refreshData();
+        showTab("finance");
+        showFeedback("Расход удалён.");
+      } catch (error) {
+        deleteConfirm.disabled = false;
+        showFeedback(error?.message || "Не удалось удалить расход.", true);
+      }
+      return;
+    }
+    if (event.target.closest("[data-expense-delete-cancel]") || event.target.matches("[data-expense-delete-modal]")) {
+      screen.querySelector("[data-expense-delete-modal]")?.remove();
+      return;
+    }
     const expenseAction = event.target.closest("[data-expense-action]");
     if (expenseAction) {
       const expenseId = Number(expenseAction.dataset.expenseId);
-      const current = (dashboard?.expenses || []).find((item) => Number(item.id) === expenseId);
-      if (!current) return;
+      if (!Number.isSafeInteger(expenseId) || expenseId <= 0) {
+        showFeedback("Не удалось определить запись расхода. Обнови экран и попробуй снова.", true);
+        return;
+      }
       if (expenseAction.dataset.expenseAction === "edit") {
+        const current = {
+          id: expenseId,
+          category: expenseAction.dataset.expenseCategory || "Другое",
+          expense_date: expenseAction.dataset.expenseDate || "",
+          amount: Number(expenseAction.dataset.expenseAmount) || 0,
+          notes: expenseAction.dataset.expenseNotes || ""
+        };
         openActionForm("expense-edit", current);
-      } else if (expenseAction.dataset.expenseAction === "delete" && window.confirm("Удалить эту запись о расходе?")) {
-        try {
-          await deleteExpense(bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id, expenseId);
-          await refreshData();
-          showTab("finance");
-          showFeedback("Расход удалён.");
-        } catch (error) {
-          showFeedback(error?.message || "Не удалось удалить расход.", true);
-        }
+      } else if (expenseAction.dataset.expenseAction === "delete") {
+        screen.querySelector("[data-expense-delete-modal]")?.remove();
+        screen.insertAdjacentHTML("beforeend", `
+          <div class="action-modal-backdrop" data-expense-delete-modal>
+            <section class="action-modal" role="dialog" aria-modal="true" aria-labelledby="expense-delete-title">
+              <div class="action-modal-heading"><div><p class="eyebrow">ПОДТВЕРЖДЕНИЕ</p><h2 id="expense-delete-title">Удалить расход?</h2></div></div>
+              <p class="form-hint">Эта запись будет удалена из истории расходов. Отменить действие будет нельзя.</p>
+              <div class="action-modal-buttons">
+                <button type="button" class="action-modal-cancel" data-expense-delete-cancel>Отмена</button>
+                <button type="button" class="action-modal-submit" data-expense-delete-confirm data-expense-id="${expenseId}">Удалить</button>
+              </div>
+            </section>
+          </div>`);
       }
       return;
     }
