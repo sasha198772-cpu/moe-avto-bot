@@ -1,5 +1,5 @@
 import { handleMiniAppApi } from "./src/http/miniapp-api.js";
-import { getVoiceAssistantTranscript } from "./src/telegram/command-routing.js";
+import { getVoiceAssistantTranscript, normalizeTelegramSlashCommand } from "./src/telegram/command-routing.js";
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { getSkipKeyboard, isOptionalFieldSkip } from "./src/telegram/optional-field.js";
@@ -221,7 +221,7 @@ var worker_default = {
         admin_support: "🛠 Обращения",
         voice_input: "🎤 Голосовой помощник"
       };
-      let text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
+      let text = normalizeTelegramSlashCommand(canonicalByAction[actionByLabel.get(rawText)] || rawText);
       const answerAliases = /* @__PURE__ */ new Map([
         ["\u0438\u04D9", "\u0434\u0430"],
         ["\u0438\u044F", "\u0434\u0430"],
