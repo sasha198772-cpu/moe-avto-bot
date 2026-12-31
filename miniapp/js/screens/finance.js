@@ -73,7 +73,7 @@ export function renderFinance(dashboard = {}) {
 
       <article class="finance-total-card">
         <p class="finance-label finance-label-neon">ОБЩАЯ СУММА РАСХОДОВ</p>
-        <strong class="finance-total">${money(total)}</strong>
+        <strong class="finance-total finance-total-display">${money(total)}</strong>
         <span class="finance-empty-note finance-note-tech">Сумма по всем пяти категориям за всё время</span>
       </article>
 
