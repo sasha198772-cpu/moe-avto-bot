@@ -87,24 +87,24 @@ export function renderReminders(dashboard = {}) {
 }
 
 export function initReminderCalendar(root, dashboard = {}) {
-  root._reminderCalendarData = Array.isArray(dashboard.reminders) ? dashboard.reminders : [];
+  const screenState = root.querySelector(".reminders-screen");
+  if (!screenState) return;
+  root._reminderCalendarState = {
+    year: Number(screenState.dataset.calendarYear),
+    month: Number(screenState.dataset.calendarMonth),
+    selectedDay: Number(screenState.dataset.selectedDay),
+    reminders: Array.isArray(dashboard.reminders) ? dashboard.reminders : []
+  };
   if (root.dataset.reminderCalendarBound === "true") return;
   root.dataset.reminderCalendarBound = "true";
-  const state = root.querySelector(".reminders-screen");
-  if (!state) return;
-  let year = Number(state.dataset.calendarYear);
-  let month = Number(state.dataset.calendarMonth);
-  let selectedDay = Number(state.dataset.selectedDay);
-  function getReminders() {
-    return Array.isArray(root._reminderCalendarData) ? root._reminderCalendarData : [];
-  }
 
   function render() {
-    const reminders = getReminders();
-    root.querySelector("[data-calendar-title]").textContent = `${monthNames[month]} ${year}`;
-    root.querySelector("[data-calendar-content]").innerHTML = calendarMarkup(year, month, selectedDay, reminders);
-    root.querySelector("[data-reminder-date]").textContent = `${selectedDay} ${monthNames[month]}`;
-    const date = isoDate(year, month, selectedDay);
+    const state = root._reminderCalendarState;
+    const reminders = state.reminders;
+    root.querySelector("[data-calendar-title]").textContent = `${monthNames[state.month]} ${state.year}`;
+    root.querySelector("[data-calendar-content]").innerHTML = calendarMarkup(state.year, state.month, state.selectedDay, reminders);
+    root.querySelector("[data-reminder-date]").textContent = `${state.selectedDay} ${monthNames[state.month]}`;
+    const date = isoDate(state.year, state.month, state.selectedDay);
     const matches = reminders.filter((item) => item.reminder_date === date);
     root.querySelector("[data-reminder-list]").innerHTML = matches.length
       ? matches.map((item) => `<article class="reminder-item"><span class="reminder-item-icon">◷</span><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.reminder_date)}</small></div></article>`).join("")
@@ -112,19 +112,20 @@ export function initReminderCalendar(root, dashboard = {}) {
   }
 
   root.addEventListener("click", (event) => {
+    const state = root._reminderCalendarState;
     const shift = event.target.closest("[data-calendar-shift]");
     if (shift) {
-      month += Number(shift.dataset.calendarShift);
-      if (month < 0) { month = 11; year--; }
-      if (month > 11) { month = 0; year++; }
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      selectedDay = Math.min(selectedDay, daysInMonth);
+      state.month += Number(shift.dataset.calendarShift);
+      if (state.month < 0) { state.month = 11; state.year--; }
+      if (state.month > 11) { state.month = 0; state.year++; }
+      const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
+      state.selectedDay = Math.min(state.selectedDay, daysInMonth);
       render();
       return;
     }
     const day = event.target.closest("[data-calendar-day]");
     if (day) {
-      selectedDay = Number(day.dataset.calendarDay);
+      state.selectedDay = Number(day.dataset.calendarDay);
       render();
     }
   });
