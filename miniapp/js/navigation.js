@@ -1,7 +1,7 @@
 import { renderGarage } from "./screens/garage.js";
 import {
   getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, getVehiclePhoto,
-  createExpense, createMaintenance, createReminder, updateMileage
+  createExpense, createMaintenance, createReminder, updateMileage, submitVoiceCommand
 } from "./api.js";
 import { renderFinance } from "./screens/finance.js";
 import { renderService, initServiceFilters } from "./screens/service.js";
@@ -229,92 +229,188 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   }
 
   const voiceButton = document.querySelector("#voice-assistant-button");
-  let voiceRecognition = null;
-  let voiceListening = false;
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let voiceStartedAt = 0;
+  let voiceStopTimer = null;
+  let voiceProcessing = false;
 
-  function routeVoiceTranscript(transcript) {
-    const normalized = transcript.toLocaleLowerCase("ru-RU");
-    let action = "expense";
-    if (/напомн|напоминан|напомни/.test(normalized)) action = "reminder";
-    else if (/замен|ремонт|обслуж|сервис|поменял|почин/.test(normalized)) action = "service";
-    else if (/пробег|одометр|километр/.test(normalized)) action = "mileage";
+  function setVoiceButton(label, symbol = "🎙", disabled = false) {
+    if (!voiceButton) return;
+    voiceButton.disabled = disabled;
+    voiceButton.innerHTML = `<span aria-hidden="true">${symbol}</span><small>${label}</small>`;
+    voiceButton.setAttribute("aria-pressed", String(Boolean(voiceRecorder && voiceRecorder.state === "recording")));
+    voiceButton.classList.toggle("is-listening", Boolean(voiceRecorder && voiceRecorder.state === "recording"));
+  }
 
-    openActionForm(action);
-    const form = screen.querySelector("[data-action-form]");
-    if (!form) return;
-    const amountMatch = transcript.match(/(\d[\d\s.,]*)(\s*(?:тысяч(?:а|и)?|тыс\.?|тенге|тг|₸))?/i);
-    let amount = "";
-    if (amountMatch) {
-      amount = Number(amountMatch[1].replace(/[\s.,]/g, ""));
-      if (/тысяч|тыс/i.test(amountMatch[2] || "")) amount *= 1000;
-      if (!Number.isFinite(amount)) amount = "";
+  function setVoiceFormField(form, name, value) {
+    if (value === undefined || value === null || value === "") return;
+    const field = form?.elements?.namedItem(name);
+    if (field) field.value = String(value);
+  }
+
+  function voiceDateToInput(value) {
+    const raw = String(value || "");
+    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;
+    const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(raw);
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : "";
+  }
+
+  async function showOilChangeStatus(transcript) {
+    await loadDashboard();
+    const mileage = Number(dashboard?.mileage?.mileage ?? bootstrap?.activeVehicle?.mileage ?? bootstrap?.vehicles?.[0]?.mileage);
+    const lastChange = Number(dashboard?.oil?.oil_change_mileage);
+    const interval = Number(dashboard?.oil?.oil_change_interval_km);
+    if (!Number.isFinite(mileage) || !Number.isFinite(lastChange) || !Number.isFinite(interval) || interval <= 0) {
+      showFeedback(`Распознано: «${transcript}». Для расчёта следующей замены масла не хватает данных о пробеге последней замены или интервале.`, true);
+      return;
     }
-    const set = (name, value) => {
-      const field = form.elements.namedItem(name);
-      if (field && value !== "") field.value = String(value);
-    };
-    if (action === "expense") {
-      set("category", transcript);
-      set("amount", amount);
-    } else if (action === "service") {
-      set("service_name", transcript);
-      set("cost", amount);
-    } else if (action === "reminder") {
-      set("title", transcript.replace(/напомни(?:ть)?\s*/i, "").trim());
-    } else if (action === "mileage") {
-      set("mileage", amount);
+    const nextChange = lastChange + interval;
+    const remaining = nextChange - mileage;
+    const result = remaining > 0
+      ? `До следующей замены масла примерно ${remaining.toLocaleString("ru-RU")} км. Плановый пробег: ${nextChange.toLocaleString("ru-RU")} км.`
+      : `Замена масла уже по пробегу: превышение интервала на ${Math.abs(remaining).toLocaleString("ru-RU")} км. Плановый пробег был ${nextChange.toLocaleString("ru-RU")} км.`;
+    showTab("service");
+    showFeedback(result);
+  }
+
+  async function routeVoiceCommand(result) {
+    const transcript = String(result?.transcript || "").trim();
+    const command = result?.command;
+    if (!transcript || !command) {
+      showFeedback("Не удалось получить распознанную команду. Попробуй ещё раз.", true);
+      return;
     }
-    const firstField = form.querySelector('input:not([type="date"]), textarea');
-    firstField?.focus();
-    showFeedback("Голос распознан. Проверь данные и нажми «Сохранить».");
+    const data = command.data || {};
+    const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
+    if (command.status === "unrecognized" || command.status === "unsupported_voice" || command.status === "requires_manual_flow") {
+      showFeedback(`Распознано: «${transcript}». Не удалось определить действие. Попробуй сформулировать команду иначе.`, true);
+      return;
+    }
+    if (command.status === "needs_clarification") {
+      const missing = Array.isArray(command.missing) && command.missing.length ? ` Нужно уточнить: ${command.missing.join(", ")}.` : "";
+      showFeedback(`Распознано: «${transcript}».${missing} Ничего не сохранено.`, true);
+      return;
+    }
+
+    if (command.intent === "oil_change_status") {
+      await showOilChangeStatus(transcript);
+      return;
+    }
+
+    if (command.intent === "increment_mileage") {
+      const distance = Number(data.distance_km);
+      const currentMileage = Number(vehicle?.mileage);
+      if (!Number.isSafeInteger(distance) || distance <= 0 || !Number.isSafeInteger(currentMileage) || currentMileage < 0) {
+        showFeedback(`Распознано: «${transcript}». Не хватает данных, чтобы рассчитать новый пробег. Ничего не сохранено.`, true);
+        return;
+      }
+      openActionForm("mileage");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "mileage", currentMileage + distance);
+      showFeedback(`Распознано: «${transcript}». Прибавляем ${distance.toLocaleString("ru-RU")} км к текущему пробегу. Проверь новый показатель и нажми «Сохранить».`);
+      return;
+    }
+
+    if (command.intent === "update_mileage") {
+      openActionForm("mileage");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "mileage", data.mileage);
+      showFeedback(`Распознано: «${transcript}». Проверь показание одометра и нажми «Сохранить».`);
+      return;
+    }
+
+    if (command.intent === "add_expense") {
+      openActionForm("expense");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "amount", data.amount);
+      setVoiceFormField(form, "date", voiceDateToInput(data.expense_date));
+      setVoiceFormField(form, "category", data.category || "");
+      showFeedback(`Распознано: «${transcript}». Проверь категорию и сумму. Запись появится только после нажатия «Сохранить».`);
+      return;
+    }
+
+    if (command.intent === "add_maintenance") {
+      openActionForm("service");
+      const form = screen.querySelector("[data-action-form]");
+      setVoiceFormField(form, "service_name", data.service_name || transcript);
+      setVoiceFormField(form, "date", voiceDateToInput(data.service_date));
+      setVoiceFormField(form, "cost", data.cost);
+      setVoiceFormField(form, "mileage", vehicle?.mileage);
+      showFeedback(`Распознано: «${transcript}». Проверь запись обслуживания и нажми «Сохранить».`);
+      return;
+    }
+
+    showFeedback(`Распознано: «${transcript}». Команда «${command.intent}» пока не подключена к действиям Mini App. Ничего не сохранено.`, true);
+  }
+
+  async function finishVoiceRecording() {
+    if (!voiceRecorder || voiceRecorder.state === "inactive") return;
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    voiceRecorder.stop();
   }
 
   if (voiceButton) {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      voiceButton.addEventListener("click", () => {
-        showFeedback("Голосовой ввод не поддерживается этим браузером. Открой Mini App в Telegram на Android или в поддерживаемом браузере.", true);
-      });
-    } else {
-      voiceRecognition = new SpeechRecognition();
-      voiceRecognition.lang = "ru-RU";
-      voiceRecognition.continuous = false;
-      voiceRecognition.interimResults = false;
-      voiceRecognition.maxAlternatives = 1;
-      voiceRecognition.onstart = () => {
-        voiceListening = true;
-        voiceButton.classList.add("is-listening");
-        voiceButton.setAttribute("aria-pressed", "true");
-        voiceButton.innerHTML = '<span aria-hidden="true">■</span><small>Слушаю…</small>';
-      };
-      voiceRecognition.onend = () => {
-        voiceListening = false;
-        voiceButton.classList.remove("is-listening");
-        voiceButton.setAttribute("aria-pressed", "false");
-        voiceButton.innerHTML = '<span aria-hidden="true">🎙</span><small>Голос</small>';
-      };
-      voiceRecognition.onerror = (event) => {
-        showFeedback(event.error === "not-allowed"
+    voiceButton.addEventListener("click", async () => {
+      if (voiceProcessing) return;
+      if (voiceRecorder?.state === "recording") {
+        await finishVoiceRecording();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        showFeedback("Запись аудио не поддерживается этим браузером. Открой Mini App в Telegram на поддерживаемом устройстве.", true);
+        return;
+      }
+      try {
+        voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+        const mimeType = mimeCandidates.find((type) => MediaRecorder.isTypeSupported?.(type));
+        voiceRecorder = mimeType ? new MediaRecorder(voiceStream, { mimeType }) : new MediaRecorder(voiceStream);
+        voiceChunks = [];
+        voiceStartedAt = Date.now();
+        voiceRecorder.ondataavailable = (event) => {
+          if (event.data?.size) voiceChunks.push(event.data);
+        };
+        voiceRecorder.onerror = () => {
+          showFeedback("Не удалось записать голос. Попробуй ещё раз.", true);
+        };
+        voiceRecorder.onstop = async () => {
+          const elapsedSeconds = Math.max(1, Math.min(12, Math.ceil((Date.now() - voiceStartedAt) / 1000)));
+          const blob = new Blob(voiceChunks, { type: voiceRecorder?.mimeType || "audio/webm" });
+          voiceStream?.getTracks().forEach((track) => track.stop());
+          voiceStream = null;
+          voiceRecorder = null;
+          voiceChunks = [];
+          voiceProcessing = true;
+          setVoiceButton("Распознаю…", "◌", true);
+          try {
+            if (!blob.size) throw new Error("Аудиозапись пустая. Попробуй ещё раз.");
+            const result = await submitVoiceCommand(blob, elapsedSeconds);
+            await routeVoiceCommand(result);
+          } catch (error) {
+            showFeedback(error?.message || "Не удалось распознать голосовую команду.", true);
+          } finally {
+            voiceProcessing = false;
+            setVoiceButton("Голос");
+          }
+        };
+        voiceRecorder.start();
+        setVoiceButton("Говори…", "■");
+        voiceStopTimer = setTimeout(() => {
+          if (voiceRecorder?.state === "recording") void finishVoiceRecording();
+        }, 12000);
+      } catch (error) {
+        voiceStream?.getTracks().forEach((track) => track.stop());
+        voiceStream = null;
+        voiceRecorder = null;
+        setVoiceButton("Голос");
+        showFeedback(error?.name === "NotAllowedError"
           ? "Нет доступа к микрофону. Разреши использование микрофона для Telegram."
-          : "Не удалось распознать речь. Попробуй ещё раз.", true);
-      };
-      voiceRecognition.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript?.trim();
-        if (transcript) routeVoiceTranscript(transcript);
-        else showFeedback("Не удалось разобрать речь. Попробуй ещё раз.", true);
-      };
-      voiceButton.addEventListener("click", () => {
-        if (voiceListening) {
-          voiceRecognition.stop();
-          return;
-        }
-        try {
-          voiceRecognition.start();
-        } catch {
-          showFeedback("Микрофон уже запускается. Подожди немного и попробуй снова.", true);
-        }
-      });
-    }
+          : error?.message || "Не удалось включить микрофон.", true);
+      }
+    });
   }
 
   navItems.forEach((item) => {
