@@ -717,6 +717,20 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   }, true);
 
   screen.addEventListener("click", async (event) => {
+    const reminderDeleteConfirm = event.target.closest("[data-reminder-delete-confirm]");
+    const reminderDeleteCancel = event.target.closest("[data-reminder-delete-cancel]");
+    const reminderDeleteBackdrop = event.target.matches("[data-reminder-delete-modal]");
+    if (reminderDeleteCancel || reminderDeleteBackdrop) { screen.querySelector("[data-reminder-delete-modal]")?.remove(); return; }
+    if (reminderDeleteConfirm) {
+      const reminderId = Number(reminderDeleteConfirm.dataset.reminderId);
+      const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+      if (!Number.isSafeInteger(reminderId) || reminderId <= 0 || !vehicleId) { showFeedback("Не удалось определить напоминание или автомобиль.", true); return; }
+      reminderDeleteConfirm.disabled = true;
+      reminderDeleteConfirm.textContent = "Удаляем…";
+      try { await deleteReminder(vehicleId, reminderId); screen.querySelector("[data-reminder-delete-modal]")?.remove(); await refreshData(); showTab("reminders"); showFeedback("Напоминание удалено."); }
+      catch (error) { reminderDeleteConfirm.disabled = false; reminderDeleteConfirm.textContent = "Удалить"; showFeedback(error?.message || "Не удалось удалить напоминание.", true); }
+      return;
+    }
     if (event.target.closest("[data-close-document-history]") || event.target.matches("[data-document-history-modal]")) {
       screen.querySelector("[data-document-history-modal]")?.remove();
       return;
@@ -815,15 +829,19 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       }
       if (reminderAction.dataset.reminderAction === "edit") {
         openActionForm("reminder-edit", current);
-      } else if (reminderAction.dataset.reminderAction === "delete" && window.confirm(`Удалить напоминание «${current.title}»?`)) {
-        try {
-          await deleteReminder(vehicleId, reminderId);
-          await refreshData();
-          showTab("reminders");
-          showFeedback("Напоминание удалено.");
-        } catch (error) {
-          showFeedback(error?.message || "Не удалось удалить напоминание.", true);
-        }
+      } else if (reminderAction.dataset.reminderAction === "delete") {
+        screen.querySelector("[data-reminder-delete-modal]")?.remove();
+        screen.insertAdjacentHTML("beforeend", `
+          <div class="reminder-delete-backdrop" data-reminder-delete-modal>
+            <section class="reminder-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="reminder-delete-title" aria-describedby="reminder-delete-description">
+              <div class="reminder-delete-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5 54 14v16c0 14-9 23-22 29C19 53 10 44 10 30V14L32 5Z" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="32" cy="29" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32 21v9l6 4M23 8l-4 8m22-8 4 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M27 45h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <p class="reminder-delete-kicker">АРХИВ СОБЫТИЙ · ПОДТВЕРЖДЕНИЕ</p>
+              <h2 id="reminder-delete-title">Снять с календаря?</h2>
+              <p class="reminder-delete-name">${escapeHtml(current.title)}</p>
+              <p class="reminder-delete-description" id="reminder-delete-description">Это напоминание будет удалено. Вернуть его после удаления не получится.</p>
+              <div class="reminder-delete-actions"><button type="button" data-reminder-delete-cancel>Оставить</button><button type="button" data-reminder-delete-confirm data-reminder-id="${reminderId}">Удалить</button></div>
+            </section>
+          </div>`);
       }
       return;
     }
