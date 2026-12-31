@@ -72,6 +72,14 @@ export function createExpense(vehicleId, expense) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/expenses`, { method: "POST", body: expense });
 }
 
+export function updateExpense(vehicleId, expenseId, expense) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/expenses/${encodeURIComponent(expenseId)}`, { method: "PATCH", body: expense });
+}
+
+export function deleteExpense(vehicleId, expenseId) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/expenses/${encodeURIComponent(expenseId)}`, { method: "DELETE" });
+}
+
 export function createMaintenance(vehicleId, record) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/maintenance`, { method: "POST", body: record });
 }
