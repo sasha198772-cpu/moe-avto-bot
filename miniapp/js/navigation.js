@@ -96,7 +96,8 @@ function actionFormMarkup(action, vehicle, record = null) {
       title: "Добавить данные о масле",
       fields: `
         <label>Вид масла<select name="oil_type" required>
-          <option value="engine" ${record?.oilType !== "transmission" ? "selected" : ""}>Двигатель</option>
+          <option value="" ${!record?.oilType ? "selected" : ""} disabled>Выберите двигатель или коробку</option>
+          <option value="engine" ${record?.oilType === "engine" ? "selected" : ""}>Двигатель</option>
           <option value="transmission" ${record?.oilType === "transmission" ? "selected" : ""}>Коробка передач</option>
         </select></label>
         <label>Дата последней замены<input name="oil_date" type="date" required value="${record?.oilDate || today}"></label>
