@@ -1,4 +1,12 @@
 import { validateTelegramWebAppInitData } from "../telegram/webapp-auth.js";
+import { transcribeVoiceAudio, VoiceInputError } from "../telegram/voice-input.js";
+import { parseVoiceCommand } from "../telegram/voice-command.js";
+import { enrichVoiceExpenseIntent } from "../telegram/voice-expense-intent.js";
+import { enrichVoiceDocumentIntent } from "../telegram/voice-document-intent.js";
+import { listVoiceCorrectionRules } from "../data/voice-correction-dictionary.js";
+import { consumeVoiceRequestLimit } from "../data/voice-request-limits.js";
+import { getUserLanguage } from "../application/user-service.js";
+import { getKazakhstanToday } from "../domain/dates.js";
 import { getVehiclePhotoForOwner } from "../data/vehicle-photos.js";
 import {
   getMiniAppBootstrap,
@@ -72,6 +80,39 @@ function parseId(value) {
 
 function routeNotFound() {
   return Object.assign(new Error("Route not found"), { status: 404 });
+}
+
+async function handleMiniAppVoiceCommand(request, env, ownerId) {
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
+    throw Object.assign(new Error("Voice audio must be sent as multipart/form-data"), { status: 415 });
+  }
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > 8 * 1024 * 1024 + 64 * 1024) {
+    throw Object.assign(new Error("Voice recording is too large"), { status: 413 });
+  }
+  const form = await request.formData();
+  const audio = form.get("audio");
+  const durationSeconds = Number(form.get("duration"));
+  if (!audio || typeof audio.arrayBuffer !== "function" || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 12) {
+    throw Object.assign(new Error("A valid voice recording of up to 12 seconds is required"), { status: 400 });
+  }
+  if (audio.size <= 0 || audio.size > 8 * 1024 * 1024) {
+    throw Object.assign(new Error("Voice recording is too large or empty"), { status: 413 });
+  }
+  const allowed = await consumeVoiceRequestLimit(env.DB, ownerId);
+  if (!allowed) throw Object.assign(new Error("Voice request limit reached. Try again in a few minutes."), { status: 429 });
+  const locale = await getUserLanguage(env.DB, ownerId);
+  const transcript = await transcribeVoiceAudio({
+    audio: await audio.arrayBuffer(),
+    durationSeconds,
+    ai: env.AI
+  });
+  const correctionRules = await listVoiceCorrectionRules(env.DB, ownerId);
+  let command = parseVoiceCommand(transcript, locale, getKazakhstanToday(), correctionRules);
+  command = await enrichVoiceDocumentIntent({ ai: env.AI, transcript, parsed: command, todayIso: getKazakhstanToday() });
+  command = await enrichVoiceExpenseIntent({ ai: env.AI, transcript, parsed: command, todayIso: getKazakhstanToday() });
+  return { transcript, command };
 }
 
 async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) {
@@ -167,6 +208,9 @@ async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) 
 async function dispatch(request, env, ownerId, url) {
   const method = request.method.toUpperCase();
   const parts = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean);
+  if (parts.length === 2 && parts[0] === "voice" && parts[1] === "command" && method === "POST") {
+    return handleMiniAppVoiceCommand(request, env, ownerId);
+  }
   const body = ["POST", "PATCH"].includes(method) ? await readJsonBody(request) : null;
 
   if (parts.length === 1 && parts[0] === "bootstrap" && method === "GET") {
@@ -295,15 +339,19 @@ export async function handleMiniAppApi(request, env) {
       // Log only a fixed reason code; never log initData, hashes, tokens, or user data.
       console.warn("Mini App auth rejected:", error.diagnosticCode);
     }
-    const status = Number.isInteger(error?.status)
+    const voiceError = error instanceof VoiceInputError;
+    const voiceStatus = voiceError
+      ? (error.code === "NOT_CONFIGURED" || error.code === "TRANSCRIPTION_FAILED" ? 503 : 400)
+      : null;
+    const status = voiceStatus ?? (Number.isInteger(error?.status)
       ? error.status
       : error?.name === "MiniAppNotFoundError"
         ? 404
         : error instanceof TypeError || error instanceof RangeError
           ? 400
-          : 500;
+          : 500);
     if (status >= 500) console.error("Mini App API error:", error);
-    const message = status >= 500 ? "Internal server error" : error.message;
+    const message = status >= 500 && !voiceError ? "Internal server error" : error.message;
     return jsonResponse({ ok: false, error: message }, status, configuredOrigin);
   }
 }

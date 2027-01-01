@@ -6,6 +6,47 @@ import { validateTelegramWebAppInitData } from "../../src/telegram/webapp-auth.j
 
 const origin = "https://mini.example";
 
+test("Mini App voice command route accepts only authenticated multipart audio", async () => {
+  const token = "123456:API_TEST_TOKEN";
+  const now = Math.floor(Date.now() / 1000);
+  const fields = {
+    auth_date: String(now),
+    query_id: "MINI_APP_VOICE_TEST",
+    user: JSON.stringify({ id: 987654321, first_name: "Mini App Test" })
+  };
+  const encoder = new TextEncoder();
+  const check = Object.entries(fields)
+    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n");
+  const firstKey = await webcrypto.subtle.importKey(
+    "raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const secret = await webcrypto.subtle.sign("HMAC", firstKey, encoder.encode(token));
+  const secondKey = await webcrypto.subtle.importKey(
+    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const digest = new Uint8Array(await webcrypto.subtle.sign("HMAC", secondKey, encoder.encode(check)));
+  const hash = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
+  const initData = new URLSearchParams({ ...fields, hash }).toString();
+  const request = new Request("https://worker.example/api/v1/voice/command", {
+    method: "POST",
+    headers: {
+      Origin: origin,
+      Authorization: `tma ${initData}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ audio: "not-audio" })
+  });
+  const response = await handleMiniAppApi(request, {
+    MINI_APP_ORIGIN: origin,
+    BOT_TOKEN: token,
+    DB: {}
+  });
+  assert.equal(response.status, 415);
+  assert.deepEqual(await response.json(), { ok: false, error: "Voice audio must be sent as multipart/form-data" });
+});
+
 test("Mini App API rejects requests until an exact origin is configured", async () => {
   const request = new Request("https://worker.example/api/v1/bootstrap", {
     headers: { Origin: origin }
