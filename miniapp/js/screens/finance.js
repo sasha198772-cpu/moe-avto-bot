@@ -109,6 +109,17 @@ export function renderFinance(dashboard = {}) {
         <span class="finance-add-label">Добавить расход</span>
         <span class="finance-add-mark" aria-hidden="true">＋</span>
       </button>
+      <button class="oil-add-button" type="button" data-action="oil-add" aria-label="Добавить данные о моторном масле">
+        <span class="oil-add-emblem" aria-hidden="true">
+          <svg viewBox="0 0 40 40" focusable="false">
+            <path d="M20 4.5C16.2 10.2 10.1 17 10.1 23.4a9.9 9.9 0 0 0 19.8 0C29.9 17 23.8 10.2 20 4.5Z"/>
+            <path d="M15.2 24.2c.3 2.8 2.1 4.5 4.9 4.8M27.8 10.8l3.1-2.2M30.4 13.9l4-.3"/>
+            <path d="M6 33.5h28"/>
+          </svg>
+        </span>
+        <span class="oil-add-copy"><strong>Добавить масло</strong><small>ЗАПИСЬ · ОБСЛУЖИВАНИЕ ДВИГАТЕЛЯ</small></span>
+        <span class="oil-add-arrow" aria-hidden="true">↗</span>
+      </button>
       <p class="notice">Новые и старые записи учитываются в общей сумме. Неизвестные старые категории входят в «Другое».</p>
     </section>
   `;
