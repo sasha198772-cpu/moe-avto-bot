@@ -3334,3 +3334,16 @@ body {
 @media (prefers-reduced-motion:reduce) {
   .oil-status-panel,.oil-status-tile { transition:none; }
 }
+
+/* Allow the global voice control to be repositioned by touch or pointer drag */
+.voice-assistant-button {
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  cursor:grab;
+}
+.voice-assistant-button:active { cursor:grabbing; }
+.voice-assistant-button.is-movable-position {
+  right:auto;
+  bottom:auto;
+}

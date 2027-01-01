@@ -417,6 +417,98 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   }
 
   const voiceButton = document.querySelector("#voice-assistant-button");
+  let voiceButtonDragged = false;
+
+  function clampVoiceButtonPosition(left, top) {
+    const rect = voiceButton.getBoundingClientRect();
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+    return {
+      left: Math.min(maxLeft, Math.max(8, left)),
+      top: Math.min(maxTop, Math.max(8, top))
+    };
+  }
+
+  function applyVoiceButtonPosition(left, top, persist = false) {
+    if (!voiceButton) return;
+    const position = clampVoiceButtonPosition(left, top);
+    voiceButton.style.left = `${position.left}px`;
+    voiceButton.style.top = `${position.top}px`;
+    voiceButton.style.right = "auto";
+    voiceButton.style.bottom = "auto";
+    voiceButton.classList.add("is-movable-position");
+    if (persist) {
+      try {
+        localStorage.setItem("auto-helper-voice-position", JSON.stringify(position));
+      } catch (error) {
+        console.warn("Voice button position could not be saved:", error?.message || error);
+      }
+    }
+  }
+
+  if (voiceButton) {
+    try {
+      const savedPosition = JSON.parse(localStorage.getItem("auto-helper-voice-position") || "null");
+      if (Number.isFinite(savedPosition?.left) && Number.isFinite(savedPosition?.top)) {
+        applyVoiceButtonPosition(savedPosition.left, savedPosition.top);
+      }
+    } catch (error) {
+      console.warn("Saved voice button position is invalid:", error?.message || error);
+    }
+
+    let dragPointerId = null;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginLeft = 0;
+    let dragOriginTop = 0;
+    let dragMoved = false;
+
+    voiceButton.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || voiceProcessing || voiceRecorder?.state === "recording") return;
+      const rect = voiceButton.getBoundingClientRect();
+      dragPointerId = event.pointerId;
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginLeft = rect.left;
+      dragOriginTop = rect.top;
+      dragMoved = false;
+      voiceButton.setPointerCapture?.(event.pointerId);
+    });
+
+    voiceButton.addEventListener("pointermove", (event) => {
+      if (dragPointerId !== event.pointerId) return;
+      const deltaX = event.clientX - dragStartX;
+      const deltaY = event.clientY - dragStartY;
+      if (!dragMoved && Math.hypot(deltaX, deltaY) < 7) return;
+      dragMoved = true;
+      applyVoiceButtonPosition(dragOriginLeft + deltaX, dragOriginTop + deltaY);
+    });
+
+    const finishVoiceButtonDrag = (event) => {
+      if (dragPointerId !== event.pointerId) return;
+      if (dragMoved) {
+        const rect = voiceButton.getBoundingClientRect();
+        applyVoiceButtonPosition(rect.left, rect.top, true);
+        voiceButtonDragged = true;
+      }
+      dragPointerId = null;
+    };
+
+    voiceButton.addEventListener("pointerup", finishVoiceButtonDrag);
+    voiceButton.addEventListener("pointercancel", finishVoiceButtonDrag);
+    voiceButton.addEventListener("click", (event) => {
+      if (!voiceButtonDragged) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      voiceButtonDragged = false;
+    }, true);
+
+    window.addEventListener("resize", () => {
+      if (!voiceButton.classList.contains("is-movable-position")) return;
+      const rect = voiceButton.getBoundingClientRect();
+      applyVoiceButtonPosition(rect.left, rect.top, true);
+    });
+  }
   let voiceRecorder = null;
   let voiceStream = null;
   let voiceChunks = [];
