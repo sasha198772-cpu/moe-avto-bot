@@ -212,6 +212,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   const title = document.querySelector("#screen-title");
   const screen = document.querySelector("#screen");
   const navItems = document.querySelectorAll(".nav-item");
+  const communityCounter = document.querySelector("#community-counter");
   let dashboard = null;
   let dashboardError = "";
   let activeTab = "garage";
@@ -301,6 +302,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   function showTab(tab, { animate = true } = {}) {
     activeTab = tab;
     title.textContent = titles[tab] ?? "Автомобильный помощник";
+    if (communityCounter) communityCounter.hidden = tab !== "garage";
 
     if (tab === "garage") {
       screen.innerHTML = renderGarage(bootstrap, connectionError);
