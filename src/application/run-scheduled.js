@@ -7,6 +7,7 @@ import { cleanupExpiredProcessedUpdates } from "../data/processed-updates.js";
 import { cleanupExpiredVoiceTranscriptReviews } from "../data/voice-transcript-reviews.js";
 import { cleanupExpiredVoiceOperationReceipts } from "../data/voice-operation-receipts.js";
 import { listDocumentsExpiringInFourteenDays, listDocumentsExpiringInThreeDays, listDocumentsExpiringToday, listRemindersInThreeDays, listRemindersToday, markReminderNotificationSent, markDocumentNotificationSent } from "../data/scheduled-notifications.js";
+import { listOilChangesDueForNotification, markOilChangeSettingNotified } from "../data/oil-change-settings.js";
 
 export async function runScheduled(controller, env, { sendMessage } = {}) {
     if (!env.DB || typeof sendMessage !== "function") {
@@ -130,5 +131,35 @@ export async function runScheduled(controller, env, { sendMessage } = {}) {
       } catch (error) {
         console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u043D\u0430 \u0434\u0435\u043D\u044C \u0441\u043E\u0431\u044B\u0442\u0438\u044F:", error);
       }
+    }
+    try {
+      const dueOilChanges = await listOilChangesDueForNotification(env.DB);
+      for (const item of dueOilChanges) {
+        try {
+          const isTransmission = item.oil_type === "transmission";
+          const partName = item.language === "kk"
+            ? (isTransmission ? "беріліс қорабының майы" : "қозғалтқыш майы")
+            : item.language === "en"
+              ? (isTransmission ? "transmission oil" : "engine oil")
+              : (isTransmission ? "масло в коробке передач" : "моторное масло");
+          const current = Number(item.current_mileage).toLocaleString(item.language === "en" ? "en-US" : "ru-RU");
+          const next = (Number(item.last_change_mileage) + Number(item.interval_km)).toLocaleString(item.language === "en" ? "en-US" : "ru-RU");
+          const message = item.language === "kk"
+            ? "🛢️ Май ауыстыру уақыты жақындады!\\n\\n" + partName + "\\nАғымдағы жүріс: " + current + " км\\nКелесі ауыстыру: " + next + " км\\n500 км қалғанда ескерту."
+            : item.language === "en"
+              ? "🛢️ Oil change is coming up!\\n\\n" + partName + "\\nCurrent mileage: " + current + " km\\nNext change: " + next + " km\\nReminder threshold: 500 km before."
+              : "🛢️ Скоро замена масла!\\n\\n" + partName + "\\nТекущий пробег: " + current + " км\\nСледующая замена: " + next + " км\\nНапоминание за 500 км до замены.";
+          const response = await sendMessage({ chat_id: item.telegram_id, text: message });
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.description || response.status);
+          await markOilChangeSettingNotified(env.DB, item);
+        } catch (error) {
+          console.error("Не удалось отправить независимое напоминание о замене масла:", error);
+        }
+      }
+    } catch (error) {
+      // Keep scheduled document/reminder notifications running if the oil migration
+      // has not yet been applied to a particular D1 environment.
+      console.error("Не удалось проверить напоминания о замене масла:", error);
     }
 }
