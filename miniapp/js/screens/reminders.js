@@ -124,7 +124,6 @@ function oilChangeMarkup(dashboard) {
     <div class="section-heading"><h2>Контроль масла</h2><span class="muted">Двигатель и коробка</span></div>
     ${card("engine")}
     ${card("transmission")}
-    <button type="button" class="action-chip" data-oil-add>＋ Добавить или настроить масло</button>
   </section>`;
 }
 function listMarkup(reminders) {
