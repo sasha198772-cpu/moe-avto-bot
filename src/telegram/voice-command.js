@@ -469,3 +469,22 @@ export function parseVoiceCommand(transcript, locale = "ru", todayIso = null, co
     locale: ["ru", "kk", "en"].includes(locale) ? locale : "ru"
   };
 }
+
+/** Detect oil-change/update requests that must open the manual Mini App form. */
+export function isOilChangeMutationRequest(transcript, correctionRules = []) {
+  const normalized = normalizeTranscript(transcript, correctionRules);
+  if (!normalized) return false;
+  const oilTopic = hasAny(normalized, ["масл", "oil", "май"]);
+  if (!oilTopic) return false;
+  const statusQuestion = hasAny(normalized, [
+    "когда менять", "когда замен", "когда помен", "когда следующ", "сколько осталось", "сколько до", "осталось до",
+    "қашан ауыстыру", "қашан ауыстыр", "қашан май", "келесі май", "қанша км қал",
+    "when should", "when do i", "when to replace", "when is the next", "how long until", "how many km", "due for"
+  ]);
+  if (statusQuestion) return false;
+  return hasAny(normalized, [
+    "замен", "помен", "обнов", "измен", "смен", "добав", "заполн",
+    "ауыстыр", "жаңарт", "өзгерт", "толтыр",
+    "change", "changed", "replace", "replaced", "updated", "update", "modify", "modified", "fill in", "refill"
+  ]);
+}
