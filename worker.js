@@ -1,4 +1,5 @@
 import { handleMiniAppApi } from "./src/http/miniapp-api.js";
+import { getVoiceAssistantTranscript, normalizeTelegramSlashCommand } from "./src/telegram/command-routing.js";
 import { parseMileage } from "./src/domain/parse-mileage.js";
 import { parseDayMonthYear, getKazakhstanToday, daysUntilISODate } from "./src/domain/dates.js";
 import { getSkipKeyboard, isOptionalFieldSkip } from "./src/telegram/optional-field.js";
@@ -220,7 +221,8 @@ var worker_default = {
         admin_support: "🛠 Обращения",
         voice_input: "🎤 Голосовой помощник"
       };
-      let text = canonicalByAction[actionByLabel.get(rawText)] || rawText;
+      let text = normalizeTelegramSlashCommand(canonicalByAction[actionByLabel.get(rawText)] || rawText);
+      const isStartCommand = text === "/start";
       const answerAliases = /* @__PURE__ */ new Map([
         ["\u0438\u04D9", "\u0434\u0430"],
         ["\u0438\u044F", "\u0434\u0430"],
@@ -253,9 +255,12 @@ var worker_default = {
       if (!message.voice) {
         voiceConversationState = await getUserState(env.DB, userId);
       }
-      const commandTranscript = voiceTranscript || (
-        rawText && !actionByLabel.has(rawText) && !voiceConversationState ? rawText : null
-      );
+      const commandTranscript = getVoiceAssistantTranscript({
+        voiceTranscript,
+        rawText,
+        actionByLabel,
+        voiceConversationState
+      });
       const voiceCorrectionRules = voiceTranscript ? await listVoiceCorrectionRules(env.DB, userId) : [];
       let voiceCommand = parseVoiceAssistantCommand(commandTranscript, locale, Boolean(voiceConversationState && voiceConversationState.step !== "document_select"), getKazakhstanToday(), voiceCorrectionRules);
       voiceCommand = await enrichVoiceDocumentIntent({ ai: env.AI, transcript: voiceTranscript, parsed: voiceCommand, todayIso: getKazakhstanToday() });
@@ -433,6 +438,32 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
+        if (isStartCommand && env.MINI_APP_ORIGIN) {
+          try {
+            const miniAppUrl = new URL(env.MINI_APP_ORIGIN);
+            if (miniAppUrl.protocol === "https:" && miniAppUrl.hostname) {
+              const miniAppButtonText = locale === "kk" ? "Гаражды ашу" : locale === "en" ? "Open garage" : "Открыть гараж";
+              await sendTelegram("setChatMenuButton", {
+                chat_id: chatId,
+                menu_button: {
+                  type: "web_app",
+                  text: miniAppButtonText,
+                  web_app: { url: miniAppUrl.toString() }
+                }
+              });
+              const menuCheckResponse = await requestTelegramApi(env.BOT_TOKEN, "getChatMenuButton", { chat_id: chatId });
+              const menuCheckResult = await menuCheckResponse.json();
+              console.log("Mini App menu button diagnostic: getChatMenuButton =", JSON.stringify({
+                httpStatus: menuCheckResponse.status,
+                ok: menuCheckResult.ok,
+                description: menuCheckResult.description,
+                result: menuCheckResult.result
+              }));
+            }
+          } catch (menuButtonError) {
+            console.error("Ошибка настройки кнопки Mini App:", menuButtonError);
+          }
+        }
         const textPayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
         if (parseMode2) textPayload.parse_mode = parseMode2;
         if (photoUrl2 && reply2.length > 950) {

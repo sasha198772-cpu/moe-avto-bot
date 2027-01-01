@@ -31,6 +31,7 @@ import { getKazakhstanToday } from "../domain/dates.js";
 import { getOilChangeSettings, markOilChangeNotified, getVehicleMileageDetailsForUser } from "../application/vehicle-service.js";
 import { requestTelegramApi } from "./api.js";
 import { consumeVoiceRequestLimit } from "../data/voice-request-limits.js";
+import { isTelegramSlashCommand } from "./command-routing.js";
 
 const VOICE_INPUT_ERROR_MESSAGES = {
   NOT_CONFIGURED: {
@@ -184,7 +185,7 @@ export async function prepareVoiceMessage({
       ? await getUserState(db, telegramId)
       : null;
     let pendingVoiceReview = null;
-    if (!message?.voice) {
+    if (!message?.voice && !isTelegramSlashCommand(rawText)) {
       const inboxState = await getVoiceAssistantInboxState(db, telegramId);
       voiceBusy = Boolean(inboxState?.voice_busy);
       if (inboxState?.transcript) {
@@ -194,8 +195,11 @@ export async function prepareVoiceMessage({
           voice_file_unique_id: inboxState.voice_file_unique_id
         };
       }
-    } else if (!voiceBusy) {
+    } else if (message?.voice && !voiceBusy) {
       pendingVoiceReview = await getVoiceTranscriptReview(db, telegramId);
+    } else if (!message?.voice && isTelegramSlashCommand(rawText)) {
+      // Explicit Telegram commands bypass and clear any pending voice-review prompt.
+      await clearVoiceTranscriptReview(db, telegramId);
     }
   voiceOperationKey = pendingVoiceReview?.voice_file_unique_id || null;
   const incomingVoiceOperationKey = message?.voice
