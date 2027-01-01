@@ -47,14 +47,6 @@ test("Mini App voice command route accepts only authenticated multipart audio", 
   assert.deepEqual(await response.json(), { ok: false, error: "Voice audio must be sent as multipart/form-data" });
 });
 
-import test from "node:test";
-import assert from "node:assert/strict";
-import { webcrypto } from "node:crypto";
-import { handleMiniAppApi } from "../../src/http/miniapp-api.js";
-import { validateTelegramWebAppInitData } from "../../src/telegram/webapp-auth.js";
-
-const origin = "https://mini.example";
-
 test("Mini App API rejects requests until an exact origin is configured", async () => {
   const request = new Request("https://worker.example/api/v1/bootstrap", {
     headers: { Origin: origin }
