@@ -627,32 +627,43 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
   async function showOilChangeStatus(transcript) {
     await loadDashboard();
     const mileageValue = dashboard?.mileage?.mileage ?? bootstrap?.activeVehicle?.mileage ?? bootstrap?.vehicles?.[0]?.mileage;
-    const lastChangeValue = dashboard?.oil?.oil_change_mileage;
-    const intervalValue = dashboard?.oil?.oil_change_interval_km;
     const mileage = Number(mileageValue);
-    const lastChange = Number(lastChangeValue);
-    const interval = Number(intervalValue);
-    if (mileageValue == null || lastChangeValue == null || intervalValue == null ||
-        !Number.isFinite(mileage) || !Number.isFinite(lastChange) || !Number.isFinite(interval) || interval <= 0) {
-      showFeedback(`Распознано: «${transcript}». Для расчёта следующей замены масла не хватает данных о пробеге последней замены или интервале.`, true);
+    const legacyOil = dashboard?.oil || {};
+    const oils = Array.isArray(dashboard?.oils) && dashboard.oils.length
+      ? dashboard.oils
+      : (legacyOil.oil_change_mileage != null || legacyOil.oil_change_interval_km != null
+        ? [{ oil_type: "engine", last_change_mileage: legacyOil.oil_change_mileage, interval_km: legacyOil.oil_change_interval_km }]
+        : []);
+    if (mileageValue == null || !Number.isFinite(mileage) || !oils.length) {
+      showFeedback(`Распознано: «${transcript}». Данные о замене масла ещё не заполнены.`, true);
       return;
     }
-    const nextChange = lastChange + interval;
-    const remaining = nextChange - mileage;
-    const result = [
-      "🛢️ ЗАМЕНА МАСЛА",
-      `Текущий пробег: ${mileage.toLocaleString("ru-RU")} км`,
-      `Последняя замена: ${lastChange.toLocaleString("ru-RU")} км`,
-      `Интервал замены: ${interval.toLocaleString("ru-RU")} км`,
-      `Следующая замена: ${nextChange.toLocaleString("ru-RU")} км`,
-      remaining > 0
-        ? `✅ До следующей замены осталось ${remaining.toLocaleString("ru-RU")} км.`
-        : remaining === 0
-          ? "🟡 Пора менять масло."
-          : `🔴 Замена масла просрочена на ${Math.abs(remaining).toLocaleString("ru-RU")} км.`
-    ].join("\n");
-    showTab("service");
-    showFeedback(result);
+    const labels = { engine: "Двигатель", transmission: "Коробка передач" };
+    const lines = ["🛢️ КОНТРОЛЬ ЗАМЕНЫ МАСЛА", `Текущий пробег: ${mileage.toLocaleString("ru-RU")} км`];
+    for (const oil of oils) {
+      const lastChange = Number(oil.last_change_mileage ?? oil.oil_change_mileage);
+      const interval = Number(oil.interval_km ?? oil.oil_change_interval_km);
+      const title = labels[oil.oil_type] || "Масло";
+      if (!Number.isSafeInteger(lastChange) || !Number.isSafeInteger(interval) || interval <= 0) {
+        lines.push(`\n${title}: данные ещё не заполнены.`);
+        continue;
+      }
+      const nextChange = lastChange + interval;
+      const remaining = nextChange - mileage;
+      lines.push(
+        `\n${title}`,
+        `Последняя замена: ${lastChange.toLocaleString("ru-RU")} км`,
+        `Интервал: ${interval.toLocaleString("ru-RU")} км`,
+        `Следующая замена: ${nextChange.toLocaleString("ru-RU")} км`,
+        remaining > 0
+          ? `✅ Осталось ${remaining.toLocaleString("ru-RU")} км.`
+          : remaining === 0
+            ? "🟡 Пора менять масло."
+            : `🔴 Просрочено на ${Math.abs(remaining).toLocaleString("ru-RU")} км.`
+      );
+    }
+    showTab("reminders");
+    showFeedback(lines.join("\n"));
   }
 
   async function routeVoiceCommand(result) {
