@@ -1,4 +1,5 @@
 import { validateTelegramWebAppInitData } from "../telegram/webapp-auth.js";
+import { getVehiclePhotoForOwner } from "../data/vehicle-photos.js";
 import {
   getMiniAppBootstrap,
   getMiniAppVehicleDashboard,
@@ -73,6 +74,96 @@ function routeNotFound() {
   return Object.assign(new Error("Route not found"), { status: 404 });
 }
 
+async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) {
+  const savedPhoto = await getVehiclePhotoForOwner(db, vehicleId, ownerId);
+  if (!savedPhoto?.file_id) {
+    throw Object.assign(new Error("Vehicle photo not found"), { status: 404 });
+  }
+
+  const fileInfoResponse = await fetch(
+    `https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(savedPhoto.file_id)}`
+  );
+  if (!fileInfoResponse.ok) {
+    throw Object.assign(new Error("Telegram could not locate the vehicle photo"), { status: 502 });
+  }
+
+  const fileInfo = await fileInfoResponse.json();
+  if (!fileInfo?.ok || typeof fileInfo.result?.file_path !== "string") {
+    throw Object.assign(new Error("Telegram returned invalid vehicle photo information"), { status: 502 });
+  }
+
+  const photoResponse = await fetch(
+    `https://api.telegram.org/file/bot${botToken}/${fileInfo.result.file_path}`
+  );
+  if (!photoResponse.ok) {
+    throw Object.assign(new Error("Telegram could not download the vehicle photo"), { status: 502 });
+  }
+
+  const photoBytes = await photoResponse.arrayBuffer();
+  const bytes = new Uint8Array(photoBytes);
+  let contentType = "";
+
+  // Telegram may serve a valid photo as application/octet-stream.
+  // Trust the file signature rather than the HTTP Content-Type header.
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    contentType = "image/jpeg";
+  } else if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    contentType = "image/png";
+  } else if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    contentType = "image/gif";
+  } else if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    contentType = "image/webp";
+  } else {
+    throw Object.assign(new Error("Telegram returned an unsupported vehicle photo format"), { status: 502 });
+  }
+
+  return new Response(photoBytes, {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Vary": "Origin",
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Confirm-Delete"
+    }
+  });
+}
+
 async function dispatch(request, env, ownerId, url) {
   const method = request.method.toUpperCase();
   const parts = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean);
@@ -99,6 +190,9 @@ async function dispatch(request, env, ownerId, url) {
     const vehicleId = parseId(parts[1]);
     if (!vehicleId) throw routeNotFound();
 
+    if (parts.length === 3 && parts[2] === "photo" && method === "GET") {
+      return getMiniAppVehiclePhoto(env.DB, ownerId, vehicleId, env.BOT_TOKEN, env.MINI_APP_ORIGIN);
+    }
     if (parts.length === 3 && parts[2] === "dashboard" && method === "GET") {
       return getMiniAppVehicleDashboard(env.DB, ownerId, vehicleId);
     }
@@ -194,6 +288,7 @@ export async function handleMiniAppApi(request, env) {
       maxAgeSeconds: 24 * 60 * 60
     });
     const result = await dispatch(request, env, String(identity.user.id), url);
+    if (result instanceof Response) return result;
     return jsonResponse({ ok: true, data: result ?? null }, 200, configuredOrigin);
   } catch (error) {
     if (error?.diagnosticCode) {
