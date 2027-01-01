@@ -7,7 +7,7 @@ import { listVoiceCorrectionRules } from "../data/voice-correction-dictionary.js
 import { consumeVoiceRequestLimit } from "../data/voice-request-limits.js";
 import { getUserLanguage } from "../application/user-service.js";
 import { getKazakhstanToday } from "../domain/dates.js";
-import { getVehiclePhotoForOwner } from "../data/vehicle-photos.js";
+import { getVehiclePhotoForOwner, saveVehiclePhotoForOwner } from "../data/vehicle-photos.js";
 import {
   getMiniAppBootstrap,
   getMiniAppVehicleDashboard,
@@ -119,6 +119,68 @@ async function handleMiniAppVoiceCommand(request, env, ownerId) {
   return { transcript, command };
 }
 
+async function uploadMiniAppVehiclePhoto(request, db, ownerId, vehicleId, botToken) {
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > 10 * 1024 * 1024) {
+    throw Object.assign(new Error("Фотография слишком большая. Максимум 9 МБ."), { status: 413 });
+  }
+
+  const form = await request.formData();
+  const photo = form.get("photo");
+  if (!photo || typeof photo.arrayBuffer !== "function" || photo.size <= 0) {
+    throw Object.assign(new Error("Не удалось получить файл фотографии."), { status: 400 });
+  }
+  if (photo.size > 9 * 1024 * 1024) {
+    throw Object.assign(new Error("Фотография слишком большая. Максимум 9 МБ."), { status: 413 });
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type)) {
+    throw Object.assign(new Error("Поддерживаются фотографии JPG, PNG и WebP."), { status: 415 });
+  }
+
+  const telegramForm = new FormData();
+  telegramForm.append("chat_id", ownerId);
+  telegramForm.append("photo", photo, "vehicle.jpg");
+  const telegramResponse = await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+    method: "POST",
+    body: telegramForm
+  });
+  let telegramPayload;
+  try { telegramPayload = await telegramResponse.json(); }
+  catch { throw Object.assign(new Error("Telegram вернул некорректный ответ при загрузке фотографии."), { status: 502 }); }
+  if (!telegramResponse.ok || !telegramPayload?.ok) {
+    throw Object.assign(new Error(telegramPayload?.description || "Telegram не смог принять фотографию."), { status: 502 });
+  }
+
+  const photos = telegramPayload.result?.photo;
+  const fileId = Array.isArray(photos) && photos.length
+    ? photos[photos.length - 1]?.file_id
+    : null;
+  const messageId = telegramPayload.result?.message_id;
+  if (!fileId) {
+    throw Object.assign(new Error("Telegram не вернул идентификатор фотографии."), { status: 502 });
+  }
+
+  try {
+    const saved = await saveVehiclePhotoForOwner(db, vehicleId, ownerId, fileId);
+    if (!saved) throw Object.assign(new Error("Автомобиль не найден или недоступен."), { status: 404 });
+  } finally {
+    // The temporary Telegram message is removed; only its file_id remains in vehicle_photos.
+    if (messageId) {
+      try {
+        await fetch(`https://api.telegram.org/bot${botToken}/deleteMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: ownerId, message_id: messageId })
+        });
+      } catch (error) {
+        console.warn("Mini App temporary photo message cleanup failed");
+      }
+    }
+  }
+
+  return { uploaded: true };
+}
+
 async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) {
   const savedPhoto = await getVehiclePhotoForOwner(db, vehicleId, ownerId);
   if (!savedPhoto?.file_id) {
@@ -215,7 +277,7 @@ async function dispatch(request, env, ownerId, url) {
   if (parts.length === 2 && parts[0] === "voice" && parts[1] === "command" && method === "POST") {
     return handleMiniAppVoiceCommand(request, env, ownerId);
   }
-  const body = ["POST", "PATCH"].includes(method) ? await readJsonBody(request) : null;
+  if (parts.length === 3 && parts[0] === "vehicles" && parts[2] === "photo" && method === "POST") {\n    const vehicleId = parseId(parts[1]);\n    if (!vehicleId) throw routeNotFound();\n    return uploadMiniAppVehiclePhoto(request, env.DB, ownerId, vehicleId, env.BOT_TOKEN);\n  }\n  const body = ["POST", "PATCH"].includes(method) ? await readJsonBody(request) : null;
 
   if (parts.length === 1 && parts[0] === "bootstrap" && method === "GET") {
     return getMiniAppBootstrap(env.DB, ownerId);
