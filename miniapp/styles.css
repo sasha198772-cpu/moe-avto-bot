@@ -3114,3 +3114,168 @@ body {
   }
   .launch-splash, .launch-splash.is-hiding { transition: opacity .15s ease; }
 }
+
+
+/* Engine oil panel — bespoke collector's-photo-frame treatment */
+.oil-status-panel {
+  position:relative;
+  isolation:isolate;
+  gap:16px;
+  padding:23px 18px 18px;
+  overflow:hidden;
+  border:2px solid transparent;
+  border-radius:23px 13px 23px 13px;
+  background:
+    linear-gradient(148deg,rgba(10,20,29,.98),rgba(18,27,37,.98)) padding-box,
+    linear-gradient(132deg,#f4d99a 0%,#8c6c3d 10%,#e8c783 20%,#65d9d1 34%,#9b86d8 49%,#f0c987 65%,#8b7048 80%,#d9f0dc 92%,#f4d99a 100%) border-box;
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.09),
+    0 13px 30px rgba(0,0,0,.32),
+    0 0 22px rgba(102,202,213,.10),
+    inset 0 1px 0 rgba(255,255,255,.14),
+    inset 0 0 24px rgba(113,176,193,.07);
+}
+.oil-status-panel::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:5px;
+  border:1px solid rgba(235,205,145,.42);
+  border-radius:16px 8px 16px 8px;
+  background:
+    linear-gradient(120deg,rgba(239,207,143,.055),transparent 24%,rgba(88,215,208,.035) 53%,transparent 76%,rgba(187,151,231,.05));
+  pointer-events:none;
+}
+.oil-status-panel::after {
+  content:"";
+  position:absolute;
+  top:0;
+  left:17%;
+  right:17%;
+  height:2px;
+  background:linear-gradient(90deg,transparent,#fff0c7 18%,#71e8dc 50%,#c3a3f4 78%,transparent);
+  box-shadow:0 0 11px rgba(111,224,221,.55);
+  pointer-events:none;
+}
+.oil-status-heading { position:relative; align-items:center; padding:2px 3px 12px; border-bottom:1px solid rgba(221,193,139,.23); }
+.oil-status-heading::after {
+  content:"";
+  position:absolute;
+  bottom:-2px;
+  left:3px;
+  width:46px;
+  height:3px;
+  border-radius:4px;
+  background:linear-gradient(90deg,#f3d18d,#70dfd6,transparent);
+  box-shadow:0 0 8px rgba(103,222,214,.35);
+}
+.oil-status-heading .eyebrow {
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:9px;
+  font-style:italic;
+  font-weight:700;
+  letter-spacing:.19em;
+  color:#e9cb91;
+  text-shadow:0 1px 4px #000,0 0 8px rgba(237,197,125,.24);
+}
+.oil-status-heading h2 {
+  font-family:Georgia,"Palatino Linotype","Book Antiqua",serif;
+  font-size:clamp(19px,5.2vw,23px);
+  font-weight:700;
+  font-style:italic;
+  letter-spacing:.015em;
+  color:#fff0cc;
+  background:linear-gradient(180deg,#fff9e8 0%,#f3d99f 43%,#c5e9df 76%,#f5d6a1 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.95)) drop-shadow(0 0 7px rgba(223,194,139,.16));
+}
+.oil-status-badge {
+  max-width:46%;
+  padding:7px 10px;
+  border:1px solid rgba(228,201,151,.42);
+  border-radius:4px 11px 4px 11px;
+  background:linear-gradient(135deg,rgba(232,202,145,.13),rgba(7,17,25,.82));
+  font-family:"Trebuchet MS","Arial Narrow",sans-serif;
+  font-size:9px;
+  font-weight:900;
+  letter-spacing:.055em;
+  text-align:center;
+  text-transform:uppercase;
+  text-shadow:0 1px 3px #000,0 0 7px currentColor;
+  box-shadow:inset 0 1px rgba(255,255,255,.09),0 3px 9px rgba(0,0,0,.2);
+}
+.oil-status-grid { gap:11px; }
+.oil-status-tile {
+  position:relative;
+  gap:7px;
+  min-height:76px;
+  padding:13px 11px 12px;
+  border:1px solid transparent;
+  border-radius:3px 12px 3px 12px;
+  background:
+    linear-gradient(145deg,rgba(13,25,34,.98),rgba(7,15,23,.96)) padding-box,
+    linear-gradient(135deg,rgba(240,210,157,.78),rgba(91,206,206,.45) 48%,rgba(171,143,216,.62)) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 0 13px rgba(110,185,192,.045),0 4px 10px rgba(0,0,0,.18);
+}
+.oil-status-tile::before {
+  content:"";
+  position:absolute;
+  top:4px;
+  left:7px;
+  width:18px;
+  height:2px;
+  background:linear-gradient(90deg,#f0d49b,transparent);
+  opacity:.8;
+}
+.oil-status-tile span {
+  font-family:Georgia,"Palatino Linotype",serif;
+  font-size:clamp(9px,2.55vw,11px);
+  font-style:italic;
+  font-weight:700;
+  letter-spacing:.025em;
+  color:#b9d9d8;
+  text-shadow:0 1px 3px #000,0 0 6px rgba(100,212,208,.13);
+}
+.oil-status-tile strong {
+  font-family:"Roboto Condensed","Arial Narrow","Trebuchet MS",sans-serif;
+  font-size:clamp(14px,3.8vw,17px);
+  font-weight:900;
+  font-variant-numeric:tabular-nums lining-nums;
+  letter-spacing:.045em;
+  color:#ffedc6;
+  background:linear-gradient(180deg,#fff8e6 0%,#f2d69b 48%,#bde9df 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.95)) drop-shadow(0 0 5px rgba(238,204,143,.15));
+}
+.oil-status-remaining {
+  position:relative;
+  padding:12px 13px;
+  border:1px solid rgba(109,219,207,.3);
+  border-radius:5px 13px 5px 13px;
+  background:linear-gradient(110deg,rgba(73,176,168,.13),rgba(20,35,42,.88) 52%,rgba(154,124,190,.12));
+  font-family:Georgia,"Palatino Linotype",serif;
+  font-size:clamp(11px,3vw,13px);
+  font-style:italic;
+  font-weight:700;
+  letter-spacing:.025em;
+  color:#a8f1df;
+  text-shadow:0 1px 3px #000,0 0 8px rgba(91,224,203,.22);
+  box-shadow:inset 0 1px rgba(255,255,255,.08),0 4px 12px rgba(0,0,0,.16);
+}
+.oil-status-remaining-soon { border-color:rgba(255,203,126,.43); color:#ffdaa0; }
+.oil-status-remaining-overdue { border-color:rgba(255,133,133,.43); color:#ffb2a9; }
+.oil-status-remaining-not-set { color:#c1cbd0; }
+@media (max-width:360px) {
+  .oil-status-panel { padding:19px 14px 14px; gap:13px; }
+  .oil-status-heading { align-items:flex-start; }
+  .oil-status-badge { padding:6px 7px; font-size:8px; }
+  .oil-status-tile { padding:11px 9px 10px; min-height:70px; }
+  .oil-status-tile strong { font-size:12px; letter-spacing:.02em; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .oil-status-panel,.oil-status-tile { transition:none; }
+}
