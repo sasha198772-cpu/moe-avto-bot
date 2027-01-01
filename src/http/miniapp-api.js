@@ -42,7 +42,7 @@ function jsonResponse(data, status, origin) {
   if (origin) {
     headers["Access-Control-Allow-Origin"] = origin;
     headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, PUT, DELETE, OPTIONS";
-    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-Confirm-Delete";
+    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-Confirm-Delete, X-Oil-Type";
     headers["Access-Control-Max-Age"] = "600";
   }
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
@@ -204,7 +204,7 @@ async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) 
       "Vary": "Origin",
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Confirm-Delete"
+      "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Confirm-Delete, X-Oil-Type"
     }
   });
 }
