@@ -2683,7 +2683,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 .vehicle-management-actions .vehicle-edit-plaque > strong,
 .vehicle-management-actions .vehicle-photo-plaque > strong {
   font-family:"Arial Narrow","Roboto Condensed","Trebuchet MS",sans-serif;
-  font-size:clamp(9px,2.55vw,11px);
+  font-size:9px;
   line-height:1.16;
   font-weight:900;
   letter-spacing:.045em;
@@ -2719,7 +2719,7 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 }
 @media (max-width:360px) {
   .vehicle-management-actions .vehicle-edit-plaque > strong,
-  .vehicle-management-actions .vehicle-photo-plaque > strong { font-size:9px; letter-spacing:.025em; }
+  .vehicle-management-actions .vehicle-photo-plaque > strong { font-size:8px; letter-spacing:.025em; }
   .vehicle-actions .action-chip-expense > span,
   .vehicle-actions .action-chip-service > span,
   .vehicle-actions .action-chip-reminder > span,
