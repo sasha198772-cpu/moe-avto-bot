@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseVoiceCommand } from "../../src/telegram/voice-command.js";
+import { parseVoiceCommand, isOilChangeMutationRequest } from "../../src/telegram/voice-command.js";
 
 test("parses a complete fuel expense but does not execute it", () => {
   assert.deepEqual(parseVoiceCommand("Добавь расход 5000 бензин"), {
@@ -392,5 +392,33 @@ test("asks which document is meant when an expiry request has no subject", () =>
     assert.equal(result.intent, "document_expiry", phrase);
     assert.equal(result.status, "needs_clarification", phrase);
     assert.deepEqual(result.missing, ["document_type"], phrase);
+  }
+});
+
+test("detects oil change and update commands in Russian, Kazakh and English", () => {
+  for (const phrase of [
+    "Сегодня заменил масло",
+    "Обновил данные о масле в коробке",
+    "Масло поменял",
+    "Май ауыстырдым",
+    "Қорап майын жаңарттым",
+    "Changed the engine oil",
+    "Updated transmission oil"
+  ]) {
+    assert.equal(isOilChangeMutationRequest(phrase), true, phrase);
+  }
+});
+
+test("does not open the oil form for oil status questions", () => {
+  for (const phrase of [
+    "Когда менять масло?",
+    "Когда заменить масло?",
+    "Сколько осталось до замены масла?",
+    "Қашан май ауыстыру керек?",
+    "Қашан ауыстыру керек?",
+    "When should I change the oil?",
+    "When to replace transmission oil?"
+  ]) {
+    assert.equal(isOilChangeMutationRequest(phrase), false, phrase);
   }
 });
