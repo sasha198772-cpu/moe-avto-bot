@@ -1,6 +1,6 @@
 import { validateTelegramWebAppInitData } from "../telegram/webapp-auth.js";
 import { transcribeVoiceAudio, VoiceInputError } from "../telegram/voice-input.js";
-import { parseVoiceCommand } from "../telegram/voice-command.js";
+import { parseVoiceCommand, isOilChangeMutationRequest } from "../telegram/voice-command.js";
 import { enrichVoiceExpenseIntent } from "../telegram/voice-expense-intent.js";
 import { enrichVoiceDocumentIntent } from "../telegram/voice-document-intent.js";
 import { listVoiceCorrectionRules } from "../data/voice-correction-dictionary.js";
@@ -113,6 +113,9 @@ async function handleMiniAppVoiceCommand(request, env, ownerId) {
   let command = parseVoiceCommand(transcript, locale, getKazakhstanToday(), correctionRules);
   command = await enrichVoiceDocumentIntent({ ai: env.AI, transcript, parsed: command, todayIso: getKazakhstanToday() });
   command = await enrichVoiceExpenseIntent({ ai: env.AI, transcript, parsed: command, todayIso: getKazakhstanToday() });
+  if (command.intent !== "oil_change_status" && isOilChangeMutationRequest(transcript, correctionRules)) {
+    command = { intent: "oil_settings_form", status: "ready", confidence: 0.99 };
+  }
   return { transcript, command };
 }
 
@@ -255,7 +258,8 @@ async function dispatch(request, env, ownerId, url) {
       if (request.headers.get("X-Confirm-Delete") !== "true") {
         throw Object.assign(new Error("Explicit oil data deletion confirmation is required"), { status: 400 });
       }
-      return deleteMiniAppOilSettings(env.DB, ownerId, vehicleId);
+      const oilType = request.headers.get("X-Oil-Type") || "engine";
+      return deleteMiniAppOilSettings(env.DB, ownerId, vehicleId, oilType);
     }
     if (parts.length === 2 && method === "PATCH") {
       return updateMiniAppVehicle(env.DB, ownerId, vehicleId, body);
