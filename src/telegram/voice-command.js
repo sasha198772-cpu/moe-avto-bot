@@ -477,9 +477,9 @@ export function isOilChangeMutationRequest(transcript, correctionRules = []) {
   const oilTopic = hasAny(normalized, ["масл", "oil", "май"]);
   if (!oilTopic) return false;
   const statusQuestion = hasAny(normalized, [
-    "когда менять", "когда следующ", "сколько осталось", "сколько до", "осталось до",
-    "қашан ауыстыру", "қашан май", "келесі май", "қанша км қал",
-    "when should", "when do i", "when is the next", "how long until", "how many km", "due for"
+    "когда менять", "когда замен", "когда помен", "когда следующ", "сколько осталось", "сколько до", "осталось до",
+    "қашан ауыстыру", "қашан ауыстыр", "қашан май", "келесі май", "қанша км қал",
+    "when should", "when do i", "when to replace", "when is the next", "how long until", "how many km", "due for"
   ]);
   if (statusQuestion) return false;
   return hasAny(normalized, [
