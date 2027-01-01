@@ -36,7 +36,7 @@ test("returns the valid active vehicle without changing the active link", async 
   assert.equal(db.calls.length, 1);
   assert.equal(
     db.calls[0].sql,
-    "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
+    "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage, v.vin FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
   );
   assert.deepEqual(db.calls[0].values, ["telegram-123"]);
 });
@@ -48,8 +48,8 @@ test("selects and activates the first vehicle when no valid active link exists",
   assert.equal(await getActiveVehicle(db, "telegram-456"), first);
   assert.equal(db.calls.length, 3);
   assert.deepEqual(db.calls.map(({ sql }) => sql), [
-    "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?",
-    "SELECT id, brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1",
+    "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage, v.vin FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?",
+    "SELECT id, brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1",
     "INSERT INTO user_active_vehicle (telegram_id, vehicle_id) VALUES (?, ?) ON CONFLICT(telegram_id) DO UPDATE SET vehicle_id = excluded.vehicle_id"
   ]);
   assert.deepEqual(db.calls[1].values, ["telegram-456"]);
@@ -61,7 +61,7 @@ test("returns null when the user has no valid active or owned vehicle", async ()
 
   assert.equal(await getActiveVehicle(db, "telegram-789"), null);
   assert.equal(db.calls.length, 2);
-  assert.equal(db.calls[1].sql, "SELECT id, brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1");
+  assert.equal(db.calls[1].sql, "SELECT id, brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1");
 });
 
 test("propagates database errors instead of silently selecting another vehicle", async () => {

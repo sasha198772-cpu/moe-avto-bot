@@ -7,12 +7,12 @@
  */
 export async function getActiveVehicle(db, telegramId) {
   let activeVehicle = await db.prepare(
-    "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
+    "SELECT v.id, v.brand, v.model, v.year, v.engine, v.engine_volume, v.mileage, v.vin FROM user_active_vehicle a JOIN vehicles v ON v.id = a.vehicle_id AND v.telegram_id = a.telegram_id WHERE a.telegram_id = ?"
   ).bind(telegramId).first();
 
   if (!activeVehicle) {
     const firstVehicle = await db.prepare(
-      "SELECT id, brand, model, year, engine, engine_volume, mileage FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1"
+      "SELECT id, brand, model, year, engine, engine_volume, mileage, vin FROM vehicles WHERE telegram_id = ? ORDER BY id LIMIT 1"
     ).bind(telegramId).first();
 
     if (firstVehicle) {
