@@ -437,6 +437,32 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
+        if (env.MINI_APP_ORIGIN) {
+          try {
+            const miniAppUrl = new URL(env.MINI_APP_ORIGIN);
+            if (miniAppUrl.protocol === "https:" && miniAppUrl.hostname) {
+              const miniAppButtonText = locale === "kk" ? "Гаражды ашу" : locale === "en" ? "Open garage" : "Открыть гараж";
+              await sendTelegram("setChatMenuButton", {
+                chat_id: chatId,
+                menu_button: {
+                  type: "web_app",
+                  text: miniAppButtonText,
+                  web_app: { url: miniAppUrl.toString() }
+                }
+              });
+              const menuCheckResponse = await requestTelegramApi(env.BOT_TOKEN, "getChatMenuButton", { chat_id: chatId });
+              const menuCheckResult = await menuCheckResponse.json();
+              console.log("Mini App menu button diagnostic: getChatMenuButton =", JSON.stringify({
+                httpStatus: menuCheckResponse.status,
+                ok: menuCheckResult.ok,
+                description: menuCheckResult.description,
+                result: menuCheckResult.result
+              }));
+            }
+          } catch (menuButtonError) {
+            console.error("Ошибка настройки кнопки Mini App:", menuButtonError);
+          }
+        }
         const textPayload = { chat_id: chatId, text: reply2, reply_markup: keyboard2 };
         if (parseMode2) textPayload.parse_mode = parseMode2;
         if (photoUrl2 && reply2.length > 950) {
@@ -2509,28 +2535,6 @@ if (state.step === "voice_document_confirm") {
         );
         if (!alreadyHasVoiceButton) {
           keyboard = { ...keyboard, keyboard: [...keyboard.keyboard, [{ text: voiceButtonText }]] };
-        }
-      }
-      if (text === "/start" && env.MINI_APP_ORIGIN) {
-        try {
-          const miniAppUrl = new URL(env.MINI_APP_ORIGIN);
-          if (miniAppUrl.protocol === "https:" && miniAppUrl.hostname) {
-            const menuButtonText = locale === "kk" ? "Гаражды ашу" : locale === "en" ? "Open garage" : "Открыть гараж";
-            const menuButtonResponse = await requestTelegramApi(env.BOT_TOKEN, "setChatMenuButton", {
-              chat_id: chatId,
-              menu_button: {
-                type: "web_app",
-                text: menuButtonText,
-                web_app: { url: miniAppUrl.toString() }
-              }
-            });
-            const menuButtonResult = await menuButtonResponse.json();
-            if (!menuButtonResponse.ok || !menuButtonResult.ok) {
-              console.error("Не удалось настроить кнопку Mini App:", menuButtonResult.description || menuButtonResponse.status);
-            }
-          }
-        } catch (menuButtonError) {
-          console.error("Ошибка настройки кнопки Mini App:", menuButtonError);
         }
       }
       if (updateId !== null) {
