@@ -19,12 +19,12 @@ async function startMiniApp() {
   try {
     const [bootstrap] = await Promise.all([getBootstrap(), minimumSplashTime]);
     initLocalization(bootstrap?.user?.language || localStorage.getItem("auto-helper-language") || "ru");
-    const telegramUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
-    const displayName = [telegramUser?.first_name, telegramUser?.last_name].filter(Boolean).join(" ");
-    const avatar = document.querySelector(".topbar .avatar");
-    if (avatar) {
-      avatar.textContent = displayName ? Array.from(displayName.trim())[0].toLocaleUpperCase() : "•";
-      if (displayName) avatar.setAttribute("aria-label", displayName);
+    const communityCount = document.querySelector("#community-count");
+    if (communityCount) {
+      const total = Number(bootstrap?.communityCount);
+      communityCount.textContent = Number.isSafeInteger(total) && total >= 0
+        ? total.toLocaleString("ru-RU")
+        : "—";
     }
     initNavigation({ bootstrap });
     dismissLaunchSplash();

@@ -24,7 +24,15 @@
         <h1 id="screen-title">Мой гараж</h1>
         <p class="brand-tagline">Твой автомобиль. Под твоим контролем.</p>
       </div>
-      <div class="avatar" aria-label="Профиль">А</div>
+      <div id="community-counter" class="community-counter" hidden aria-label="Участники сообщества">
+        <span class="community-counter-label">УЧАСТНИКИ</span>
+        <svg class="community-counter-frame" viewBox="0 0 112 48" role="img" aria-label="Количество участников">
+          <path d="M17 3 H95 L109 24 L95 45 H17 L3 24 Z" fill="rgba(27,48,60,.82)"/>
+          <path d="M17 3 H39 M73 3 H95 L109 24 M109 24 L95 45 H73 M39 45 H17 L3 24" fill="none" stroke="#72c9d9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M17 3 H28 M84 45 H95" stroke="#a4edf0" stroke-width="2.2" stroke-linecap="round"/>
+          <text id="community-count" x="56" y="32" text-anchor="middle" fill="#eafaff" font-size="23" font-family="Roboto Condensed, Arial Narrow, sans-serif" font-weight="700">—</text>
+        </svg>
+      </div>
     </header>
 
     <main id="screen" class="screen" aria-live="polite"></main>
