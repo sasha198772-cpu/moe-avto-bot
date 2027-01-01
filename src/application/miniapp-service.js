@@ -28,6 +28,26 @@ async function requireOwnedVehicle(db, ownerId, vehicleId) {
   return { id, ...vehicle };
 }
 
+
+function oilDateToStorage(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    throw new RangeError("Oil change date must be a valid date");
+  }
+  const [year, month, day] = value.split("-");
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (date.getUTCFullYear() !== Number(year) || date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) {
+    throw new RangeError("Oil change date must be a valid date");
+  }
+  return `${day}.${month}.${year}`;
+}
+
+async function getOilMaintenanceRecords(db, ownerId, vehicleId) {
+  const result = await db.prepare(
+    "SELECT id, service_name, service_date, mileage, cost, notes FROM maintenance WHERE telegram_id = ? AND vehicle_id = ?"
+  ).bind(ownerId, vehicleId).all();
+  return (result.results || []).filter((item) => /масл|oil/i.test(`${item.service_name || ""} ${item.notes || ""}`));
+}
+
 export async function getMiniAppBootstrap(db, ownerId) {
   const [profile, vehicles, activeVehicle, language] = await Promise.all([
     getUserProfileData(db, ownerId),
@@ -101,13 +121,45 @@ export async function updateMiniAppOilSettings(db, ownerId, vehicleId, values) {
   const id = assertId(vehicleId, "Vehicle ID");
   const current = await getVehicleMileageDetailsForUser(db, id, ownerId);
   if (!current) throw new MiniAppNotFoundError("Vehicle not found");
-  if (values.lastOilChangeMileage !== undefined) {
-    await setLastOilChangeMileageForUser(db, values.lastOilChangeMileage, id, ownerId, current.mileage);
+  if (!values || !Number.isSafeInteger(values.lastOilChangeMileage) || !Number.isInteger(values.intervalKm)) {
+    throw new RangeError("Oil change mileage and interval are required");
   }
-  if (values.intervalKm !== undefined) {
-    await setOilChangeIntervalForUser(db, values.intervalKm, id, ownerId);
+  if (values.lastOilChangeMileage > Number(current.mileage)) {
+    throw new RangeError("Last oil change mileage cannot exceed current mileage");
+  }
+  const serviceDate = oilDateToStorage(values.lastOilChangeDate);
+  await setLastOilChangeMileageForUser(db, values.lastOilChangeMileage, id, ownerId, current.mileage);
+  await setOilChangeIntervalForUser(db, values.intervalKm, id, ownerId);
+  const records = await getOilMaintenanceRecords(db, ownerId, id);
+  const latest = records.sort((a, b) => Number(b.id) - Number(a.id))[0];
+  if (latest) {
+    await db.prepare(
+      "UPDATE maintenance SET service_name = ?, service_date = ?, mileage = ?, notes = ? WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+    ).bind("Замена моторного масла", serviceDate, values.lastOilChangeMileage, "Запись из карточки моторного масла", latest.id, ownerId, id).run();
+  } else {
+    await createMaintenanceRecordForUser(db, ownerId, id, {
+      service_name: "Замена моторного масла",
+      service_date: serviceDate,
+      mileage: values.lastOilChangeMileage,
+      cost: 0,
+      notes: "Запись из карточки моторного масла"
+    }, null);
   }
   return getOilChangeSettings(db, id, ownerId);
+}
+
+export async function deleteMiniAppOilSettings(db, ownerId, vehicleId) {
+  const id = assertId(vehicleId, "Vehicle ID");
+  await requireOwnedVehicle(db, ownerId, id);
+  const records = await getOilMaintenanceRecords(db, ownerId, id);
+  const statements = records.map((record) => db.prepare(
+    "DELETE FROM maintenance WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
+  ).bind(record.id, ownerId, id));
+  if (statements.length) await db.batch(statements);
+  await db.prepare(
+    "UPDATE vehicles SET oil_change_mileage = NULL, oil_change_interval_km = NULL, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?"
+  ).bind(id, ownerId).run();
+  return { deletedHistoryRecords: records.length };
 }
 
 export async function createMiniAppExpense(db, ownerId, vehicleId, expense) {
