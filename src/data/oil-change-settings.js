@@ -31,7 +31,7 @@ export async function deleteOilChangeSettings(db, telegramId, vehicleId, oilType
 export async function listOilChangesDueForNotification(db) {
   const result = await db.prepare(
     "SELECT o.id, o.telegram_id, o.vehicle_id, o.oil_type, o.last_change_mileage, o.interval_km, v.mileage AS current_mileage, v.brand, v.model, COALESCE(p.language, 'ru') AS language FROM oil_change_settings o JOIN vehicles v ON v.id = o.vehicle_id AND v.telegram_id = o.telegram_id LEFT JOIN user_preferences p ON p.telegram_id = o.telegram_id WHERE o.notified = 0 AND v.mileage >= o.last_change_mileage + o.interval_km - 500"
-  ).all();
+  ).bind().all();
   return result.results || [];
 }
 
