@@ -1238,7 +1238,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     try {
       if (action === "oil-edit" || action === "oil-add") {
         await updateOilSettings(vehicleId, {
-          oilType: String(data.get("oil_type") || "engine"),
+          oilType: String(data.get("oil_type") || ""),
           lastOilChangeDate: String(data.get("oil_date") || ""),
           lastOilChangeMileage: Number(data.get("oil_mileage")),
           intervalKm: Number(data.get("oil_interval")),
