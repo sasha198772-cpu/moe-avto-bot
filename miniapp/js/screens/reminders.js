@@ -105,7 +105,7 @@ function oilChangeMarkup(dashboard) {
         <div class="oil-status-tile"><span>Следующая замена</span><strong>${configured ? number(nextMileage) + " км" : "—"}</strong></div>
       </div>
       <p class="oil-status-remaining oil-status-remaining-${statusClass}">${remainingText}</p>
-      ${oilNotes ? `<div class="oil-status-note"><span>Примечание</span><p>${escapeHtml(oilNotes)}</p></div>` : ""}
+      <div class="oil-status-note"><span>Примечание</span><p>${oilNotes ? escapeHtml(oilNotes) : "Не добавлено"}</p></div>
       <div class="oil-status-actions" aria-label="Действия: ${title}">
         <button type="button" class="oil-status-action oil-status-edit" data-oil-action="edit" data-oil-type="${oilType}"
           data-oil-date="${escapeHtml(lastDate)}" data-oil-mileage="${hasLastMileage && Number.isSafeInteger(lastMileage) ? lastMileage : ""}"
