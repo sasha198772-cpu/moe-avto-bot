@@ -86,6 +86,14 @@ function actionFormMarkup(action, vehicle, record = null) {
         <label>Интервал замены, км<input name="oil_interval" type="number" min="1000" max="50000" step="500" required inputmode="numeric" value="${Number.isInteger(Number(record?.oilInterval)) && Number(record.oilInterval) >= 1000 ? Number(record.oilInterval) : 8000}"></label>
         <p class="form-hint">Изменения обновят карточку и запись о замене масла в истории обслуживания.</p>`
     },
+    "oil-add": {
+      title: "Добавить данные о масле",
+      fields: `
+        <label>Дата последней замены<input name="oil_date" type="date" required value="${today}"></label>
+        <label>Пробег при замене, км<input name="oil_mileage" type="number" min="0" max="${mileage}" step="1" required inputmode="numeric" value="${mileage}"></label>
+        <label>Интервал замены, км<input name="oil_interval" type="number" min="1000" max="50000" step="500" required inputmode="numeric" value="8000"></label>
+        <p class="form-hint">Сохраним дату, пробег и интервал. Карточка масла и расчёт следующей замены появятся в гараже.</p>`
+    },
     service: {
       title: "Запись обслуживания",
       fields: `
@@ -1192,13 +1200,13 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     if (status) status.textContent = "Сохраняем…";
 
     try {
-      if (action === "oil-edit") {
+      if (action === "oil-edit" || action === "oil-add") {
         await updateOilSettings(vehicleId, {
           lastOilChangeDate: String(data.get("oil_date") || ""),
           lastOilChangeMileage: Number(data.get("oil_mileage")),
           intervalKm: Number(data.get("oil_interval"))
         });
-        activeTab = "reminders";
+        activeTab = action === "oil-add" ? "finance" : "reminders";
       } else if (action === "expense" || action === "expense-edit") {
         const expense = {
           category: String(data.get("category") || "").trim(),
