@@ -1,5 +1,5 @@
 import { validateTelegramWebAppInitData } from "../telegram/webapp-auth.js";
-import { transcribeVoiceAudio } from "../telegram/voice-input.js";
+import { transcribeVoiceAudio, VoiceInputError } from "../telegram/voice-input.js";
 import { parseVoiceCommand } from "../telegram/voice-command.js";
 import { enrichVoiceExpenseIntent } from "../telegram/voice-expense-intent.js";
 import { enrichVoiceDocumentIntent } from "../telegram/voice-document-intent.js";
@@ -339,15 +339,19 @@ export async function handleMiniAppApi(request, env) {
       // Log only a fixed reason code; never log initData, hashes, tokens, or user data.
       console.warn("Mini App auth rejected:", error.diagnosticCode);
     }
-    const status = Number.isInteger(error?.status)
+    const voiceError = error instanceof VoiceInputError;
+    const voiceStatus = voiceError
+      ? (error.code === "NOT_CONFIGURED" || error.code === "TRANSCRIPTION_FAILED" ? 503 : 400)
+      : null;
+    const status = voiceStatus ?? (Number.isInteger(error?.status)
       ? error.status
       : error?.name === "MiniAppNotFoundError"
         ? 404
         : error instanceof TypeError || error instanceof RangeError
           ? 400
-          : 500;
+          : 500);
     if (status >= 500) console.error("Mini App API error:", error);
-    const message = status >= 500 ? "Internal server error" : error.message;
+    const message = status >= 500 && !voiceError ? "Internal server error" : error.message;
     return jsonResponse({ ok: false, error: message }, status, configuredOrigin);
   }
 }
