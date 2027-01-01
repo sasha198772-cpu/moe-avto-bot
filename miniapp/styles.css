@@ -251,6 +251,61 @@ h1 { margin:0; font-size:28px; letter-spacing:-.045em; }
 }
 
 
+
+/* Ornate corner controls for the oil card */
+.oil-status-panel { position:relative; padding-bottom:62px; }
+.oil-status-actions {
+  position:absolute;
+  right:14px;
+  bottom:12px;
+  left:14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  pointer-events:none;
+}
+.oil-status-action {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:50%;
+  background:
+    linear-gradient(145deg,#142631,#0b151e) padding-box,
+    conic-gradient(from 35deg,#e8d39b,#75e2dc,#8ba9ff,#c99aff,#f0c77e,#e8d39b) border-box;
+  color:#dffcff;
+  box-shadow:0 0 0 2px rgba(7,16,23,.75),0 0 13px rgba(85,217,232,.16),inset 0 1px rgba(255,255,255,.13);
+  cursor:pointer;
+  pointer-events:auto;
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
+}
+.oil-status-action::before {
+  position:absolute;
+  inset:3px;
+  border:1px solid rgba(229,211,155,.34);
+  border-radius:50%;
+  content:"";
+}
+.oil-status-action svg {
+  position:relative;
+  z-index:1;
+  width:16px;
+  height:16px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.oil-status-edit { color:#8cebe5; }
+.oil-status-delete { color:#ffb5a9; background:linear-gradient(145deg,#2a1c22,#17121b) padding-box,conic-gradient(from 35deg,#f0c77e,#ff9f9f,#d58bba,#f0c77e) border-box; }
+.oil-status-action:active { transform:scale(.92); filter:brightness(1.18); }
+.oil-status-action:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+.oil-status-action:disabled { opacity:.55; cursor:wait; }
+
 /* Profile and appearance settings */
 .profile-screen { display:grid; gap:16px; }
 .profile-identity { display:flex; align-items:center; gap:14px; padding:4px 2px 8px; }

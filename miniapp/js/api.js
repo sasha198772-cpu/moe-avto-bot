@@ -186,3 +186,14 @@ export async function submitVoiceCommand(audioBlob, durationSeconds) {
   }
   return payload.data;
 }
+
+export function updateOilSettings(vehicleId, settings) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/oil-settings`, { method: "PATCH", body: settings });
+}
+
+export function deleteOilSettings(vehicleId) {
+  return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/oil-settings`, {
+    method: "DELETE",
+    headers: { "X-Confirm-Delete": "true" }
+  });
+}
