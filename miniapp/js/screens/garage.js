@@ -130,6 +130,5 @@ export function renderGarage(bootstrap = null, connectionError = "") {
         <article class="detail-tile detail-tile-vin"><span>VIN / номер рамы</span><strong>${escapeHtml(active.vin || "Не указан")}</strong><small>Идентификационный номер автомобиля</small></article>
       </div>
     </section>
-    <p class="notice">Подключение к тестовой базе. Пока доступна загрузка данных гаража.</p>
   `;
 }
