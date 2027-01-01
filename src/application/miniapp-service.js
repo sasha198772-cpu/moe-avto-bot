@@ -138,14 +138,14 @@ export async function updateMiniAppOilSettings(db, ownerId, vehicleId, values) {
   if (latest) {
     await db.prepare(
       "UPDATE maintenance SET service_name = ?, service_date = ?, mileage = ?, notes = ? WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
-    ).bind("Замена моторного масла", serviceDate, values.lastOilChangeMileage, "Запись из карточки моторного масла", latest.id, ownerId, id).run();
+    ).bind("Замена моторного масла", serviceDate, values.lastOilChangeMileage, String(values.notes ?? "").trim(), latest.id, ownerId, id).run();
   } else {
     await createMaintenanceRecordForUser(db, ownerId, id, {
       service_name: "Замена моторного масла",
       service_date: serviceDate,
       mileage: values.lastOilChangeMileage,
       cost: 0,
-      notes: "Запись из карточки моторного масла"
+      notes: String(values.notes ?? "").trim()
     }, null);
   }
   return getOilChangeSettings(db, id, ownerId);
