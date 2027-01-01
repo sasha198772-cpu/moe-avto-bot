@@ -3536,3 +3536,21 @@ body {
 .vehicle-actions .action-chip-reminder > span {
   transform:translateX(-5px);
 }
+
+
+/* Give the reminder label enough real flex space so its final glyph is not clipped. */
+.vehicle-actions .action-chip-reminder {
+  gap:5px;
+  padding-left:8px;
+  padding-right:8px;
+}
+.vehicle-actions .action-chip-reminder .action-chip-icon {
+  flex-basis:32px;
+  width:32px;
+  height:32px;
+}
+.vehicle-actions .action-chip-reminder > span {
+  flex:0 1 auto;
+  min-width:max-content;
+  overflow:visible;
+}
