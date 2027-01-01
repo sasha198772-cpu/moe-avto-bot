@@ -3464,10 +3464,10 @@ body {
 
 /* Refined oil-note tile: narrower footprint, matching framed tiles, clearer label */
 .oil-status-note {
-  width:calc(100% - 48px);
-  max-width:420px;
+  width:calc(100% - 76px);
+  max-width:360px;
   min-width:0;
-  justify-self:start;
+  justify-self:center;
   padding:10px 12px;
   border:1px solid transparent;
   border-radius:3px 12px 3px 12px;
@@ -3492,5 +3492,5 @@ body {
   line-height:1.5;
 }
 @media (max-width:360px) {
-  .oil-status-note { width:calc(100% - 42px); padding:9px 10px; }
+   .oil-status-note { width:calc(100% - 68px); max-width:320px; justify-self:center; padding:9px 10px; }
 }
