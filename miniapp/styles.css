@@ -3460,3 +3460,37 @@ body {
 .oil-status-note { display:grid; gap:5px; padding:11px 12px; border:1px solid rgba(154,210,222,.16); border-radius:12px; background:rgba(4,12,18,.24); }
 .oil-status-note span { color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
 .oil-status-note p { margin:0; color:var(--text); font-size:12px; line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap; }
+
+
+/* Refined oil-note tile: narrower footprint, matching framed tiles, clearer label */
+.oil-status-note {
+  width:calc(100% - 48px);
+  max-width:420px;
+  min-width:0;
+  justify-self:start;
+  padding:10px 12px;
+  border:1px solid transparent;
+  border-radius:3px 12px 3px 12px;
+  background:
+    linear-gradient(145deg,rgba(13,25,34,.98),rgba(7,15,23,.96)) padding-box,
+    linear-gradient(135deg,rgba(240,210,157,.72),rgba(91,206,206,.42) 52%,rgba(171,143,216,.55)) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 10px rgba(0,0,0,.16);
+}
+.oil-status-note span {
+  color:#e8c98f;
+  font-family:Georgia,"Palatino Linotype",serif;
+  font-size:11px;
+  font-style:italic;
+  font-weight:700;
+  letter-spacing:.045em;
+  text-transform:none;
+  text-shadow:0 1px 3px #000,0 0 7px rgba(232,201,143,.2);
+}
+.oil-status-note p {
+  color:#e8f2ed;
+  font-size:12px;
+  line-height:1.5;
+}
+@media (max-width:360px) {
+  .oil-status-note { width:calc(100% - 42px); padding:9px 10px; }
+}
