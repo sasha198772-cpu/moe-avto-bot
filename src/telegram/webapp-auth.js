@@ -3,8 +3,8 @@ const DEFAULT_MAX_AGE_SECONDS = 60 * 60;
 const DEFAULT_FUTURE_TOLERANCE_SECONDS = 30;
 const MAX_INIT_DATA_LENGTH = 16 * 1024;
 
-function invalidInitData() {
-  return Object.assign(new Error("Invalid Telegram Mini App initData"), { status: 401 });
+function invalidInitData(diagnosticCode) {
+  return Object.assign(new Error("Invalid Telegram Mini App initData"), { status: 401, diagnosticCode });
 }
 
 function toHex(bytes) {
@@ -52,19 +52,19 @@ export async function validateTelegramWebAppInitData(rawInitData, botToken, opti
     futureToleranceSeconds < 0 ||
     !Number.isSafeInteger(nowSeconds)
   ) {
-    throw invalidInitData();
+    throw invalidInitData("invalid_input");
   }
 
   let params;
   try {
     params = new URLSearchParams(rawInitData);
   } catch {
-    throw invalidInitData();
+    throw invalidInitData("malformed_query");
   }
 
   const values = new Map();
   for (const [key, value] of params.entries()) {
-    if (values.has(key)) throw invalidInitData();
+    if (values.has(key)) throw invalidInitData("duplicate_parameter");
     values.set(key, value);
   }
 
@@ -79,13 +79,13 @@ export async function validateTelegramWebAppInitData(rawInitData, botToken, opti
     !/^\d+$/.test(authDateRaw) ||
     typeof userRaw !== "string"
   ) {
-    throw invalidInitData();
+    throw invalidInitData("missing_or_invalid_required_fields");
   }
 
   const authDate = Number(authDateRaw);
-  if (!Number.isSafeInteger(authDate)) throw invalidInitData();
-  if (authDate > nowSeconds + futureToleranceSeconds) throw invalidInitData();
-  if (maxAgeSeconds > 0 && nowSeconds - authDate > maxAgeSeconds) throw invalidInitData();
+  if (!Number.isSafeInteger(authDate)) throw invalidInitData("invalid_auth_date");
+  if (authDate > nowSeconds + futureToleranceSeconds) throw invalidInitData("auth_date_in_future");
+  if (maxAgeSeconds > 0 && nowSeconds - authDate > maxAgeSeconds) throw invalidInitData("auth_date_expired");
 
   const dataCheckString = Array.from(values.entries())
     .filter(([key]) => key !== "hash" && key !== "signature")
@@ -97,18 +97,18 @@ export async function validateTelegramWebAppInitData(rawInitData, botToken, opti
   const calculatedHash = toHex(await hmacSha256(secretKey, dataCheckString));
 
   if (!constantTimeEqual(calculatedHash, receivedHash.toLowerCase())) {
-    throw invalidInitData();
+    throw invalidInitData("hash_mismatch");
   }
 
   let user;
   try {
     user = JSON.parse(userRaw);
   } catch {
-    throw invalidInitData();
+    throw invalidInitData("invalid_user_json");
   }
 
   if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
-    throw invalidInitData();
+    throw invalidInitData("invalid_user_id");
   }
 
   return {
