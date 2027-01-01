@@ -81,9 +81,9 @@ test("Mini App API derives the account owner only from verified Telegram initDat
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
   const firstKey = await webcrypto.subtle.importKey(
-    "raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+    "raw", encoder.encode(token), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
   );
-  const secret = await webcrypto.subtle.sign("HMAC", firstKey, encoder.encode(token));
+  const secret = await webcrypto.subtle.sign("HMAC", firstKey, encoder.encode("WebAppData"));
   const secondKey = await webcrypto.subtle.importKey(
     "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
   );
