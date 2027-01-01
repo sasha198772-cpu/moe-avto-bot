@@ -277,7 +277,12 @@ async function dispatch(request, env, ownerId, url) {
   if (parts.length === 2 && parts[0] === "voice" && parts[1] === "command" && method === "POST") {
     return handleMiniAppVoiceCommand(request, env, ownerId);
   }
-  if (parts.length === 3 && parts[0] === "vehicles" && parts[2] === "photo" && method === "POST") {\n    const vehicleId = parseId(parts[1]);\n    if (!vehicleId) throw routeNotFound();\n    return uploadMiniAppVehiclePhoto(request, env.DB, ownerId, vehicleId, env.BOT_TOKEN);\n  }\n  const body = ["POST", "PATCH"].includes(method) ? await readJsonBody(request) : null;
+  if (parts.length === 3 && parts[0] === "vehicles" && parts[2] === "photo" && method === "POST") {
+    const vehicleId = parseId(parts[1]);
+    if (!vehicleId) throw routeNotFound();
+    return uploadMiniAppVehiclePhoto(request, env.DB, ownerId, vehicleId, env.BOT_TOKEN);
+  }
+  const body = ["POST", "PATCH"].includes(method) ? await readJsonBody(request) : null;
 
   if (parts.length === 1 && parts[0] === "bootstrap" && method === "GET") {
     return getMiniAppBootstrap(env.DB, ownerId);
