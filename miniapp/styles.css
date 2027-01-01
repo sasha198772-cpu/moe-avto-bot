@@ -3530,3 +3530,9 @@ body {
   .community-counter-frame { width:84px; height:37px; }
   .community-counter-label { font-size:7px; }
 }
+
+
+/* Nudge only the reminder label toward its icon; preserve font size and spacing. */
+.vehicle-actions .action-chip-reminder > span {
+  transform:translateX(-2px);
+}
