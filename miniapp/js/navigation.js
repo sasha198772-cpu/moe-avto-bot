@@ -2,7 +2,7 @@ import { renderGarage } from "./screens/garage.js";
 import {
   getBootstrap, getVehicleDashboard, switchActiveVehicle, createVehicle, updateVehicle, getVehiclePhoto, uploadVehiclePhoto,
   createExpense, updateExpense, deleteExpense, createMaintenance, createReminder, updateReminder, deleteReminder, updateMileage, submitVoiceCommand,
-  createDocument, updateDocument, deleteDocument, getDocumentHistory
+  createDocument, updateDocument, deleteDocument, getDocumentHistory, updateOilSettings, deleteOilSettings
 } from "./api.js";
 import { renderDocuments } from "./screens/documents.js";
 import { renderFinance } from "./screens/finance.js";
@@ -77,6 +77,14 @@ function actionFormMarkup(action, vehicle, record = null) {
     "expense-edit": {
       title: "Редактировать расход",
       fields: expenseFields
+    },
+    "oil-edit": {
+      title: "Данные о моторном масле",
+      fields: `
+        <label>Дата последней замены<input name="oil_date" type="date" required value="${record?.oilDate || today}"></label>
+        <label>Пробег при замене, км<input name="oil_mileage" type="number" min="0" max="${mileage}" step="1" required inputmode="numeric" value="${Number.isSafeInteger(Number(record?.oilMileage)) ? Number(record.oilMileage) : mileage}"></label>
+        <label>Интервал замены, км<input name="oil_interval" type="number" min="1000" max="50000" step="500" required inputmode="numeric" value="${Number.isInteger(Number(record?.oilInterval)) && Number(record.oilInterval) >= 1000 ? Number(record.oilInterval) : 8000}"></label>
+        <p class="form-hint">Изменения обновят карточку и запись о замене масла в истории обслуживания.</p>`
     },
     service: {
       title: "Запись обслуживания",
@@ -738,6 +746,63 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     });
   });
 
+  // Oil-card actions run in capture phase so the two controls stay independent.
+  document.addEventListener("click", async (event) => {
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    if (!target) return;
+    const oilAction = target.closest("[data-oil-action]");
+    const deleteConfirm = target.closest("[data-oil-delete-confirm]");
+    const deleteCancel = target.closest("[data-oil-delete-cancel]");
+    const deleteBackdrop = target.matches("[data-oil-delete-modal]");
+    if (!oilAction && !deleteConfirm && !deleteCancel && !deleteBackdrop) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (deleteCancel || deleteBackdrop) {
+      screen.querySelector("[data-oil-delete-modal]")?.remove();
+      return;
+    }
+    const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
+    if (!vehicleId) { showFeedback("Не удалось определить автомобиль.", true); return; }
+    if (oilAction?.dataset.oilAction === "edit") {
+      openActionForm("oil-edit", {
+        oilDate: oilAction.dataset.oilDate && oilAction.dataset.oilDate !== "Не указана" ? fromDotDate(oilAction.dataset.oilDate) : todayISO(),
+        oilMileage: oilAction.dataset.oilMileage,
+        oilInterval: oilAction.dataset.oilInterval
+      });
+      return;
+    }
+    if (oilAction?.dataset.oilAction === "delete") {
+      screen.querySelector("[data-oil-delete-modal]")?.remove();
+      screen.insertAdjacentHTML("beforeend", `
+        <div class="action-modal-backdrop" data-oil-delete-modal>
+          <section class="action-modal" role="dialog" aria-modal="true" aria-labelledby="oil-delete-title">
+            <div class="action-modal-heading"><div><p class="eyebrow">ПОДТВЕРЖДЕНИЕ</p><h2 id="oil-delete-title">Удалить все данные масла?</h2></div></div>
+            <p class="form-hint">Будут удалены пробег замены, интервал и все записи о замене масла в истории. Остальные записи обслуживания сохранятся. Восстановить данные будет нельзя.</p>
+            <div class="action-modal-buttons">
+              <button type="button" class="action-modal-cancel" data-oil-delete-cancel>Отмена</button>
+              <button type="button" class="action-modal-submit" data-oil-delete-confirm>Удалить всё</button>
+            </div>
+          </section>
+        </div>`);
+      return;
+    }
+    if (deleteConfirm) {
+      deleteConfirm.disabled = true;
+      deleteConfirm.textContent = "Удаляем…";
+      try {
+        await deleteOilSettings(vehicleId);
+        screen.querySelector("[data-oil-delete-modal]")?.remove();
+        await refreshData();
+        showTab("reminders");
+        showFeedback("Данные о моторном масле полностью удалены.");
+      } catch (error) {
+        deleteConfirm.disabled = false;
+        deleteConfirm.textContent = "Удалить всё";
+        showFeedback(error?.message || "Не удалось удалить данные масла.", true);
+      }
+    }
+  }, true);
+
   // Handle finance row actions in the document capture phase. This bypasses
   // any bubbling handlers in Telegram's embedded WebView.
   document.addEventListener("click", async (event) => {
@@ -1035,7 +1100,14 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     if (status) status.textContent = "Сохраняем…";
 
     try {
-      if (action === "expense" || action === "expense-edit") {
+      if (action === "oil-edit") {
+        await updateOilSettings(vehicleId, {
+          lastOilChangeDate: String(data.get("oil_date") || ""),
+          lastOilChangeMileage: Number(data.get("oil_mileage")),
+          intervalKm: Number(data.get("oil_interval"))
+        });
+        activeTab = "reminders";
+      } else if (action === "expense" || action === "expense-edit") {
         const expense = {
           category: String(data.get("category") || "").trim(),
           expense_date: toDotDate(data.get("date")),
