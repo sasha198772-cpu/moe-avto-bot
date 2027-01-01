@@ -79,22 +79,30 @@ function actionFormMarkup(action, vehicle, record = null) {
       fields: expenseFields
     },
     "oil-edit": {
-      title: "Данные о моторном масле",
+      title: "Данные о масле",
       fields: `
+        <label>Вид масла<select name="oil_type" required>
+          <option value="engine" ${record?.oilType !== "transmission" ? "selected" : ""}>Двигатель</option>
+          <option value="transmission" ${record?.oilType === "transmission" ? "selected" : ""}>Коробка передач</option>
+        </select></label>
         <label>Дата последней замены<input name="oil_date" type="date" required value="${record?.oilDate || today}"></label>
         <label>Пробег при замене, км<input name="oil_mileage" type="number" min="0" max="${mileage}" step="1" required inputmode="numeric" value="${record?.oilMileage !== "" && Number.isSafeInteger(Number(record?.oilMileage)) ? Number(record.oilMileage) : mileage}"></label>
         <label>Интервал замены, км<input name="oil_interval" type="number" min="1000" max="50000" step="500" required inputmode="numeric" value="${Number.isInteger(Number(record?.oilInterval)) && Number(record.oilInterval) >= 1000 ? Number(record.oilInterval) : 8000}"></label>
         <label>Примечание / марка масла<textarea name="oil_notes" rows="2" maxlength="500" placeholder="Например: Mobil 1 ESP 5W-30">${escapeHtml(record?.oilNotes || "")}</textarea></label>
-        <p class="form-hint">Изменения обновят карточку и запись о замене масла в истории обслуживания.</p>`
+        <p class="form-hint">Изменится только выбранный вид масла. Второй расчёт останется без изменений.</p>`
     },
     "oil-add": {
       title: "Добавить данные о масле",
       fields: `
-        <label>Дата последней замены<input name="oil_date" type="date" required value="${today}"></label>
-        <label>Пробег при замене, км<input name="oil_mileage" type="number" min="0" max="${mileage}" step="1" required inputmode="numeric" value="${mileage}"></label>
-        <label>Интервал замены, км<input name="oil_interval" type="number" min="1000" max="50000" step="500" required inputmode="numeric" value="8000"></label>
-        <label>Примечание / марка масла<textarea name="oil_notes" rows="2" maxlength="500" placeholder="Например: Mobil 1 ESP 5W-30"></textarea></label>
-        <p class="form-hint">Сохраним дату, пробег, интервал и примечание. Карточка масла и расчёт следующей замены появятся в гараже.</p>`
+        <label>Вид масла<select name="oil_type" required>
+          <option value="engine" ${record?.oilType !== "transmission" ? "selected" : ""}>Двигатель</option>
+          <option value="transmission" ${record?.oilType === "transmission" ? "selected" : ""}>Коробка передач</option>
+        </select></label>
+        <label>Дата последней замены<input name="oil_date" type="date" required value="${record?.oilDate || today}"></label>
+        <label>Пробег при замене, км<input name="oil_mileage" type="number" min="0" max="${mileage}" step="1" required inputmode="numeric" value="${record?.oilMileage ?? mileage}"></label>
+        <label>Интервал замены, км<input name="oil_interval" type="number" min="1000" max="50000" step="500" required inputmode="numeric" value="${record?.oilInterval || 8000}"></label>
+        <label>Примечание / марка масла<textarea name="oil_notes" rows="2" maxlength="500" placeholder="Например: Mobil 1 ESP 5W-30">${escapeHtml(record?.oilNotes || "")}</textarea></label>
+        <p class="form-hint">Заполни данные для двигателя или коробки. Расчёты и напоминания будут независимыми.</p>`
     },
     service: {
       title: "Запись обслуживания",
@@ -656,6 +664,11 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
     const data = command.data || {};
     const vehicle = bootstrap?.activeVehicle ?? bootstrap?.vehicles?.[0] ?? null;
+    if (command.intent === "oil_settings_form") {
+      openActionForm("oil-add");
+      showFeedback(`Распознано: «${transcript}». Заполни форму и выбери двигатель или коробку. Ничего не изменится до нажатия «Сохранить».`);
+      return;
+    }
     if (!await confirmVoiceCommand(transcript)) {
       showFeedback("Голосовая команда отменена. Ничего не изменено.");
       return;
@@ -853,10 +866,11 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     const target = event.target instanceof Element ? event.target : event.target?.parentElement;
     if (!target) return;
     const oilAction = target.closest("[data-oil-action]");
+    const oilAdd = target.closest("[data-oil-add]");
     const deleteConfirm = target.closest("[data-oil-delete-confirm]");
     const deleteCancel = target.closest("[data-oil-delete-cancel]");
     const deleteBackdrop = target.matches("[data-oil-delete-modal]");
-    if (!oilAction && !deleteConfirm && !deleteCancel && !deleteBackdrop) return;
+    if (!oilAction && !oilAdd && !deleteConfirm && !deleteCancel && !deleteBackdrop) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (deleteCancel || deleteBackdrop) {
@@ -865,13 +879,19 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     }
     const vehicleId = bootstrap?.activeVehicle?.id ?? bootstrap?.vehicles?.[0]?.id;
     if (!vehicleId) { showFeedback("Не удалось определить автомобиль.", true); return; }
+    if (oilAdd) {
+      openActionForm("oil-add");
+      return;
+    }
     if (oilAction?.dataset.oilAction === "edit") {
-      openActionForm("oil-edit", {
+      const record = {
+        oilType: oilAction.dataset.oilType || "engine",
         oilDate: oilAction.dataset.oilDate && oilAction.dataset.oilDate !== "Не указана" ? fromDotDate(oilAction.dataset.oilDate) : todayISO(),
         oilMileage: oilAction.dataset.oilMileage,
         oilInterval: oilAction.dataset.oilInterval,
         oilNotes: oilAction.dataset.oilNotes || ""
-      });
+      };
+      openActionForm(oilAction.dataset.oilMileage || oilAction.dataset.oilInterval ? "oil-edit" : "oil-add", record);
       return;
     }
     if (oilAction?.dataset.oilAction === "delete") {
@@ -879,11 +899,11 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       screen.insertAdjacentHTML("beforeend", `
         <div class="action-modal-backdrop" data-oil-delete-modal>
           <section class="action-modal" role="dialog" aria-modal="true" aria-labelledby="oil-delete-title">
-            <div class="action-modal-heading"><div><p class="eyebrow">ПОДТВЕРЖДЕНИЕ</p><h2 id="oil-delete-title">Удалить все данные масла?</h2></div></div>
-            <p class="form-hint">Будут удалены пробег замены, интервал и все записи о замене масла в истории. Остальные записи обслуживания сохранятся. Восстановить данные будет нельзя.</p>
+            <div class="action-modal-heading"><div><p class="eyebrow">ПОДТВЕРЖДЕНИЕ</p><h2 id="oil-delete-title">Удалить данные о масле?</h2></div></div>
+            <p class="form-hint">Будут полностью удалены только данные выбранного вида масла. Второй вид масла останется без изменений.</p>
             <div class="action-modal-buttons">
               <button type="button" class="action-modal-cancel" data-oil-delete-cancel>Отмена</button>
-              <button type="button" class="action-modal-submit" data-oil-delete-confirm>Удалить всё</button>
+              <button type="button" class="action-modal-submit" data-oil-delete-confirm data-oil-type="${oilAction.dataset.oilType || "engine"}">Удалить</button>
             </div>
           </section>
         </div>`);
@@ -893,11 +913,11 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
       deleteConfirm.disabled = true;
       deleteConfirm.textContent = "Удаляем…";
       try {
-        await deleteOilSettings(vehicleId);
+        await deleteOilSettings(vehicleId, deleteConfirm.dataset.oilType || "engine");
         screen.querySelector("[data-oil-delete-modal]")?.remove();
         await refreshData();
         showTab("reminders");
-        showFeedback("Данные о моторном масле полностью удалены.");
+        showFeedback("Данные выбранного масла полностью удалены.");
       } catch (error) {
         deleteConfirm.disabled = false;
         deleteConfirm.textContent = "Удалить всё";
@@ -1205,6 +1225,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
     try {
       if (action === "oil-edit" || action === "oil-add") {
         await updateOilSettings(vehicleId, {
+          oilType: String(data.get("oil_type") || "engine"),
           lastOilChangeDate: String(data.get("oil_date") || ""),
           lastOilChangeMileage: Number(data.get("oil_mileage")),
           intervalKm: Number(data.get("oil_interval")),
