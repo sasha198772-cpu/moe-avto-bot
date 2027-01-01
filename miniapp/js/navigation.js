@@ -81,7 +81,8 @@ function actionFormMarkup(action, vehicle, record = null) {
     "oil-edit": {
       title: "Данные о масле",
       fields: `
-        <label>Вид масла<select name="oil_type" required>
+        <input type="hidden" name="oil_type" value="${record?.oilType === "transmission" ? "transmission" : "engine"}">
+        <label>Вид масла<select disabled>
           <option value="engine" ${record?.oilType !== "transmission" ? "selected" : ""}>Двигатель</option>
           <option value="transmission" ${record?.oilType === "transmission" ? "selected" : ""}>Коробка передач</option>
         </select></label>
@@ -931,7 +932,7 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
         showFeedback("Данные выбранного масла полностью удалены.");
       } catch (error) {
         deleteConfirm.disabled = false;
-        deleteConfirm.textContent = "Удалить всё";
+        deleteConfirm.textContent = "Удалить";
         showFeedback(error?.message || "Не удалось удалить данные масла.", true);
       }
     }
