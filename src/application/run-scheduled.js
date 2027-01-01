@@ -145,10 +145,10 @@ export async function runScheduled(controller, env, { sendMessage } = {}) {
           const current = Number(item.current_mileage).toLocaleString(item.language === "en" ? "en-US" : "ru-RU");
           const next = (Number(item.last_change_mileage) + Number(item.interval_km)).toLocaleString(item.language === "en" ? "en-US" : "ru-RU");
           const message = item.language === "kk"
-            ? "🛢️ Май ауыстыру уақыты жақындады!\\n\\n" + partName + "\\nАғымдағы жүріс: " + current + " км\\nКелесі ауыстыру: " + next + " км\\n500 км қалғанда ескерту."
+            ? "🛢️ Май ауыстыру уақыты жақындады!\n\n" + partName + "\nАғымдағы жүріс: " + current + " км\nКелесі ауыстыру: " + next + " км\n500 км қалғанда ескерту."
             : item.language === "en"
-              ? "🛢️ Oil change is coming up!\\n\\n" + partName + "\\nCurrent mileage: " + current + " km\\nNext change: " + next + " km\\nReminder threshold: 500 km before."
-              : "🛢️ Скоро замена масла!\\n\\n" + partName + "\\nТекущий пробег: " + current + " км\\nСледующая замена: " + next + " км\\nНапоминание за 500 км до замены.";
+              ? "🛢️ Oil change is coming up!\n\n" + partName + "\nCurrent mileage: " + current + " km\nNext change: " + next + " km\nReminder threshold: 500 km before."
+              : "🛢️ Скоро замена масла!\n\n" + partName + "\nТекущий пробег: " + current + " км\nСледующая замена: " + next + " км\nНапоминание за 500 км до замены.";
           const response = await sendMessage({ chat_id: item.telegram_id, text: message });
           const result = await response.json();
           if (!response.ok || !result.ok) throw new Error(result.description || response.status);
