@@ -1,4 +1,4 @@
-const API_BASE = "https://throbbing-math-2bc5.workers.dev/api/v1";
+const API_BASE = "https://throbbing-math-2bc5.sasha198772.workers.dev/api/v1";
 
 export class MiniAppApiError extends Error {
   constructor(message, status) {
