@@ -1,5 +1,5 @@
 import { getActiveVehicle, getVehicleCardForUser, getVehicleMileageDetailsForUser, getOilChangeSettings, listVehicleCardsForUser, setActiveVehicleForUser, registerVehicleForUser, updateVehicleForUserValidated, deleteVehicleAndRelatedRecords, updateCurrentMileageForUser, setLastOilChangeMileageForUser, setOilChangeIntervalForUser } from "./vehicle-service.js";
-import { getUserLanguage, getUserProfileData, setUserLanguage } from "./user-service.js";
+import { getUserLanguage, getUserProfileData, countVehicleOwners, setUserLanguage } from "./user-service.js";
 import { listExpenseHistory, getExpenseTotals, getExpenseForOwnerAndVehicle, createExpenseForUser, updateExpenseForUser, deleteExpenseForOwnerAndVehicle } from "./expense-service.js";
 import { getLatestMaintenanceForVehicle, listMaintenanceHistory, getMaintenanceTotals, createMaintenanceRecordForUser } from "./maintenance-service.js";
 import { listUpcomingReminders, createReminderForUser } from "./reminder-service.js";
@@ -55,14 +55,16 @@ async function getOilMaintenanceRecords(db, ownerId, vehicleId, oilType = "engin
 }
 
 export async function getMiniAppBootstrap(db, ownerId) {
-  const [profile, vehicles, activeVehicle, language] = await Promise.all([
+  const [profile, vehicles, activeVehicle, language, communityCount] = await Promise.all([
     getUserProfileData(db, ownerId),
     listVehicleCardsForUser(db, ownerId),
     getActiveVehicle(db, ownerId),
-    getUserLanguage(db, ownerId)
+    getUserLanguage(db, ownerId),
+    countVehicleOwners(db)
   ]);
   return {
     user: { telegramId: String(ownerId), language: ["kk", "ru", "en"].includes(language) ? language : "ru" },
+    communityCount: Number(communityCount?.total || 0),
     profile: {
       expenseCount: Number(profile.expenseCount?.total || 0),
       maintenanceCount: Number(profile.maintenanceCount?.total || 0),

@@ -91,3 +91,34 @@ test("Mini App partial expense updates preserve fields omitted by the client", a
   await updateMiniAppExpense(db, "owner-A", 77, 5, { amount: "2500" });
   assert.deepEqual(updateValues, ["Fuel", "27.12.2026", 2500, "full tank", 5, "owner-A", 77]);
 });
+
+
+test("Mini App bootstrap includes the existing unique Telegram account count", async () => {
+  const db = {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            async all() { return { results: [] }; },
+            async first() {
+              if (sql.includes("COUNT(DISTINCT telegram_id)")) return { total: 17 };
+              if (sql.includes("SELECT language")) return null;
+              if (sql.includes("JOIN vehicles")) return { id: 4, brand: "Mitsubishi", model: "Pajero" };
+              if (sql.includes("COUNT(*)")) return { total: 0 };
+              return null;
+            },
+            async run() { return { success: true }; }
+          };
+        },
+        async first() {
+          if (sql.includes("COUNT(DISTINCT telegram_id)")) return { total: 17 };
+          return null;
+        }
+      };
+    }
+  };
+  const { getMiniAppBootstrap } = await import("../../src/application/miniapp-service.js");
+  const result = await getMiniAppBootstrap(db, "telegram-user");
+  assert.equal(result.communityCount, 17);
+  assert.equal(result.vehicles.length, 0);
+});
