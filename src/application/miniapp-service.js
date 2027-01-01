@@ -124,6 +124,9 @@ export async function updateMiniAppOilSettings(db, ownerId, vehicleId, values) {
   if (!values || !Number.isSafeInteger(values.lastOilChangeMileage) || !Number.isInteger(values.intervalKm)) {
     throw new RangeError("Oil change mileage and interval are required");
   }
+  if (values.intervalKm < 1000 || values.intervalKm > 50000) {
+    throw new RangeError("Oil change interval must be between 1000 and 50000 km");
+  }
   if (values.lastOilChangeMileage > Number(current.mileage)) {
     throw new RangeError("Last oil change mileage cannot exceed current mileage");
   }
@@ -155,10 +158,10 @@ export async function deleteMiniAppOilSettings(db, ownerId, vehicleId) {
   const statements = records.map((record) => db.prepare(
     "DELETE FROM maintenance WHERE id = ? AND telegram_id = ? AND vehicle_id = ?"
   ).bind(record.id, ownerId, id));
-  if (statements.length) await db.batch(statements);
-  await db.prepare(
+  statements.push(db.prepare(
     "UPDATE vehicles SET oil_change_mileage = NULL, oil_change_interval_km = NULL, oil_change_notified = 0 WHERE id = ? AND telegram_id = ?"
-  ).bind(id, ownerId).run();
+  ).bind(id, ownerId));
+  await db.batch(statements);
   return { deletedHistoryRecords: records.length };
 }
 
