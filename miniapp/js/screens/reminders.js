@@ -43,62 +43,88 @@ function calendarMarkup(year, month, selectedDay, reminders) {
   return `<div class="calendar-weekdays">${weekDays.map(day => `<span>${day}</span>`).join("")}</div><div class="calendar-days">${cells.join("")}</div>`;
 }
 function oilChangeMarkup(dashboard) {
-  const oil = dashboard.oil || {};
   const mileageData = dashboard.mileage || {};
   const currentMileage = Number(mileageData.mileage);
-  const lastMileageRaw = oil.oil_change_mileage;
-  const intervalRaw = oil.oil_change_interval_km;
-  const hasLastMileage = lastMileageRaw !== null && lastMileageRaw !== undefined && lastMileageRaw !== "";
-  const hasInterval = intervalRaw !== null && intervalRaw !== undefined && intervalRaw !== "";
-  const lastMileage = Number(lastMileageRaw);
-  const interval = Number(intervalRaw);
-  const configured = hasLastMileage && hasInterval && Number.isSafeInteger(lastMileage) && Number.isSafeInteger(interval) && interval > 0;
-  const nextMileage = configured ? lastMileage + interval : null;
-  const remaining = configured && Number.isFinite(currentMileage) ? nextMileage - currentMileage : null;
   const history = Array.isArray(dashboard.maintenance) ? dashboard.maintenance : [];
-  const lastOilRecord = history.find((item) => /масл|oil/i.test(`${item.service_name || ""} ${item.notes || ""}`));
-  const lastDate = lastOilRecord?.service_date || "Не указана";
-  const oilNotes = String(lastOilRecord?.notes || "").trim();
-  const number = (value) => Number(value).toLocaleString("ru-RU");
-  let statusClass = "not-set";
-  let statusText = "Нет данных";
-  let remainingText = "Запиши замену масла, чтобы включить расчёт.";
-  if (configured) {
-    if (remaining <= 0) {
-      statusClass = "overdue";
-      statusText = "Пора менять";
-      remainingText = remaining === 0 ? "Наступил срок замены" : `Просрочено на ${number(Math.abs(remaining))} км`;
-    } else if (remaining <= 1000) {
-      statusClass = "soon";
-      statusText = "Скоро замена";
-      remainingText = `Осталось ${number(remaining)} км`;
-    } else {
-      statusClass = "normal";
-      statusText = "Всё в порядке";
-      remainingText = `Осталось ${number(remaining)} км`;
-    }
+  const legacyOil = dashboard.oil || {};
+  const storedOils = Array.isArray(dashboard.oils) ? dashboard.oils : [];
+  const byType = new Map(storedOils.map((item) => [item.oil_type, item]));
+  if (!byType.has("engine") && (legacyOil.oil_change_mileage != null || legacyOil.oil_change_interval_km != null)) {
+    byType.set("engine", {
+      oil_type: "engine",
+      last_change_mileage: legacyOil.oil_change_mileage,
+      interval_km: legacyOil.oil_change_interval_km,
+      last_change_date: legacyOil.last_change_date || "",
+      notes: legacyOil.notes || ""
+    });
   }
-  return `<section class="oil-status-panel" aria-label="Информация о моторном масле">
-    <div class="oil-status-heading"><div><p class="eyebrow">КОНТРОЛЬ ОБСЛУЖИВАНИЯ</p><h2>Моторное масло</h2></div><span class="oil-status-badge oil-status-${statusClass}">${statusText}</span></div>
-    <div class="oil-status-grid">
-      <div class="oil-status-tile"><span>Последняя замена</span><strong>${escapeHtml(lastDate)}</strong></div>
-      <div class="oil-status-tile"><span>Пробег при замене</span><strong>${configured ? number(lastMileage) + " км" : "—"}</strong></div>
-      <div class="oil-status-tile"><span>Интервал замены</span><strong>${configured ? number(interval) + " км" : "—"}</strong></div>
-      <div class="oil-status-tile"><span>Следующая замена</span><strong>${configured ? number(nextMileage) + " км" : "—"}</strong></div>
-    </div>
-    <p class="oil-status-remaining oil-status-remaining-${statusClass}">${remainingText}</p>
-    ${oilNotes ? `<div class="oil-status-note"><span>Примечание</span><p>${escapeHtml(oilNotes)}</p></div>` : ""}
-    <div class="oil-status-actions" aria-label="Действия с данными масла">
-      <button type="button" class="oil-status-action oil-status-edit" data-oil-action="edit"
-        data-oil-date="${escapeHtml(lastDate)}" data-oil-mileage="${hasLastMileage && Number.isSafeInteger(lastMileage) ? lastMileage : ""}"
-        data-oil-interval="${hasInterval && Number.isSafeInteger(interval) ? interval : ""}" data-oil-notes="${escapeHtml(oilNotes)}" aria-label="Изменить данные о моторном масле" title="Изменить данные">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-      </button>
-      <button type="button" class="oil-status-action oil-status-delete" data-oil-action="delete"
-        aria-label="Полностью удалить данные о моторном масле" title="Удалить данные">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
-      </button>
-    </div>
+  const number = (value) => Number(value).toLocaleString("ru-RU");
+  const card = (oilType) => {
+    const oil = byType.get(oilType) || {};
+    const transmission = oilType === "transmission";
+    const title = transmission ? "Масло в коробке передач" : "Моторное масло";
+    const historyRecord = history.find((item) => {
+      const label = `${item.service_name || ""} ${item.notes || ""}`;
+      return /масл|oil/i.test(label) && (/короб|transmission|gearbox/i.test(label) === transmission);
+    });
+    const lastDate = oil.last_change_date || historyRecord?.service_date || "";
+    const oilNotes = String(oil.notes ?? historyRecord?.notes ?? "").trim();
+    const lastMileageRaw = oil.last_change_mileage ?? (transmission ? null : legacyOil.oil_change_mileage);
+    const intervalRaw = oil.interval_km ?? (transmission ? null : legacyOil.oil_change_interval_km);
+    const hasLastMileage = lastMileageRaw !== null && lastMileageRaw !== undefined && lastMileageRaw !== "";
+    const hasInterval = intervalRaw !== null && intervalRaw !== undefined && intervalRaw !== "";
+    const lastMileage = Number(lastMileageRaw);
+    const interval = Number(intervalRaw);
+    const configured = hasLastMileage && hasInterval && Number.isSafeInteger(lastMileage) && Number.isSafeInteger(interval) && interval > 0;
+    const nextMileage = configured ? lastMileage + interval : null;
+    const remaining = configured && Number.isFinite(currentMileage) ? nextMileage - currentMileage : null;
+    let statusClass = "not-set";
+    let statusText = "Нет данных";
+    let remainingText = "Запиши замену масла, чтобы включить расчёт.";
+    if (configured) {
+      if (remaining <= 0) {
+        statusClass = "overdue";
+        statusText = "Пора менять";
+        remainingText = remaining === 0 ? "Наступил срок замены" : `Просрочено на ${number(Math.abs(remaining))} км`;
+      } else if (remaining <= 1000) {
+        statusClass = "soon";
+        statusText = "Скоро замена";
+        remainingText = `Осталось ${number(remaining)} км`;
+      } else {
+        statusClass = "normal";
+        statusText = "Всё в порядке";
+        remainingText = `Осталось ${number(remaining)} км`;
+      }
+    }
+    return `<section class="oil-status-panel" aria-label="Информация: ${title}">
+      <div class="oil-status-heading"><div><p class="eyebrow">КОНТРОЛЬ ОБСЛУЖИВАНИЯ</p><h2>${title}</h2></div><span class="oil-status-badge oil-status-${statusClass}">${statusText}</span></div>
+      <div class="oil-status-grid">
+        <div class="oil-status-tile"><span>Последняя замена</span><strong>${escapeHtml(lastDate || "Не указана")}</strong></div>
+        <div class="oil-status-tile"><span>Пробег при замене</span><strong>${configured ? number(lastMileage) + " км" : "—"}</strong></div>
+        <div class="oil-status-tile"><span>Интервал замены</span><strong>${configured ? number(interval) + " км" : "—"}</strong></div>
+        <div class="oil-status-tile"><span>Следующая замена</span><strong>${configured ? number(nextMileage) + " км" : "—"}</strong></div>
+      </div>
+      <p class="oil-status-remaining oil-status-remaining-${statusClass}">${remainingText}</p>
+      ${oilNotes ? `<div class="oil-status-note"><span>Примечание</span><p>${escapeHtml(oilNotes)}</p></div>` : ""}
+      <div class="oil-status-actions" aria-label="Действия: ${title}">
+        <button type="button" class="oil-status-action oil-status-edit" data-oil-action="edit" data-oil-type="${oilType}"
+          data-oil-date="${escapeHtml(lastDate)}" data-oil-mileage="${hasLastMileage && Number.isSafeInteger(lastMileage) ? lastMileage : ""}"
+          data-oil-interval="${hasInterval && Number.isSafeInteger(interval) ? interval : ""}" data-oil-notes="${escapeHtml(oilNotes)}"
+          aria-label="Изменить данные: ${title}" title="Изменить данные">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+        </button>
+        ${configured ? `<button type="button" class="oil-status-action oil-status-delete" data-oil-action="delete" data-oil-type="${oilType}"
+          aria-label="Полностью удалить данные: ${title}" title="Удалить данные">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
+        </button>` : ""}
+      </div>
+    </section>`;
+  };
+  return `<section class="oil-status-group" aria-label="Контроль масла">
+    <div class="section-heading"><h2>Контроль масла</h2><span class="muted">Двигатель и коробка</span></div>
+    ${card("engine")}
+    ${card("transmission")}
+    <button type="button" class="action-chip" data-oil-add>＋ Добавить или настроить масло</button>
   </section>`;
 }
 function listMarkup(reminders) {
