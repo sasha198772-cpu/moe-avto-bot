@@ -42,6 +42,52 @@ function calendarMarkup(year, month, selectedDay, reminders) {
   }
   return `<div class="calendar-weekdays">${weekDays.map(day => `<span>${day}</span>`).join("")}</div><div class="calendar-days">${cells.join("")}</div>`;
 }
+function oilChangeMarkup(dashboard) {
+  const oil = dashboard.oil || {};
+  const mileageData = dashboard.mileage || {};
+  const currentMileage = Number(mileageData.mileage);
+  const lastMileageRaw = oil.oil_change_mileage;
+  const intervalRaw = oil.oil_change_interval_km;
+  const hasLastMileage = lastMileageRaw !== null && lastMileageRaw !== undefined && lastMileageRaw !== "";
+  const hasInterval = intervalRaw !== null && intervalRaw !== undefined && intervalRaw !== "";
+  const lastMileage = Number(lastMileageRaw);
+  const interval = Number(intervalRaw);
+  const configured = hasLastMileage && hasInterval && Number.isSafeInteger(lastMileage) && Number.isSafeInteger(interval) && interval > 0;
+  const nextMileage = configured ? lastMileage + interval : null;
+  const remaining = configured && Number.isFinite(currentMileage) ? nextMileage - currentMileage : null;
+  const history = Array.isArray(dashboard.maintenance) ? dashboard.maintenance : [];
+  const lastOilRecord = history.find((item) => /масл|oil/i.test(`${item.service_name || ""} ${item.notes || ""}`));
+  const lastDate = lastOilRecord?.service_date || "Не указана";
+  const number = (value) => Number(value).toLocaleString("ru-RU");
+  let statusClass = "not-set";
+  let statusText = "Нет данных";
+  let remainingText = "Запиши замену масла, чтобы включить расчёт.";
+  if (configured) {
+    if (remaining <= 0) {
+      statusClass = "overdue";
+      statusText = "Пора менять";
+      remainingText = remaining === 0 ? "Наступил срок замены" : `Просрочено на ${number(Math.abs(remaining))} км`;
+    } else if (remaining <= 1000) {
+      statusClass = "soon";
+      statusText = "Скоро замена";
+      remainingText = `Осталось ${number(remaining)} км`;
+    } else {
+      statusClass = "normal";
+      statusText = "Всё в порядке";
+      remainingText = `Осталось ${number(remaining)} км`;
+    }
+  }
+  return `<section class="oil-status-panel" aria-label="Информация о моторном масле">
+    <div class="oil-status-heading"><div><p class="eyebrow">КОНТРОЛЬ ОБСЛУЖИВАНИЯ</p><h2>Моторное масло</h2></div><span class="oil-status-badge oil-status-${statusClass}">${statusText}</span></div>
+    <div class="oil-status-grid">
+      <div class="oil-status-tile"><span>Последняя замена</span><strong>${escapeHtml(lastDate)}</strong></div>
+      <div class="oil-status-tile"><span>Пробег при замене</span><strong>${configured ? number(lastMileage) + " км" : "—"}</strong></div>
+      <div class="oil-status-tile"><span>Интервал замены</span><strong>${configured ? number(interval) + " км" : "—"}</strong></div>
+      <div class="oil-status-tile"><span>Следующая замена</span><strong>${configured ? number(nextMileage) + " км" : "—"}</strong></div>
+    </div>
+    <p class="oil-status-remaining oil-status-remaining-${statusClass}">${remainingText}</p>
+  </section>`;
+}
 function listMarkup(reminders) {
   if (!reminders.length) return '<div class="reminders-empty"><div class="reminders-empty-icon">◷</div><strong>Напоминаний пока нет</strong><p class="muted">Создайте первое напоминание — оно появится здесь.</p></div>';
   return [...reminders].sort((a, b) => String(a.reminder_date).localeCompare(String(b.reminder_date))).map((item) => {
@@ -82,6 +128,7 @@ export function renderReminders(dashboard = {}) {
       </span>
       <span class="reminder-watch-strap reminder-watch-strap-right"><span>НАПОМИНАНИЕ</span></span>
     </button><p class="notice">Напоминания привязаны к выбранному автомобилю.</p>
+    ${oilChangeMarkup(dashboard)}
   </section>`;
 }
 export function initReminderCalendar(root, dashboard = {}) {
