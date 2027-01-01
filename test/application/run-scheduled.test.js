@@ -41,13 +41,14 @@ test("scheduled workflow keeps cleanup and owner-linked notification queries", a
   assert.ok(calls.some(call => call.sql.includes("DELETE FROM voice_transcript_reviews WHERE created_at < datetime('now', '-10 minutes')")));
   assert.ok(calls.some(call => call.sql.includes("DELETE FROM voice_operation_receipts WHERE created_at < datetime('now', '-30 days')")));
   const selects = calls.filter(call => call.sql.startsWith("SELECT"));
-  assert.equal(selects.length, 5);
+  assert.equal(selects.length, 6);
   assert.equal(selects[0].values.length, 1);
   assert.match(selects[0].sql, /JOIN vehicles v ON v.id = d.vehicle_id AND v.telegram_id = d.telegram_id/);
   assert.match(selects[1].sql, /d.notified_before = 0/);
   assert.match(selects[2].sql, /d.notified_on_day = 0/);
   assert.match(selects[3].sql, /JOIN vehicles v ON v.id = r.vehicle_id AND v.telegram_id = r.telegram_id/);
   assert.match(selects[4].sql, /r.notified_on_day = 0/);
+  assert.match(selects[5].sql, /FROM oil_change_settings o/);
 });
 
 function createScheduledDb({ reminderRows = [] } = {}) {
