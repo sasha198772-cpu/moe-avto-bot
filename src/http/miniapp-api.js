@@ -17,6 +17,7 @@ import {
   deleteMiniAppVehicle,
   updateMiniAppMileage,
   updateMiniAppOilSettings,
+  deleteMiniAppOilSettings,
   createMiniAppExpense,
   updateMiniAppExpense,
   deleteMiniAppExpense,
@@ -249,6 +250,12 @@ async function dispatch(request, env, ownerId, url) {
     }
     if (parts.length === 3 && parts[2] === "oil-settings" && method === "PATCH") {
       return updateMiniAppOilSettings(env.DB, ownerId, vehicleId, body);
+    }
+    if (parts.length === 3 && parts[2] === "oil-settings" && method === "DELETE") {
+      if (request.headers.get("X-Confirm-Delete") !== "true") {
+        throw Object.assign(new Error("Explicit oil data deletion confirmation is required"), { status: 400 });
+      }
+      return deleteMiniAppOilSettings(env.DB, ownerId, vehicleId);
     }
     if (parts.length === 2 && method === "PATCH") {
       return updateMiniAppVehicle(env.DB, ownerId, vehicleId, body);
