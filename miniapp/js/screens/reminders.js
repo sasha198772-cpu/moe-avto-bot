@@ -58,6 +58,7 @@ function oilChangeMarkup(dashboard) {
   const history = Array.isArray(dashboard.maintenance) ? dashboard.maintenance : [];
   const lastOilRecord = history.find((item) => /масл|oil/i.test(`${item.service_name || ""} ${item.notes || ""}`));
   const lastDate = lastOilRecord?.service_date || "Не указана";
+  const oilNotes = String(lastOilRecord?.notes || "").trim();
   const number = (value) => Number(value).toLocaleString("ru-RU");
   let statusClass = "not-set";
   let statusText = "Нет данных";
@@ -86,10 +87,11 @@ function oilChangeMarkup(dashboard) {
       <div class="oil-status-tile"><span>Следующая замена</span><strong>${configured ? number(nextMileage) + " км" : "—"}</strong></div>
     </div>
     <p class="oil-status-remaining oil-status-remaining-${statusClass}">${remainingText}</p>
+    ${oilNotes ? `<div class="oil-status-note"><span>Примечание</span><p>${escapeHtml(oilNotes)}</p></div>` : ""}
     <div class="oil-status-actions" aria-label="Действия с данными масла">
       <button type="button" class="oil-status-action oil-status-edit" data-oil-action="edit"
         data-oil-date="${escapeHtml(lastDate)}" data-oil-mileage="${hasLastMileage && Number.isSafeInteger(lastMileage) ? lastMileage : ""}"
-        data-oil-interval="${hasInterval && Number.isSafeInteger(interval) ? interval : ""}" aria-label="Изменить данные о моторном масле" title="Изменить данные">
+        data-oil-interval="${hasInterval && Number.isSafeInteger(interval) ? interval : ""}" data-oil-notes="${escapeHtml(oilNotes)}" aria-label="Изменить данные о моторном масле" title="Изменить данные">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
       </button>
       <button type="button" class="oil-status-action oil-status-delete" data-oil-action="delete"
