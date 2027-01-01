@@ -157,6 +157,12 @@ async function getMiniAppVehiclePhoto(db, ownerId, vehicleId, botToken, origin) 
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Vary": "Origin",
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Confirm-Delete"
+    }
+  });
+}
 
 async function dispatch(request, env, ownerId, url) {
   const method = request.method.toUpperCase();
