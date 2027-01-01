@@ -191,9 +191,9 @@ export function updateOilSettings(vehicleId, settings) {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/oil-settings`, { method: "PATCH", body: settings });
 }
 
-export function deleteOilSettings(vehicleId) {
+export function deleteOilSettings(vehicleId, oilType = "engine") {
   return apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/oil-settings`, {
     method: "DELETE",
-    headers: { "X-Confirm-Delete": "true" }
+    headers: { "X-Confirm-Delete": "true", "X-Oil-Type": oilType }
   });
 }
