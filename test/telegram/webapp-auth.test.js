@@ -9,14 +9,14 @@ const nowSeconds = 1_800_000_000;
 
 async function signInitData(fields) {
   const dataCheckString = Object.entries(fields)
-    .filter(([key]) => key !== "hash" && key !== "signature")
+    .filter(([key]) => key !== "hash")
     .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
   const firstKey = await webcrypto.subtle.importKey(
-    "raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+    "raw", encoder.encode(token), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
   );
-  const secret = await webcrypto.subtle.sign("HMAC", firstKey, encoder.encode(token));
+  const secret = await webcrypto.subtle.sign("HMAC", firstKey, encoder.encode("WebAppData"));
   const secondKey = await webcrypto.subtle.importKey(
     "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
   );
@@ -29,6 +29,7 @@ function baseFields(overrides = {}) {
   return {
     auth_date: String(nowSeconds - 60),
     query_id: "AAEAAAE",
+    signature: "telegram-ed25519-signature-placeholder",
     user: JSON.stringify({ id: 123456789, first_name: "Test", username: "test_user", language_code: "ru" }),
     ...overrides
   };
