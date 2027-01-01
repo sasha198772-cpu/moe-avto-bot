@@ -3532,7 +3532,7 @@ body {
 }
 
 
-/* Nudge only the reminder label toward its icon; preserve font size and spacing. */
+/* Nudge the reminder label clearly toward its icon without changing its font. */
 .vehicle-actions .action-chip-reminder > span {
-  transform:translateX(-2px);
+  transform:translateX(-5px);
 }
