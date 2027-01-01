@@ -196,6 +196,10 @@ export async function handleMiniAppApi(request, env) {
     const result = await dispatch(request, env, String(identity.user.id), url);
     return jsonResponse({ ok: true, data: result ?? null }, 200, configuredOrigin);
   } catch (error) {
+    if (error?.diagnosticCode) {
+      // Log only a fixed reason code; never log initData, hashes, tokens, or user data.
+      console.warn("Mini App auth rejected:", error.diagnosticCode);
+    }
     const status = Number.isInteger(error?.status)
       ? error.status
       : error?.name === "MiniAppNotFoundError"
