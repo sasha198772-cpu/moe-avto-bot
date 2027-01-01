@@ -14,8 +14,8 @@ test("reminders screen renders independent engine and transmission oil calculati
   });
   assert.match(html, /Моторное масло/);
   assert.match(html, /Масло в коробке передач/);
-  assert.match(html, /328\\s?000 км/);
-  assert.match(html, /355\\s?000 км/);
+  assert.match(html, /328\s?000 км/);
+  assert.match(html, /355\s?000 км/);
   assert.match(html, /data-oil-type="engine"/);
   assert.match(html, /data-oil-type="transmission"/);
 });
@@ -28,7 +28,7 @@ test("legacy engine oil settings remain visible while transmission starts indepe
     maintenance: []
   });
   assert.match(html, /Моторное масло/);
-  assert.match(html, /328,000 км/);
+  assert.match(html, /328\s?000 км/);
   assert.match(html, /Масло в коробке передач/);
   assert.match(html, /data-oil-type="transmission"/);
 });
