@@ -109,6 +109,10 @@ test("Mini App bootstrap includes the existing unique Telegram account count", a
             },
             async run() { return { success: true }; }
           };
+        },
+        async first() {
+          if (sql.includes("COUNT(DISTINCT telegram_id)")) return { total: 17 };
+          return null;
         }
       };
     }
