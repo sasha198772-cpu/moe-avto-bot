@@ -222,6 +222,7 @@ var worker_default = {
         voice_input: "🎤 Голосовой помощник"
       };
       let text = normalizeTelegramSlashCommand(canonicalByAction[actionByLabel.get(rawText)] || rawText);
+      const isStartCommand = text === "/start";
       const answerAliases = /* @__PURE__ */ new Map([
         ["\u0438\u04D9", "\u0434\u0430"],
         ["\u0438\u044F", "\u0434\u0430"],
@@ -437,7 +438,7 @@ var worker_default = {
             throw new Error("Telegram не принял сообщение: " + (result.description || "неизвестная ошибка"));
           }
         };
-        if (env.MINI_APP_ORIGIN) {
+        if (isStartCommand && env.MINI_APP_ORIGIN) {
           try {
             const miniAppUrl = new URL(env.MINI_APP_ORIGIN);
             if (miniAppUrl.protocol === "https:" && miniAppUrl.hostname) {
