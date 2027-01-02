@@ -1204,6 +1204,18 @@ export function initNavigation({ bootstrap = null, connectionError = "" } = {}) 
         if (jpeg.size > 9 * 1024 * 1024) throw new Error("Фотография слишком большая даже после сжатия.");
         showFeedback("Загружаем фотографию автомобиля…");
         await uploadVehiclePhoto(vehicleId, jpeg);
+
+        // Refresh only this vehicle's cached photo; keep every other vehicle
+        // cached so the garage carousel remains smooth.
+        const photoCacheKey = String(vehicleId);
+        const previousPhotoUrl = vehiclePhotoCache.get(photoCacheKey);
+        const updatedPhoto = await getVehiclePhoto(vehicleId);
+        const updatedPhotoUrl = updatedPhoto ? URL.createObjectURL(updatedPhoto) : null;
+        vehiclePhotoCache.set(photoCacheKey, updatedPhotoUrl);
+        if (previousPhotoUrl && previousPhotoUrl !== updatedPhotoUrl) {
+          URL.revokeObjectURL(previousPhotoUrl);
+        }
+
         await refreshData();
         showTab("garage");
         showFeedback("Фотография автомобиля сохранена.");
